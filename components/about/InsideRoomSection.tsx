@@ -44,14 +44,18 @@ export default function InsideRoomSection() {
             {PARTS.map((p, i) => (
               <li
                 key={p.title}
-                className="flex flex-1 items-start gap-4 rounded-2xl border border-surface-container-high/80 bg-surface-container-lowest p-5 shadow-xs transition-shadow hover:shadow-sm"
+                className="group flex flex-1 items-start gap-4 rounded-2xl border border-surface-container-high/80 bg-surface-container-lowest p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-container-low/40 hover:shadow-md"
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary font-bold text-on-primary shadow-xs">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary font-bold text-on-primary shadow-xs transition-transform duration-200 group-hover:scale-105">
                   {i + 1}
                 </span>
                 <div className="flex flex-col justify-center">
-                  <h3 className="font-headline font-semibold text-base text-primary md:text-lg">{p.title}</h3>
-                  <p className="mt-1 font-body text-sm leading-relaxed text-on-surface-variant">{p.text}</p>
+                  <h3 className="font-headline font-semibold text-base text-primary md:text-lg">
+                    {p.title}
+                  </h3>
+                  <p className="mt-1 font-body text-sm leading-relaxed text-on-surface-variant">
+                    {p.text}
+                  </p>
                 </div>
               </li>
             ))}

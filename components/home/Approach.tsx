@@ -1,9 +1,8 @@
-
 const PILLARS = [
   {
     index: "01",
-    title: "Purpose Built Structure",
-    text: "A well designed physical farm built for stable growing conditions.",
+    title: "Purpose-Built Structure",
+    text: "A well-designed physical farm built for stable growing conditions.",
   },
   {
     index: "02",
@@ -13,7 +12,7 @@ const PILLARS = [
   {
     index: "03",
     title: "Training & Support",
-    text: "Hands on training and support, so farmers aren't left to interpret data alone.",
+    text: "Hands-on training and support, so farmers aren't left to interpret data alone.",
   },
 ];
 
@@ -49,12 +48,11 @@ export default function Approach() {
                   : "md:pl-8 lg:pl-12"
               }`}
             >
-              {/* Top row: Tabular index on left, unified stroke icon on right */}
+              {/* Top row: Tabular index on left */}
               <div className="mb-8 flex items-baseline justify-between lg:mb-12">
                 <span className="font-headline-sm text-2xl font-light tabular-nums tracking-tighter text-outline/80 transition-colors duration-200 group-hover:text-primary">
                   {p.index}
                 </span>
-               
               </div>
 
               {/* Middle: Crisp title and concise description */}
@@ -73,4 +71,3 @@ export default function Approach() {
     </section>
   );
 }
-

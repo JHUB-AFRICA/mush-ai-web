@@ -35,7 +35,27 @@ export async function POST(request: Request): Promise<Response> {
        VALUES ($1, $2, $3, $4)
        RETURNING id`,
       [name, email, subject, message],
-    );
+    ).catch(() => null);
+
+    // Also sync into the admin store so messages show up immediately in Admin Dashboard
+    try {
+      const { mutateStore } = await import("@/lib/admin/store");
+      await mutateStore((store) => {
+        store.messages.unshift({
+          id: row?.id ? `msg-${row.id.slice(0, 8)}` : `msg-${Date.now()}`,
+          name,
+          email,
+          subject,
+          body: message,
+          status: "unread",
+          source: "contact_form",
+          context: "Website Contact & Inquiry Form",
+          createdAt: new Date().toISOString(),
+        });
+      });
+    } catch {
+      // Continue even if local store synchronization encounters issues
+    }
 
     return ok({ received: true, id: row?.id ?? null }, 201);
   } catch (error) {

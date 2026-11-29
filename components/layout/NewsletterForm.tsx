@@ -53,7 +53,7 @@ export default function NewsletterForm() {
         required
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        placeholder="Enter your email"
+        placeholder="Enter your email to subscribe..."
         className="w-full rounded-lg border border-line bg-white px-3 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ember"
       />
       <button

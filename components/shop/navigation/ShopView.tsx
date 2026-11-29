@@ -11,9 +11,14 @@ function ShopContent() {
   const [query, setQuery] = useState(qParam);
 
   useEffect(() => {
-    if (qParam) {
-      setQuery(qParam);
-    }
+    if (!qParam) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (active) setQuery(qParam);
+    });
+    return () => {
+      active = false;
+    };
   }, [qParam]);
 
   return (

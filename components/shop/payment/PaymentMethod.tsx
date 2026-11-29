@@ -22,20 +22,10 @@ export default function PaymentMethod({
   paying = false,
 }: PaymentMethodProps) {
   const [selectedMethod, setSelectedMethod] = useState<"mpesa" | "card" | null>(null);
-  const [cardDetails, setCardDetails] = useState({
-    number: "",
-    expiry: "",
-    cvv: "",
-    name: "",
-  });
 
   const handleSelect = (method: "mpesa" | "card") => {
     setSelectedMethod(method);
     onPaymentSelect(method);
-  };
-
-  const handleCardChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setCardDetails({ ...cardDetails, [e.target.name]: e.target.value });
   };
 
   return (
@@ -107,7 +97,12 @@ export default function PaymentMethod({
             <CreditCard size={22} />
           </div>
           <div className="flex-1">
-            <p className="font-semibold text-on-surface">Card Payment</p>
+            <div className="flex items-center gap-2">
+              <p className="font-semibold text-on-surface">Card Payment</p>
+              <span className="rounded-full bg-surface-container-high px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
+                Coming Soon
+              </span>
+            </div>
             <p className="text-xs text-on-surface-variant">Visa, Mastercard, Debit Cards</p>
           </div>
           <div className="w-5 h-5 rounded-full border-2 border-surface-container-high flex items-center justify-center">
@@ -118,72 +113,23 @@ export default function PaymentMethod({
         </button>
 
         {selectedMethod === "card" && (
-          <div className="ml-4 p-4 rounded-xl border border-primary/30 bg-primary/5 space-y-3">
-            <div>
-              <label className="block text-xs font-medium text-on-surface mb-1">
-                Card Number
-              </label>
-              <input
-                type="text"
-                name="number"
-                value={cardDetails.number}
-                onChange={handleCardChange}
-                placeholder="1234 5678 9012 3456"
-                maxLength={19}
-                className="w-full rounded-lg border border-surface-container-high bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-on-surface mb-1">
-                  Expiry Date
-                </label>
-                <input
-                  type="text"
-                  name="expiry"
-                  value={cardDetails.expiry}
-                  onChange={handleCardChange}
-                  placeholder="MM/YY"
-                  maxLength={5}
-                  className="w-full rounded-lg border border-surface-container-high bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-                />
+          <div className="ml-4 p-5 rounded-xl border border-outline-variant/60 bg-surface-container-low/70 space-y-3">
+            <div className="flex items-start gap-3">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-700">
+                <CreditCard size={18} />
               </div>
-              <div>
-                <label className="block text-xs font-medium text-on-surface mb-1">
-                  CVV
-                </label>
-                <input
-                  type="text"
-                  name="cvv"
-                  value={cardDetails.cvv}
-                  onChange={handleCardChange}
-                  placeholder="123"
-                  maxLength={4}
-                  className="w-full rounded-lg border border-surface-container-high bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-                />
+              <div className="space-y-1">
+                <h4 className="text-xs font-bold text-on-surface">
+                  Card Gateway Under Integration
+                </h4>
+                <p className="text-xs leading-relaxed text-on-surface-variant">
+                  Direct debit and credit card processing (Visa, Mastercard) is currently being integrated and will be available shortly.
+                </p>
+                <p className="text-xs font-medium text-primary">
+                  Please use <strong>M-Pesa STK Push</strong> for immediate order placement and instant payment confirmation.
+                </p>
               </div>
             </div>
-            <div>
-              <label className="block text-xs font-medium text-on-surface mb-1">
-                Cardholder Name
-              </label>
-              <input
-                type="text"
-                name="name"
-                value={cardDetails.name}
-                onChange={handleCardChange}
-                placeholder="Name on card"
-                className="w-full rounded-lg border border-surface-container-high bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-              />
-            </div>
-            <button
-              type="button"
-              className="w-full rounded-lg bg-primary hover:bg-primary-container text-on-primary py-2.5 text-sm font-semibold transition-colors disabled:opacity-60"
-              disabled={paying}
-              onClick={onPayNow}
-            >
-              {paying ? "Processing…" : `Pay ${formatKsh(total)}`}
-            </button>
           </div>
         )}
       </div>

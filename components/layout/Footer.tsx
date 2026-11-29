@@ -9,7 +9,6 @@ const BADGES = [
   { icon: "school", label: "JKUAT Innovators" },
   { icon: "nest_eco_leaf", label: "JHUB Africa Partner" },
 ];
-const CONTACT = ["Nairobi / Juja, Kenya", "JHUB Innovation Ecosystem", "Phone: +254 700 000 000", "Email: info@smartmushroom.africa", "JKUAT Collaboration Wing"];
 
 export default function Footer() {
   return (
@@ -22,7 +21,7 @@ export default function Footer() {
               <span className="font-headline-sm text-headline-sm text-primary">SmartMushroom</span>
             </div>
             <p className="max-w-sm font-body-md text-body-md text-on-surface-variant">
-              Smarter mushroom farming, powered by data. Precision climate-controlled pumice architecture and high-yield IoT substrates across East Africa.
+              Smarter mushroom farming, powered by data. Precision climate controlled pumice architecture and high yield IoT substrates across East Africa.
             </p>
             <div className="flex flex-wrap gap-space-xs pt-space-xs">
               {BADGES.map((b) => (
@@ -46,13 +45,38 @@ export default function Footer() {
           <div className="flex flex-col gap-space-sm">
             <h4 className="mb-space-xs font-headline-sm text-headline-sm text-primary">Contact &amp; Hub</h4>
             <ul className="flex flex-col gap-space-xs font-body-sm text-body-sm text-on-surface-variant">
-              {CONTACT.map((c) => <li key={c}>{c}</li>)}
+              <li>Nairobi / Juja, Kenya</li>
+              <li>JHUB Innovation Ecosystem</li>
+              <li>
+                <a
+                  href="tel:+254116900601"
+                  className="inline-flex items-center gap-1.5 transition-colors hover:text-primary hover:underline"
+                  title="Call SmartMushroom"
+                >
+                  <Icon name="call" className="text-[15px] text-primary" />
+                  <span>0116900601</span>
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://mail.google.com/mail/?view=cm&fs=1&to=smartmushroom@jhubafrica.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 transition-colors hover:text-primary hover:underline break-all"
+                  title="Compose email to SmartMushroom on Gmail"
+                >
+                  <Icon name="mail" className="text-[15px] text-primary" />
+                  <span>smartmushroom@jhubafrica.com</span>
+                </a>
+              </li>
             </ul>
           </div>
 
           <div className="flex flex-col gap-space-sm">
-            <h4 className="mb-space-xs font-headline-sm text-headline-sm text-primary">Harvest Dispatch</h4>
-            <p className="font-body-sm text-body-sm text-on-surface-variant">Weekly humidity telemetry, spawn releases, and outgrower agronomy reports.</p>
+            <h4 className="mb-space-xs font-headline-sm text-headline-sm text-primary">Newsletter Subscription</h4>
+            <p className="font-body-sm text-body-sm text-on-surface-variant">
+              Subscribe to receive monthly telemetry insights, new spawn releases, and mushroom farming guides.
+            </p>
             <NewsletterForm />
           </div>
         </div>

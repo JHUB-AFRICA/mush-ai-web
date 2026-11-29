@@ -240,7 +240,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
               value={formData.firstName}
               onChange={handleChange}
               required
-              placeholder="e.g. Wanjiru"
+              placeholder="e.g. John"
               className="w-full rounded-xl border border-surface-container-high bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary"
             />
           </div>
@@ -255,7 +255,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
               value={formData.lastName}
               onChange={handleChange}
               required
-              placeholder="e.g. Kamau"
+              placeholder="e.g. Doe"
               className="w-full rounded-xl border border-surface-container-high bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary"
             />
           </div>
@@ -303,7 +303,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
                 value={formData.email}
                 onChange={handleChange}
                 onBlur={() => handleBlur("email")}
-                placeholder="e.g. name@example.com"
+                placeholder="e.g. johndoe@gmail.com"
                 required
                 className={`w-full rounded-xl border bg-surface-container-lowest px-3 py-2 pr-9 text-sm text-on-surface outline-none transition-colors ${
                   touched.email && errors.email

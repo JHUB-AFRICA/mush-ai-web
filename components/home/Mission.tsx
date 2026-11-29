@@ -65,7 +65,7 @@ export default function Mission() {
             Our Mission
           </h2>
           <p className="font-body-md text-xs leading-relaxed text-inverse-on-surface/90 sm:text-sm md:font-body-lg md:text-base">
-            To help farmers — from first-time growers to established operations — produce healthier
+            To help farmers  from first time growers to established operations produce healthier
             mushroom harvests with fewer surprises, using tools that are simple to understand and easy
             to act on.
           </p>

@@ -9,17 +9,14 @@ const RENDERS = [
 
 const BENEFITS = [
   {
-    icon: "eco",
     title: "Lower energy demand",
     text: "The walls do much of the cooling work, so the room stays at the right microclimate with far less power.",
   },
   {
-    icon: "savings",
     title: "Lower construction cost",
     text: "Pumice is more affordable and easier to install than the brick structure we considered.",
   },
   {
-    icon: "view_module",
     title: "Smarter use of space",
     text: "The layout of shelves and components is refined so every square metre grows mushrooms.",
   },
@@ -45,9 +42,6 @@ export default function GrowRoomSection() {
         <div className="mt-10 grid gap-5 md:grid-cols-3">
           {BENEFITS.map((b) => (
             <div key={b.title} className="rounded-2xl border border-surface-container-high/80 bg-surface-container-lowest p-6 shadow-xs transition-shadow hover:shadow-sm">
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary-container text-on-primary-container shadow-xs">
-                <Icon name={b.icon} className="text-[22px]" />
-              </span>
               <h3 className="mt-4 font-headline text-lg font-semibold text-primary">{b.title}</h3>
               <p className="mt-2 font-body text-sm leading-relaxed text-on-surface-variant">{b.text}</p>
             </div>

@@ -1,20 +1,18 @@
 "use client";
 
+import { CreditCard, Clock } from "lucide-react";
 import { formatKsh } from "@/lib/format";
 
 interface CardModalProps {
   total: number;
   onClose: () => void;
-  /** Creates the order + payment on the server. */
-  onConfirm: () => void | Promise<void>;
+  onConfirm?: () => void | Promise<void>;
   paying?: boolean;
 }
 
 export default function CardModal({
   total,
   onClose,
-  onConfirm,
-  paying = false,
 }: CardModalProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -47,60 +45,34 @@ export default function CardModal({
           </svg>
         </button>
 
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary mb-4">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="24"
-            height="24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <rect width="12" height="8" x="2" y="3" rx="1" ry="1" />
-            <path d="M7 10v6" />
-          </svg>
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600 mb-4">
+          <Clock size={24} />
         </div>
         <h3 className="font-headline-sm text-lg font-bold text-on-surface">
-          Debit / Credit Card Checkout
+          Card Payment Under Integration
         </h3>
         <p className="mt-1 text-xs text-on-surface-variant leading-relaxed">
-          Card processing modal configured for Kenyan banks (Equity, KCB, I&amp;M,
-          Standard Chartered):
+          Direct debit and credit card processing (Visa, Mastercard) is currently in development for Kenyan bank cards and will be activated soon.
         </p>
 
-        <div className="my-4 rounded-2xl border border-surface-container-high bg-surface-container-low/40 p-4 space-y-2 text-xs">
-          <div className="flex justify-between">
-            <span className="text-on-surface-variant">Gateway:</span>
-            <span className="font-bold text-on-surface">
-              Paystack / Flutterwave Kenya
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-on-surface-variant">Amount:</span>
-            <span className="font-extrabold text-on-surface text-sm">
+        <div className="my-5 rounded-2xl border border-outline-variant/60 bg-surface-container-low/70 p-4 space-y-2.5 text-xs">
+          <div className="flex justify-between items-center pb-2 border-b border-outline-variant/50">
+            <span className="text-on-surface-variant">Order Total:</span>
+            <span className="font-bold text-on-surface text-sm">
               {formatKsh(total)}
             </span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-on-surface-variant">Security:</span>
-            <span className="font-bold text-primary">3D-Secure 2.0 OTP</span>
-          </div>
-        </div>
-
-        <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-[11px] text-amber-900 mb-5">
-          <strong>Notice:</strong> This card payment button is structured for instant
-          integration with your Kenyan payment aggregator when ready.
+          <p className="text-on-surface-variant leading-relaxed">
+            To place your order now, please close this dialog and proceed with <strong>M-Pesa STK Push</strong>. Your order will be confirmed immediately.
+          </p>
         </div>
 
         <button
           type="button"
-          disabled={paying}
-          onClick={() => void onConfirm()}
-          className="w-full rounded-xl bg-primary hover:bg-primary-container text-on-primary py-3 text-xs font-bold shadow-md transition-colors disabled:opacity-60"
+          onClick={onClose}
+          className="w-full rounded-xl bg-primary hover:bg-primary-container text-on-primary py-3 text-xs font-bold shadow-md transition-colors"
         >
-          {paying ? "Processing payment…" : `Pay ${formatKsh(total)}`}
+          Back to Payment Options
         </button>
       </div>
     </div>

@@ -30,9 +30,14 @@ export default function ProductDetailView({
 
   // Keep local qty in sync if cart changes
   useEffect(() => {
-    if (inCartQty > 0) {
-      setQty(inCartQty);
-    }
+    if (inCartQty <= 0) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (active) setQty(inCartQty);
+    });
+    return () => {
+      active = false;
+    };
   }, [inCartQty]);
 
   // Review submission form state

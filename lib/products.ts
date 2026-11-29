@@ -407,9 +407,9 @@ const baseProducts: Omit<Product, "rating" | "reviews">[] = [
       { label: "Warranty", value: "2-year structural" },
     ],
     unit: "Farm Gate Price",
-    price: 360000,
+    price: 200000,
     cta: "Add to Cart",
-    image: "/images/shop/modular-pumice-unit.jpg",
+    image: "/images/shop/pumice-grow-kit.jpg",
     imageAlt: "Completed pumice grow unit with a corrugated roof on a farm",
   },
   {
@@ -470,7 +470,8 @@ const baseProducts: Omit<Product, "rating" | "reviews">[] = [
     price: 1200,
     cta: "Add to Cart",
     image: "/images/shop/jambo.jpeg",
-    imageAlt: "Bag of Jambo101 oyster mushroom spawn beside fresh oyster mushrooms",
+    imageAlt:
+      "Bag of Jambo101 oyster mushroom spawn beside fresh oyster mushrooms",
   },
   {
     id: "mambo101-oyster-spawn",
@@ -500,7 +501,8 @@ const baseProducts: Omit<Product, "rating" | "reviews">[] = [
     price: 1200,
     cta: "Add to Cart",
     image: "/images/shop/mambo.jpeg",
-    imageAlt: "Bag of Mambo101 oyster mushroom spawn beside fresh oyster mushrooms",
+    imageAlt:
+      "Bag of Mambo101 oyster mushroom spawn beside fresh oyster mushrooms",
   },
   {
     id: "fresh-gourmet-button",
