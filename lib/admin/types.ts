@@ -1,0 +1,118 @@
+export type OrderStatus = "pending" | "paid" | "failed" | "cancelled";
+export type ProductStatus = "active" | "draft";
+export type MessageStatus = "unread" | "read" | "archived";
+export type SubscriberStatus = "active" | "unsubscribed";
+
+export type AdminOrderItem = {
+  productId: string;
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+};
+
+export type AdminOrder = {
+  id: string;
+  reference: string;
+  customerName: string;
+  email: string;
+  phone: string;
+  status: OrderStatus;
+  pickupOption: "jkuat" | "delivery";
+  county: string;
+  town: string;
+  address: string;
+  items: AdminOrderItem[];
+  subtotal: number;
+  total: number;
+  currency: string;
+  paymentMethod: "mpesa" | "card" | null;
+  paymentReference: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AdminProduct = {
+  id: string;
+  name: string;
+  category: string;
+  sku: string;
+  price: number;
+  stock: number;
+  status: ProductStatus;
+  image: string;
+  imageAlt: string;
+  badge: string;
+  badgeTone: "forest" | "ember";
+  sales: number;
+  createdAt: string;
+};
+
+export type AdminCustomer = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  location: string;
+  orders: number;
+  totalSpent: number;
+  joinedAt: string;
+};
+
+export type MessageReply = {
+  id: string;
+  sender: string;
+  body: string;
+  sentAt: string;
+};
+
+export type AdminMessage = {
+  id: string;
+  name: string;
+  email: string;
+  subject: string;
+  body: string;
+  status: MessageStatus;
+  source?: "contact_form" | "email" | "customer_inquiry";
+  context?: string;
+  replies?: MessageReply[];
+  createdAt: string;
+};
+
+export type AdminSubscriber = {
+  id: string;
+  email: string;
+  status: SubscriberStatus;
+  createdAt: string;
+};
+
+export type AdminSettings = {
+  storeName: string;
+  supportEmail: string;
+  currency: string;
+  timezone: string;
+  lowStockThreshold: number;
+  orderNotifications: boolean;
+  lowStockNotifications: boolean;
+  newsletterDigest: boolean;
+};
+
+export type AdminCredentials = {
+  email: string;
+  passwordHash: string;
+};
+
+export type AdminStore = {
+  version: 1;
+  admin: AdminCredentials;
+  orders: AdminOrder[];
+  products: AdminProduct[];
+  customers: AdminCustomer[];
+  messages: AdminMessage[];
+  subscribers: AdminSubscriber[];
+  settings: AdminSettings;
+};
+
+export type AdminView = Omit<AdminStore, "admin"> & {
+  admin: { email: string };
+};

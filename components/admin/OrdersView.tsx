@@ -1,0 +1,417 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Eye, Search, ShoppingBag } from "lucide-react";
+import { formatKsh } from "@/lib/format";
+import { formatDateTime, relativeDate } from "@/lib/admin/format";
+import type { AdminView, OrderStatus } from "@/lib/admin/types";
+import {
+  Button,
+  EmptyState,
+  FilterCard,
+  Input,
+  Modal,
+  PageHeader,
+  Pill,
+  Select,
+} from "./ui";
+
+const statusTone = {
+  pending: "warning",
+  paid: "forest",
+  failed: "danger",
+  cancelled: "neutral",
+} as const;
+
+export default function OrdersView({ data }: { data: AdminView }) {
+  const router = useRouter();
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState<"all" | OrderStatus>("all");
+  const [fulfilmentTab, setFulfilmentTab] = useState<"all" | "pending_delivery" | "pending_pickup" | "completed">("all");
+  const [dateFilter, setDateFilter] = useState<"all" | "today" | "week" | "month">("all");
+  const [sortAsc, setSortAsc] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [updating, startUpdating] = useTransition();
+
+  const orders = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    const now = Date.now();
+    const oneDay = 24 * 60 * 60 * 1000;
+    const sevenDays = 7 * oneDay;
+    const thirtyDays = 30 * oneDay;
+
+    return [...data.orders]
+      .filter((order) => status === "all" || order.status === status)
+      .filter((order) => {
+        if (fulfilmentTab === "all") return true;
+        if (fulfilmentTab === "pending_delivery") {
+          return order.pickupOption === "delivery" && order.status !== "failed" && order.status !== "cancelled";
+        }
+        if (fulfilmentTab === "pending_pickup") {
+          return order.pickupOption === "jkuat" && order.status !== "failed" && order.status !== "cancelled";
+        }
+        if (fulfilmentTab === "completed") {
+          return order.status === "paid";
+        }
+        return true;
+      })
+      .filter((order) => {
+        if (dateFilter === "all") return true;
+        const orderTime = new Date(order.createdAt).getTime();
+        const diff = now - orderTime;
+        if (dateFilter === "today") return diff <= oneDay;
+        if (dateFilter === "week") return diff <= sevenDays;
+        if (dateFilter === "month") return diff <= thirtyDays;
+        return true;
+      })
+      .filter((order) => {
+        if (!needle) return true;
+        return [
+          order.reference,
+          order.customerName,
+          order.email,
+          order.phone,
+        ].some((value) => value.toLowerCase().includes(needle));
+      })
+      .sort((a, b) => {
+        const diff = a.createdAt.localeCompare(b.createdAt);
+        return sortAsc ? diff : -diff;
+      });
+  }, [data.orders, query, status, fulfilmentTab, dateFilter, sortAsc]);
+
+  const selected = data.orders.find((order) => order.id === selectedId) ?? null;
+
+  function updateStatus(id: string, nextStatus: OrderStatus) {
+    setError(null);
+    startUpdating(async () => {
+      const response = await fetch(`/api/admin/orders/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as { error?: string } | null;
+        setError(body?.error ?? "Could not update the order.");
+        return;
+      }
+      router.refresh();
+    });
+  }
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Fulfilment"
+        title="Orders"
+        description="Track orders, verify payment statuses, and manage fulfilment workflows."
+        actions={
+          <div className="flex items-center gap-2 text-sm text-outline">
+            <ShoppingBag size={16} className="text-primary" />
+            <span className="font-medium text-on-surface">{data.orders.length} total orders</span>
+          </div>
+        }
+      />
+
+      {error ? (
+        <p className="mb-4 rounded-xl border border-error/20 bg-error-container px-4 py-3 text-body-sm text-on-error-container">
+          {error}
+        </p>
+      ) : null}
+
+      <FilterCard
+        title="Filter Orders"
+        subtitle="Search and refine orders"
+        sortAsc={sortAsc}
+        onToggleSort={() => setSortAsc(!sortAsc)}
+      >
+        {/* Fulfilment Category Filter Tabs inside FilterCard (Clean, unified design without emojis) */}
+        <div className="flex flex-wrap gap-2 pb-2">
+          {[
+            { id: "all", label: "All Orders", count: data.orders.length },
+            {
+              id: "pending_delivery",
+              label: "Pending Delivery",
+              count: data.orders.filter((o) => o.pickupOption === "delivery" && o.status !== "failed" && o.status !== "cancelled").length,
+            },
+            {
+              id: "pending_pickup",
+              label: "Pending JKUAT Pickup",
+              count: data.orders.filter((o) => o.pickupOption === "jkuat" && o.status !== "failed" && o.status !== "cancelled").length,
+            },
+            {
+              id: "completed",
+              label: "Paid & Fulfilled",
+              count: data.orders.filter((o) => o.status === "paid").length,
+            },
+          ].map((tab) => {
+            const active = fulfilmentTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setFulfilmentTab(tab.id as typeof fulfilmentTab)}
+                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-all ${
+                  active
+                    ? "bg-primary text-on-primary shadow-xs"
+                    : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`grid min-w-5 place-items-center rounded-full px-1.5 py-0.5 text-[10px] ${
+                    active ? "bg-white/20 text-on-primary" : "bg-surface-container-high text-on-surface"
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-3 pt-2">
+          <div>
+            <div className="relative">
+              <Search size={16} className="absolute left-3 top-3 text-outline" />
+              <Input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search reference, customer, phone..."
+                className="pl-9"
+              />
+            </div>
+            <p className="mt-1 text-label-sm text-outline">
+              Reference code or buyer details
+            </p>
+          </div>
+
+          <div>
+            <Select
+              value={status}
+              onChange={(e) => setStatus(e.target.value as "all" | OrderStatus)}
+            >
+              <option value="all">All payment statuses</option>
+              <option value="pending">Pending</option>
+              <option value="paid">Paid</option>
+              <option value="failed">Failed</option>
+              <option value="cancelled">Cancelled</option>
+            </Select>
+            <p className="mt-1 text-label-sm text-outline">
+              Filter by payment status
+            </p>
+          </div>
+
+          <div>
+            <Select
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value as typeof dateFilter)}
+            >
+              <option value="all">All dates</option>
+              <option value="today">Today</option>
+              <option value="week">Past 7 days</option>
+              <option value="month">Past 30 days</option>
+            </Select>
+            <p className="mt-1 text-label-sm text-outline">
+              Filter by placement date
+            </p>
+          </div>
+        </div>
+      </FilterCard>
+
+      {/* Orders Table */}
+      <div className="overflow-hidden rounded-2xl bg-surface-container-lowest shadow-[0_4px_24px_rgba(5,45,22,0.06)]">
+        {orders.length === 0 ? (
+          <EmptyState
+            icon={ShoppingBag}
+            title="No orders found"
+            description="Try a different search term or status filter."
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[880px] text-left text-sm">
+              <thead className="bg-surface-container-low text-xs font-semibold uppercase tracking-wider text-outline">
+                <tr>
+                  <th className="px-6 py-4">ORDER</th>
+                  <th className="px-6 py-4">CUSTOMER</th>
+                  <th className="px-6 py-4">FULFILMENT</th>
+                  <th className="px-6 py-4">PLACED</th>
+                  <th className="px-6 py-4">ITEMS</th>
+                  <th className="px-6 py-4">STATUS</th>
+                  <th className="px-6 py-4 text-right">TOTAL</th>
+                  <th className="px-6 py-4 text-right">ACTIONS</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-outline-variant/30">
+                {orders.map((order) => (
+                  <tr
+                    key={order.id}
+                    className="transition-all duration-150 hover:bg-surface-container-low/50"
+                  >
+                    <td className="whitespace-nowrap px-6 py-4 font-semibold text-primary">
+                      {order.reference}
+                    </td>
+                    <td className="px-6 py-4">
+                      <p className="font-semibold text-on-surface">{order.customerName}</p>
+                      <p className="text-xs text-outline">{order.phone || order.email}</p>
+                    </td>
+                    <td className="px-6 py-4">
+                      {order.pickupOption === "jkuat" ? (
+                        <span className="inline-flex items-center rounded-full bg-secondary-fixed/50 px-2.5 py-1 text-xs font-semibold text-secondary" title="Pick up at JKUAT Mushroom Lab">
+                          Lab Pickup
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-full bg-surface-container-high px-2.5 py-1 text-xs font-semibold text-on-surface" title={`Delivery to ${order.town}, ${order.county}`}>
+                          {order.town ? `Delivery (${order.town})` : "Delivery"}
+                        </span>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-6 py-4 text-xs text-outline">
+                      {relativeDate(order.createdAt)}
+                    </td>
+                    <td className="px-6 py-4 text-xs text-on-surface-variant">
+                      <p className="font-medium text-on-surface">
+                        {order.items.map((i) => i.name).join(", ")}
+                      </p>
+                      <p className="text-outline">
+                        {order.items.reduce((acc, i) => acc + i.quantity, 0)} unit(s)
+                      </p>
+                    </td>
+                    <td className="px-6 py-4">
+                      <Pill tone={statusTone[order.status]}>{order.status}</Pill>
+                    </td>
+                    <td className="whitespace-nowrap px-6 py-4 text-right font-semibold text-on-surface">
+                      {formatKsh(order.total)}
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedId(order.id)}
+                        title="View order details and history"
+                        className="rounded-full bg-surface-container-low px-3.5 py-1.5 text-xs font-semibold text-primary transition-all duration-150 hover:bg-primary hover:text-on-primary hover:shadow-xs"
+                      >
+                        Details
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Order Details Modal */}
+      <Modal
+        open={Boolean(selected)}
+        onClose={() => setSelectedId(null)}
+        title={selected ? `Order ${selected.reference}` : "Order details"}
+        width="max-w-2xl"
+      >
+        {selected ? (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/60 pb-4">
+              <div>
+                <p className="text-label-sm text-outline">Placed on</p>
+                <p className="font-label-md font-semibold text-on-surface">
+                  {formatDateTime(selected.createdAt)}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-body-sm text-on-surface-variant">Change status:</span>
+                <Select
+                  value={selected.status}
+                  disabled={updating}
+                  onChange={(e) => updateStatus(selected.id, e.target.value as OrderStatus)}
+                  className="w-36 h-9 text-label-sm"
+                >
+                  <option value="pending">Pending</option>
+                  <option value="paid">Paid</option>
+                  <option value="failed">Failed</option>
+                  <option value="cancelled">Cancelled</option>
+                </Select>
+              </div>
+            </div>
+
+            {/* Customer Details */}
+            <div className="grid gap-3 rounded-lg border border-outline-variant/60 bg-surface-container-low p-4 text-body-sm sm:grid-cols-2">
+              <div>
+                <p className="text-label-sm font-semibold uppercase tracking-wider text-outline">
+                  CUSTOMER
+                </p>
+                <p className="mt-1 font-semibold text-on-surface">{selected.customerName}</p>
+                <p className="text-on-surface-variant">{selected.email}</p>
+                <p className="text-on-surface-variant">{selected.phone}</p>
+              </div>
+              <div>
+                <p className="text-label-sm font-semibold uppercase tracking-wider text-outline">
+                  DELIVERY / COLLECTION
+                </p>
+                <p className="mt-1 capitalize text-on-surface">
+                  {selected.pickupOption === "jkuat" ? "Pickup at JKUAT" : "Delivery"}
+                </p>
+                <p className="text-on-surface-variant">
+                  {selected.town}, {selected.county}
+                </p>
+                <p className="text-on-surface-variant">{selected.address}</p>
+              </div>
+            </div>
+
+            {/* Items Table */}
+            <div>
+              <p className="mb-2 text-label-sm font-semibold uppercase tracking-wider text-outline">
+                ORDER ITEMS
+              </p>
+              <div className="overflow-hidden rounded-lg border border-outline-variant/60">
+                <table className="w-full text-left text-body-sm">
+                  <thead className="border-b border-outline-variant/60 bg-surface-container-low text-label-sm font-semibold uppercase text-outline">
+                    <tr>
+                      <th className="px-4 py-2">Item</th>
+                      <th className="px-4 py-2 text-center">Qty</th>
+                      <th className="px-4 py-2 text-right">Unit Price</th>
+                      <th className="px-4 py-2 text-right">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-outline-variant/50">
+                    {selected.items.map((item) => (
+                      <tr key={item.productId}>
+                        <td className="px-4 py-2.5 font-medium text-on-surface">
+                          {item.name}
+                        </td>
+                        <td className="px-4 py-2.5 text-center text-on-surface-variant">
+                          {item.quantity}
+                        </td>
+                        <td className="px-4 py-2.5 text-right text-on-surface-variant">
+                          {formatKsh(item.unitPrice)}
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-label-md text-on-surface">
+                          {formatKsh(item.lineTotal)}
+                        </td>
+                      </tr>
+                    ))}
+                    <tr className="bg-surface-container-low font-semibold text-on-surface">
+                      <td colSpan={3} className="px-4 py-3 text-right">
+                        Total Amount:
+                      </td>
+                      <td className="px-4 py-3 text-right text-label-lg font-bold text-primary">
+                        {formatKsh(selected.total)}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="flex justify-end border-t border-outline-variant/60 pt-4">
+              <Button variant="secondary" onClick={() => setSelectedId(null)}>
+                Close
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </Modal>
+    </>
+  );
+}

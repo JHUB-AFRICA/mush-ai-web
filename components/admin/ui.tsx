@@ -1,0 +1,421 @@
+"use client";
+
+import type { LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, X } from "lucide-react";
+
+/**
+ * PageHeader: Top-level view header matching the blueprint spatial hierarchy:
+ * prominent h1 heading, descriptive subtitle, and top-right primary action button.
+ */
+export function PageHeader({
+  eyebrow,
+  title,
+  description,
+  actions,
+}: {
+  eyebrow?: string;
+  title: string;
+  description?: string;
+  actions?: React.ReactNode;
+}) {
+  return (
+    <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div>
+        {eyebrow ? (
+          <p className="mb-1 text-label-sm uppercase tracking-[0.18em] text-outline">
+            {eyebrow}
+          </p>
+        ) : null}
+        <h1 className="font-headline text-headline-xl font-bold tracking-tight text-on-surface">
+          {title}
+        </h1>
+        {description ? (
+          <p className="mt-1 max-w-2xl text-body-sm text-on-surface-variant">
+            {description}
+          </p>
+        ) : null}
+      </div>
+      {actions ? <div className="flex flex-wrap items-center gap-2 pt-1">{actions}</div> : null}
+    </header>
+  );
+}
+
+/**
+ * DataTableContainer: Clean surface wrapper for structured data tables matching the blueprint
+ */
+export function DataTableContainer({
+  children,
+  className = "",
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`overflow-hidden rounded-2xl bg-surface-container-lowest shadow-[0_4px_24px_rgba(5,45,22,0.05)] ${className}`}
+    >
+      <div className="overflow-x-auto">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * FilterInputWrapper: Standardized input container with lower helper caption
+ */
+export function FilterInputWrapper({
+  children,
+  caption,
+  className = "",
+}: {
+  children: React.ReactNode;
+  caption?: string;
+  className?: string;
+}) {
+  return (
+    <div className={className}>
+      {children}
+      {caption ? (
+        <p className="mt-1 text-label-sm text-outline">{caption}</p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Standard Card surface using SmartMushroom's surface tokens & soft border styling
+ */
+export function Card({
+  children,
+  className = "",
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <section
+      className={`rounded-2xl bg-surface-container-lowest shadow-[0_4px_24px_rgba(5,45,22,0.05)] ${className}`}
+    >
+      {children}
+    </section>
+  );
+}
+
+/**
+ * FilterCard: Reusable blueprint component for list/management views.
+ * Features:
+ * - Top title ("Filters") & subcaption ("Refine results")
+ * - Top-right compact sort toggle pill (`↑ / ↓`)
+ * - Responsive filter grid for search, dropdowns, and date/status selectors
+ * - Helper captions beneath input fields
+ */
+export function FilterCard({
+  title = "Filters",
+  subtitle = "Refine results",
+  sortAsc,
+  onToggleSort,
+  sortTitle = "Toggle sort direction",
+  children,
+  className = "",
+}: {
+  title?: string;
+  subtitle?: string;
+  sortAsc?: boolean;
+  onToggleSort?: () => void;
+  sortTitle?: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`mb-6 rounded-2xl bg-surface-container-lowest p-5 sm:p-6 shadow-[0_4px_24px_rgba(5,45,22,0.05)] ${className}`}
+    >
+      <div className="flex items-center justify-between pb-3">
+        <div>
+          <h2 className="font-headline text-headline-sm font-semibold text-on-surface">
+            {title}
+          </h2>
+          {subtitle ? (
+            <p className="text-body-sm text-outline">{subtitle}</p>
+          ) : null}
+        </div>
+
+        {onToggleSort !== undefined && sortAsc !== undefined ? (
+          <button
+            type="button"
+            onClick={onToggleSort}
+            title={sortTitle}
+            className="flex items-center rounded-xl border border-outline-variant/60 bg-surface-container-low p-1 text-on-surface-variant hover:bg-surface-container"
+          >
+            <span
+              className={`rounded-lg px-2 py-1 text-label-sm font-semibold transition-all ${!sortAsc ? "bg-primary text-on-primary shadow-xs" : "text-outline"
+                }`}
+            >
+              <ArrowDown size={14} className="inline mr-0.5" />
+            </span>
+            <span
+              className={`rounded-lg px-2 py-1 text-label-sm font-semibold transition-all ${sortAsc ? "bg-primary text-on-primary shadow-xs" : "text-outline"
+                }`}
+            >
+              <ArrowUp size={14} className="inline mr-0.5" />
+            </span>
+          </button>
+        ) : null}
+      </div>
+
+      <div className="space-y-3 pt-1">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * Metric summary card for overview dashboards
+ */
+export function StatCard({
+  label,
+  value,
+  hint,
+  icon: Icon,
+  tone = "forest",
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  icon?: React.ComponentType<{ size?: number; className?: string; strokeWidth?: number }>;
+  tone?: "forest" | "ember" | "neutral" | "warning" | "danger";
+}) {
+  return (
+    <Card className="p-5 sm:p-6 transition-all hover:shadow-[0_6px_28px_rgba(5,45,22,0.07)]">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold uppercase tracking-wider text-outline">{label}</p>
+          <p className="mt-2 font-headline text-2xl sm:text-3xl font-bold tracking-tight text-on-surface">
+            {value}
+          </p>
+          {hint ? (
+            <p className="mt-1.5 text-xs text-on-surface-variant/80 font-medium">{hint}</p>
+          ) : null}
+        </div>
+        {Icon ? (
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-container-low text-primary">
+            <Icon size={18} strokeWidth={2} />
+          </span>
+        ) : null}
+      </div>
+    </Card>
+  );
+}
+
+type Tone = "forest" | "ember" | "neutral" | "warning" | "danger";
+
+const toneClasses: Record<Tone, string> = {
+  forest: "bg-primary-fixed text-on-primary-fixed border border-primary/20",
+  ember: "bg-secondary-fixed text-on-secondary-fixed border border-secondary/20",
+  neutral: "bg-surface-container-high text-on-surface-variant border border-outline-variant/60",
+  warning: "bg-tertiary-fixed text-on-tertiary-fixed border border-tertiary/20",
+  danger: "bg-error-container text-on-error-container border border-error/20",
+};
+
+export function Pill({
+  children,
+  tone = "neutral",
+  className = "",
+}: {
+  children: React.ReactNode;
+  tone?: Tone;
+  className?: string;
+}) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-label-sm font-medium capitalize ${toneClasses[tone]} ${className}`}
+    >
+      {children}
+    </span>
+  );
+}
+
+export function Button({
+  children,
+  variant = "secondary",
+  size = "md",
+  className = "",
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: "primary" | "secondary" | "ghost" | "danger";
+  size?: "sm" | "md";
+}) {
+  const variants = {
+    primary:
+      "bg-primary text-on-primary hover:bg-primary-container shadow-xs active:scale-[0.98]",
+    secondary:
+      "border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low shadow-2xs active:scale-[0.98]",
+    ghost: "text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface",
+    danger: "bg-error text-on-error hover:brightness-110 shadow-2xs",
+  };
+  const sizes = {
+    sm: "h-8 px-3 text-label-sm",
+    md: "h-10 px-4 text-label-md",
+  };
+  return (
+    <button
+      {...props}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl font-label-md transition-all disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${sizes[size]} ${className}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function Input({
+  className = "",
+  ...props
+}: React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <input
+      {...props}
+      className={`h-10 w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-body-sm text-on-surface outline-none transition-all placeholder:text-outline focus:border-primary focus:ring-1 focus:ring-primary ${className}`}
+    />
+  );
+}
+
+export function Select({
+  className = "",
+  children,
+  ...props
+}: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <select
+      {...props}
+      className={`h-10 w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-body-sm text-on-surface outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary ${className}`}
+    >
+      {children}
+    </select>
+  );
+}
+
+export function Label({
+  children,
+  htmlFor,
+}: {
+  children: React.ReactNode;
+  htmlFor?: string;
+}) {
+  return (
+    <label htmlFor={htmlFor} className="mb-1.5 block text-label-md text-on-surface-variant">
+      {children}
+    </label>
+  );
+}
+
+export function Toggle({
+  checked,
+  onChange,
+  label,
+  description,
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  label: string;
+  description?: string;
+}) {
+  return (
+    <label className="flex cursor-pointer items-start justify-between gap-4 py-4">
+      <span>
+        <span className="block text-label-md text-on-surface">{label}</span>
+        {description ? (
+          <span className="mt-0.5 block text-body-sm text-on-surface-variant">
+            {description}
+          </span>
+        ) : null}
+      </span>
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        className="peer sr-only"
+      />
+      <span className="relative mt-0.5 h-6 w-11 shrink-0 rounded-full bg-outline-variant transition-colors peer-checked:bg-primary after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-5" />
+    </label>
+  );
+}
+
+export function Modal({
+  open,
+  onClose,
+  title,
+  children,
+  width = "max-w-lg",
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: React.ReactNode;
+  width?: string;
+}) {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-inverse-surface/50 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+      <div
+        className={`w-full ${width} max-h-[92vh] overflow-y-auto rounded-t-3xl border border-outline-variant/60 bg-surface-container-lowest shadow-2xl sm:rounded-3xl`}
+      >
+        <div className="flex items-center justify-between border-b border-outline-variant/60 px-6 py-4">
+          <h2 className="font-headline text-headline-sm text-on-surface">{title}</h2>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onClose}
+            className="grid size-9 place-items-center rounded-full text-on-surface-variant hover:bg-surface-container-low"
+          >
+            <X size={18} />
+          </button>
+        </div>
+        <div className="p-6">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+export function EmptyState({
+  icon: Icon,
+  title,
+  description,
+}: {
+  icon: LucideIcon;
+  title: string;
+  description?: string;
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
+      <span className="mb-4 grid size-12 place-items-center rounded-full bg-surface-container-low text-outline">
+        <Icon size={20} />
+      </span>
+      <p className="font-headline text-headline-sm text-on-surface">{title}</p>
+      {description ? (
+        <p className="mt-1 max-w-sm text-body-sm text-on-surface-variant">
+          {description}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function SectionTitle({
+  title,
+  subtitle,
+  action,
+}: {
+  title: string;
+  subtitle?: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-outline-variant/60 px-5 py-4">
+      <div>
+        <h2 className="font-headline text-headline-sm text-on-surface">{title}</h2>
+        {subtitle ? (
+          <p className="mt-0.5 text-body-sm text-on-surface-variant">{subtitle}</p>
+        ) : null}
+      </div>
+      {action}
+    </div>
+  );
+}
