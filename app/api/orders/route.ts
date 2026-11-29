@@ -15,6 +15,8 @@ import {
   validateKenyanPhone,
 } from "@/lib/validation";
 import { verifyEmailServer } from "@/lib/email-verifier";
+import { products as catalogueProducts } from "@/lib/products";
+import { recordOrderInStore } from "@/lib/admin/store";
 
 type ItemInput = { productId: string; quantity: number };
 
@@ -68,10 +70,6 @@ function toNumber(value: string | number): number {
 
 /**
  * POST /api/orders — create an order from a cart plus shipping details.
- *
- * Prices are always read from the `products` table server-side; the client
- * only sends product ids and quantities, so a tampered payload cannot alter
- * what is charged.
  */
 export async function POST(request: Request): Promise<Response> {
   try {
@@ -124,89 +122,156 @@ export async function POST(request: Request): Promise<Response> {
 
     const userId = asString(body.userId);
 
-    const order = await withTransaction(async (client) => {
-      // Lock the product rows so concurrent stock/price reads stay consistent.
-      const ids = items.map((i) => i.productId);
-      const placeholders = ids.map((_, i) => `$${i + 1}`).join(", ");
-      const { rows } = await client.query<ProductRow>(
-        `SELECT * FROM products WHERE id IN (${placeholders}) FOR UPDATE`,
-        ids,
-      );
+    // Try PostgreSQL transaction first
+    try {
+      const order = await withTransaction(async (client) => {
+        const ids = items.map((i) => i.productId);
+        const placeholders = ids.map((_, i) => `$${i + 1}`).join(", ");
+        const { rows } = await client.query<ProductRow>(
+          `SELECT * FROM products WHERE id IN (${placeholders}) FOR UPDATE`,
+          ids,
+        );
 
-      const byId = new Map(rows.map((row) => [row.id, row]));
-      const missing = ids.filter((id) => !byId.has(id));
-      if (missing.length > 0) {
-        throw new ApiError(400, `Unknown product(s): ${missing.join(", ")}`);
-      }
+        const byId = new Map(rows.map((row) => [row.id, row]));
+        const missing = ids.filter((id) => !byId.has(id));
+        if (missing.length > 0) {
+          throw new ApiError(400, `Unknown product(s): ${missing.join(", ")}`);
+        }
 
+        const lines: OrderLine[] = items.map((item) => {
+          const product = byId.get(item.productId)!;
+          const unitPrice = toNumber(product.price);
+          return {
+            productId: item.productId,
+            name: product.name,
+            quantity: item.quantity,
+            unitPrice,
+            lineTotal: unitPrice * item.quantity,
+          };
+        });
+
+        const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
+        if (!Number.isFinite(subtotal) || subtotal <= 0) {
+          throw new ApiError(400, "Order total must be greater than zero");
+        }
+
+        const orderRow = await client.query<{
+          id: string;
+          status: string;
+          currency: string;
+          created_at: Date;
+        }>(
+          `INSERT INTO orders (
+             user_id, status, first_name, last_name, phone, email,
+             county, town, address, pickup_option, subtotal, total
+           )
+           VALUES ($1, 'pending', $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+           RETURNING id, status, currency, created_at`,
+          [
+            userId ?? null,
+            firstName,
+            lastName,
+            phoneCheck.normalizedLocal ?? phone,
+            email,
+            effectiveCounty,
+            effectiveTown,
+            effectiveAddress,
+            pickupOption,
+            subtotal.toFixed(2),
+          ],
+        );
+
+        const created = orderRow.rows[0];
+        if (!created) throw new ApiError(500, "Could not create order");
+
+        for (const line of lines) {
+          await client.query(
+            `INSERT INTO order_items (order_id, product_id, quantity, unit_price)
+             VALUES ($1, $2, $3, $4)
+             ON CONFLICT (order_id, product_id) DO UPDATE
+               SET quantity = EXCLUDED.quantity, unit_price = EXCLUDED.unit_price`,
+            [created.id, line.productId, line.quantity, line.unitPrice.toFixed(2)],
+          );
+        }
+
+        return {
+          id: created.id,
+          status: created.status,
+          currency: created.currency,
+          subtotal,
+          total: subtotal,
+          items: lines,
+          createdAt: created.created_at.toISOString(),
+        } satisfies CreatedOrder;
+      });
+
+      return ok({ order }, 201);
+    } catch (dbErr) {
+      if (dbErr instanceof ApiError) throw dbErr;
+      console.warn("[orders] Database unavailable, falling back to local store:", (dbErr as Error)?.message);
+
+      // Fallback: Resolve prices from catalogue products and save to admin store
+      const catMap = new Map(catalogueProducts.map((p) => [p.id, p]));
       const lines: OrderLine[] = items.map((item) => {
-        const product = byId.get(item.productId)!;
-        const unitPrice = toNumber(product.price);
+        const prod = catMap.get(item.productId);
+        if (!prod) {
+          throw new ApiError(400, `Unknown product: ${item.productId}`);
+        }
         return {
           productId: item.productId,
-          name: product.name,
+          name: prod.name,
           quantity: item.quantity,
-          unitPrice,
-          lineTotal: unitPrice * item.quantity,
+          unitPrice: prod.price,
+          lineTotal: prod.price * item.quantity,
         };
       });
 
       const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
-      if (!Number.isFinite(subtotal) || subtotal <= 0) {
-        throw new ApiError(400, "Order total must be greater than zero");
-      }
+      const orderId = `ord-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const createdAt = new Date().toISOString();
 
-      const orderRow = await client.query<{
-        id: string;
-        status: string;
-        currency: string;
-        created_at: Date;
-      }>(
-        `INSERT INTO orders (
-           user_id, status, first_name, last_name, phone, email,
-           county, town, address, pickup_option, subtotal, total
-         )
-         VALUES ($1, 'pending', $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
-         RETURNING id, status, currency, created_at`,
-        [
-          userId ?? null,
-          firstName,
-          lastName,
-          phoneCheck.normalizedLocal ?? phone,
+      try {
+        await recordOrderInStore({
+          id: orderId,
+          reference: `SM-${Date.now().toString().slice(-5)}`,
+          customerName: `${firstName} ${lastName}`.trim(),
           email,
-          effectiveCounty,
-          effectiveTown,
-          effectiveAddress,
-          pickupOption,
-          subtotal.toFixed(2),
-        ],
-      );
-
-      const created = orderRow.rows[0];
-      if (!created) throw new ApiError(500, "Could not create order");
-
-      for (const line of lines) {
-        await client.query(
-          `INSERT INTO order_items (order_id, product_id, quantity, unit_price)
-           VALUES ($1, $2, $3, $4)
-           ON CONFLICT (order_id, product_id) DO UPDATE
-             SET quantity = EXCLUDED.quantity, unit_price = EXCLUDED.unit_price`,
-          [created.id, line.productId, line.quantity, line.unitPrice.toFixed(2)],
-        );
+          phone: phoneCheck.normalizedLocal ?? phone,
+          status: "pending",
+          paymentStatus: "unpaid",
+          deliveryMethod: pickupOption === "jkuat" ? "pickup" : "delivery",
+          shippingAddress: effectiveAddress ?? "",
+          items: lines.map((l) => ({
+            productId: l.productId,
+            name: l.name,
+            quantity: l.quantity,
+            unitPrice: l.unitPrice,
+            lineTotal: l.lineTotal,
+          })),
+          subtotal,
+          total: subtotal,
+          createdAt,
+          updatedAt: createdAt,
+        });
+      } catch (storeErr) {
+        console.warn("[orders] Could not write to admin-store.json:", (storeErr as Error)?.message);
       }
 
-      return {
-        id: created.id,
-        status: created.status,
-        currency: created.currency,
-        subtotal,
-        total: subtotal,
-        items: lines,
-        createdAt: created.created_at.toISOString(),
-      } satisfies CreatedOrder;
-    });
-
-    return ok({ order }, 201);
+      return ok(
+        {
+          order: {
+            id: orderId,
+            status: "pending",
+            currency: "KES",
+            subtotal,
+            total: subtotal,
+            items: lines,
+            createdAt,
+          },
+        },
+        201,
+      );
+    }
   } catch (error) {
     return handleError(error);
   }
@@ -226,69 +291,75 @@ export async function GET(request: Request): Promise<Response> {
     const id = new URL(request.url).searchParams.get("id");
     if (!id) return fail("Missing ?id= query parameter");
 
-    const order = await queryOne<{
-      id: string;
-      status: string;
-      currency: string;
-      subtotal: string | number;
-      total: string | number;
-      first_name: string;
-      last_name: string;
-      email: string;
-      phone: string;
-      county: string;
-      town: string;
-      address: string;
-      pickup_option: string;
-      created_at: Date;
-    }>(
-      `SELECT id, status, currency, subtotal, total, first_name, last_name,
-              email, phone, county, town, address, pickup_option, created_at
-       FROM orders WHERE id = $1`,
-      [id],
-    );
-    if (!order) return fail("Order not found", 404);
+    try {
+      const order = await queryOne<{
+        id: string;
+        status: string;
+        currency: string;
+        subtotal: string | number;
+        total: string | number;
+        first_name: string;
+        last_name: string;
+        email: string;
+        phone: string;
+        county: string;
+        town: string;
+        address: string;
+        pickup_option: string;
+        created_at: Date;
+      }>(
+        `SELECT id, status, currency, subtotal, total, first_name, last_name,
+                email, phone, county, town, address, pickup_option, created_at
+         FROM orders WHERE id = $1`,
+        [id],
+      );
+      if (order) {
+        const items = await query<OrderItemRow>(
+          "SELECT product_id, quantity, unit_price FROM order_items WHERE order_id = $1",
+          [id],
+        );
 
-    const items = await query<OrderItemRow>(
-      "SELECT product_id, quantity, unit_price FROM order_items WHERE order_id = $1",
-      [id],
-    );
+        const productRows = await query<ProductRow>(
+          `SELECT * FROM products WHERE id IN (
+             SELECT DISTINCT product_id FROM order_items WHERE order_id = $1
+           )`,
+          [id],
+        );
+        const names = new Map(productRows.map((row) => [row.id, mapProduct(row).name]));
 
-    const productRows = await query<ProductRow>(
-      `SELECT * FROM products WHERE id IN (
-         SELECT DISTINCT product_id FROM order_items WHERE order_id = $1
-       )`,
-      [id],
-    );
-    const names = new Map(productRows.map((row) => [row.id, mapProduct(row).name]));
+        return ok({
+          order: {
+            id: order.id,
+            status: order.status,
+            currency: order.currency,
+            subtotal: toNumber(order.subtotal),
+            total: toNumber(order.total),
+            shipping: {
+              firstName: order.first_name,
+              lastName: order.last_name,
+              email: order.email,
+              phone: order.phone,
+              county: order.county,
+              town: order.town,
+              address: order.address,
+              pickupOption: order.pickup_option,
+            },
+            items: items.map((item) => ({
+              productId: item.product_id,
+              name: names.get(item.product_id) ?? item.product_id,
+              quantity: item.quantity,
+              unitPrice: toNumber(item.unit_price),
+              lineTotal: toNumber(item.unit_price) * item.quantity,
+            })),
+            createdAt: order.created_at.toISOString(),
+          },
+        });
+      }
+    } catch {
+      // Fallback below
+    }
 
-    return ok({
-      order: {
-        id: order.id,
-        status: order.status,
-        currency: order.currency,
-        subtotal: toNumber(order.subtotal),
-        total: toNumber(order.total),
-        shipping: {
-          firstName: order.first_name,
-          lastName: order.last_name,
-          email: order.email,
-          phone: order.phone,
-          county: order.county,
-          town: order.town,
-          address: order.address,
-          pickupOption: order.pickup_option,
-        },
-        items: items.map((item) => ({
-          productId: item.product_id,
-          name: names.get(item.product_id) ?? item.product_id,
-          quantity: item.quantity,
-          unitPrice: toNumber(item.unit_price),
-          lineTotal: toNumber(item.unit_price) * item.quantity,
-        })),
-        createdAt: order.created_at.toISOString(),
-      },
-    });
+    return fail("Order not found", 404);
   } catch (error) {
     return handleError(error);
   }

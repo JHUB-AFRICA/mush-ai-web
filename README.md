@@ -8,6 +8,7 @@ SmartMushroom is a Next.js 16 web application for JKUAT's SmartMushroom initiati
 - [Tech Stack](#tech-stack)
 - [Architecture](#architecture)
 - [Backend API](#backend-api)
+- [Admin Dashboard](#admin-dashboard)
 - [Getting Started](#getting-started)
 - [Project Structure](#project-structure)
 
@@ -113,6 +114,54 @@ Tables created: `users`, `newsletter_subscribers`, `contact_messages`,
 | `lib/db/mappers.ts` | Postgres rows → frontend `Product` / `ReviewItem`    |
 | `lib/api.ts`        | JSON helpers, validation, `ApiError`                |
 
+## Admin Dashboard
+
+The ecommerce admin console lives at [`/admin`](http://localhost:3000/admin). It
+uses its own root layout inside `app/(admin)/`, so the public storefront header,
+footer and cart provider are not rendered in the console. Public pages live in
+`app/(site)/` and keep their original URLs.
+
+### Signing in
+
+There is exactly one administrator account. On first run the local demo store
+is seeded from these environment variables (or sensible local defaults):
+
+```bash
+ADMIN_EMAIL=admin@smartmushroom.co.ke
+ADMIN_PASSWORD=SmartMushroom2026!
+ADMIN_SESSION_SECRET=replace-with-a-long-random-string
+```
+
+The password is hashed with scrypt. A signed, HttpOnly session cookie keeps the
+admin signed in for seven days. In production, always set a strong
+`ADMIN_SESSION_SECRET`; the app refuses to start without it when
+`NODE_ENV=production`.
+
+### What you can manage
+
+| Page | Capabilities |
+| ---- | ------------ |
+| Overview | Revenue, pending orders, low stock, weekly sales, recent orders, top products |
+| Orders | Search/filter, inspect line items and shipping details, update payment status |
+| Products | Search/filter, update price, stock and store visibility |
+| Customers | Search/sort, lifetime value and recent order history |
+| Messages | Inbox with unread/read/archived filters, reply by email, archive or delete |
+| Newsletter | Subscriber list, status changes, removal and CSV export |
+| Settings | Store profile, alert thresholds, notification preferences and admin credentials |
+
+### Demo data store
+
+This first admin phase uses a file-backed demo store so the console works
+locally without PostgreSQL. It is created automatically at
+`.data/admin-store.json` (ignored by Git) and is seeded from `lib/products.ts`
+plus realistic sample orders, customers, messages and subscribers. Mutations go
+through authenticated route handlers under `/api/admin/*`.
+
+When database wiring is introduced in a later phase, the admin views can be
+switched from `lib/admin/store.ts` to live Postgres queries without changing the
+UI structure. Telemetry/IoT device monitoring is intentionally not part of this
+phase.
+
 ## Getting Started
 
 ### Prerequisites
@@ -187,6 +236,7 @@ graph TD
 | `app/`               | Next.js App Router pages and layouts                                  |
 | `components/shop/`   | All e-commerce related components (cart, checkout, payment, products) |
 | `components/layout/` | Header, Footer, navigation                                            |
+| `components/admin/`  | Admin shell, login form and dashboard views                           |
 | `components/home/`   | Homepage sections                                                     |
 | `lib/`               | Utilities, product data, content                                      |
 | `public/images/`     | Static assets organized by section                                    |

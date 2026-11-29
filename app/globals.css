@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+:root {
+  --font-outfit: "Outfit";
+  --font-jakarta: "Plus Jakarta Sans";
+}
+
 @theme inline {
   /* ---- Colors ---- */
   --color-primary: #052d16; --color-on-primary: #ffffff;

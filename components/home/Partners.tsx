@@ -11,8 +11,6 @@ const PARTNERS = [
   { name: "JHUB Africa", src: "/partners/jhub.png" },
   { name: "European Union (EU)", src: "/partners/eu.png" },
   { name: "BRIDGE-AI", src: "/partners/bridge-ai.png" },
-  { name: "gDIH", src: "/partners/gdih.png" },
-  { name: "Gates Foundation", src: "/partners/gates.png" },
 ];
 
 function PartnerList({ hidden = false }: { hidden?: boolean }) {

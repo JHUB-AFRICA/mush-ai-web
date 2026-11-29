@@ -21,16 +21,23 @@ export default function PaymentPageClient() {
   const [shippingPhone, setShippingPhone] = useState("");
 
   useEffect(() => {
-    const s = loadShipping();
-    if (s?.phone) {
-      setShippingPhone(s.phone);
-    }
+    let active = true;
+    queueMicrotask(() => {
+      const s = loadShipping();
+      if (active && s?.phone) {
+        setShippingPhone(s.phone);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  if (count === 0 && !submitting) {
-    router.push("/cart");
-    return null;
-  }
+  useEffect(() => {
+    if (count === 0 && !submitting) router.push("/cart");
+  }, [count, submitting, router]);
+
+  if (count === 0 && !submitting) return null;
 
   const handlePaymentSelect = (method: "mpesa" | "card") => {
     setSelectedMethod(method);
@@ -39,6 +46,10 @@ export default function PaymentPageClient() {
   const handlePayNow = () => {
     if (!selectedMethod) {
       setError("Please select a payment method");
+      return;
+    }
+    if (selectedMethod === "card") {
+      setError("Card payments are coming soon. Please select M-Pesa to proceed with your order.");
       return;
     }
     setPaymentModal(selectedMethod);

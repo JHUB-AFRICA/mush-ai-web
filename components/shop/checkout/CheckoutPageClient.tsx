@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/components/shop/cart/CartProvider";
 import Breadcrumbs from "@/components/ui/breadcrumbs/Breadcrumbs";
@@ -11,10 +12,11 @@ export default function CheckoutPageClient() {
   const router = useRouter();
   const { count } = useCart();
 
-  if (count === 0) {
-    router.push("/cart");
-    return null;
-  }
+  useEffect(() => {
+    if (count === 0) router.push("/cart");
+  }, [count, router]);
+
+  if (count === 0) return null;
 
   const handleShippingSubmit = (data: ShippingDetails) => {
     // Carry the details across the page boundary to /payment.
