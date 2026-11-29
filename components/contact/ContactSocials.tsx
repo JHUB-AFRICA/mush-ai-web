@@ -3,7 +3,11 @@ import Image from "next/image";
 const SOCIALS = [
   { name: "Instagram", icon: "/images/social/instagram.png", href: "#" },
   { name: "TikTok", icon: "/images/social/tiktok.png", href: "#" },
-  { name: "LinkedIn", icon: "/images/social/linkedin.png", href: "#" },
+  {
+    name: "LinkedIn",
+    icon: "/images/social/linkedin.png",
+    href: "https://www.linkedin.com/company/smartmushroom/",
+  },
 ];
 
 export default function ContactSocials() {
