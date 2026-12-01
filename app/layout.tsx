@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SmartMushroom — Smarter mushroom farming, powered by data",
+  title: "SmartMushroom  Smarter mushroom farming, powered by data",
   description:
     "Sensor-monitored button mushroom farming in Kenya. Shop fresh mushrooms, grow kits and spawn.",
 };

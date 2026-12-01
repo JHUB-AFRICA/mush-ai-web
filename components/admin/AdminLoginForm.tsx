@@ -9,7 +9,6 @@ import { Button, Input, Label } from "./ui";
 
 export default function AdminLoginForm({
   demoEmail,
-  demoPassword,
 }: {
   demoEmail: string;
   demoPassword?: string;
@@ -117,10 +116,6 @@ export default function AdminLoginForm({
               </span>
               <p className="font-headline text-headline-sm">SmartMushroom Admin</p>
             </div>
-
-            <p className="text-label-sm uppercase tracking-[0.18em] text-outline">
-              Secure access
-            </p>
             <h2 className="mt-2 font-headline text-headline-lg text-on-surface">
               Sign in to your workspace
             </h2>
