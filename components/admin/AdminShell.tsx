@@ -5,9 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
-  CheckSquare,
   ChevronDown,
-  ExternalLink,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -35,7 +33,11 @@ type NavItem = {
 const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { label: "Orders", href: "/admin/orders", icon: ShoppingBag },
-  { label: "Abandoned Carts", href: "/admin/abandoned-carts", icon: ShoppingCartMinus },
+  {
+    label: "Abandoned Carts",
+    href: "/admin/abandoned-carts",
+    icon: ShoppingCartMinus,
+  },
   { label: "Customer Reviews", href: "/admin/reviews", icon: Star },
   { label: "Contact Messages", href: "/admin/messages", icon: MessageSquare },
   { label: "Products", href: "/admin/products", icon: Package },
@@ -83,8 +85,11 @@ export default function AdminShell({
     <div className="flex h-full flex-col justify-between bg-surface-container-lowest text-on-surface">
       {/* Brand Header matching exactly the height and alignment of the main header */}
       <div className="flex h-[72px] shrink-0 items-center px-5 border-b border-outline-variant/30">
-        <Link href="/admin" className="flex items-center gap-3.5 overflow-hidden">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface-container-low p-2 shadow-xs border border-outline-variant/40">
+        <Link
+          href="/admin"
+          className="flex items-center gap-3.5 overflow-hidden"
+        >
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface-container-low p-2 shadow-x">
             <Image
               src="/smartmushroom_logo.png"
               alt="SmartMushroom Logo"
@@ -96,7 +101,8 @@ export default function AdminShell({
           {!sidebarCollapsed && (
             <div className="min-w-0 leading-tight">
               <p className="truncate font-headline text-base font-bold tracking-tight text-on-surface">
-                Smart <br/> Mushroom
+                Smart <br />
+                Mushroom
               </p>
             </div>
           )}
@@ -117,26 +123,33 @@ export default function AdminShell({
                 href={item.href}
                 onClick={() => setMenuOpen(false)}
                 title={sidebarCollapsed ? item.label : undefined}
-                className={`group flex min-h-12 items-center gap-4 rounded-2xl px-4 py-3 text-base font-medium transition-all duration-200 ${active
+                className={`group flex min-h-12 items-center gap-4 rounded-2xl px-4 py-3 text-base font-medium transition-all duration-200 ${
+                  active
                     ? "bg-primary text-on-primary font-semibold shadow-xs scale-[1.02]"
                     : "text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
-                  } ${sidebarCollapsed ? "justify-center px-2" : ""}`}
+                } ${sidebarCollapsed ? "justify-center px-2" : ""}`}
               >
                 <Icon
                   size={21}
                   strokeWidth={active ? 2.2 : 1.8}
-                  className={`shrink-0 transition-colors ${active ? "text-on-primary" : "text-outline group-hover:text-on-surface"
-                    }`}
+                  className={`shrink-0 transition-colors ${
+                    active
+                      ? "text-on-primary"
+                      : "text-outline group-hover:text-on-surface"
+                  }`}
                 />
                 {!sidebarCollapsed && (
-                  <span className="flex-1 truncate tracking-tight">{item.label}</span>
+                  <span className="flex-1 truncate tracking-tight">
+                    {item.label}
+                  </span>
                 )}
                 {!sidebarCollapsed && showBadge ? (
                   <span
-                    className={`grid min-w-5.5 place-items-center rounded-full px-2 py-0.5 text-xs font-bold ${active
+                    className={`grid min-w-5.5 place-items-center rounded-full px-2 py-0.5 text-xs font-bold ${
+                      active
                         ? "bg-white/20 text-on-primary"
                         : "bg-surface-container-high text-on-surface"
-                      }`}
+                    }`}
                   >
                     {item.badge}
                   </span>
@@ -154,8 +167,9 @@ export default function AdminShell({
       <div className="mx-auto max-w-[1700px] flex gap-6 lg:gap-8">
         {/* Desktop Sidebar (Floating Card with soft shadow, no rigid border) */}
         <aside
-          className={`sticky top-8 hidden h-[calc(100vh-4rem)] shrink-0 transition-all duration-300 ease-in-out lg:block ${sidebarCollapsed ? "w-20" : "w-64"
-            } rounded-2xl bg-surface-container-lowest shadow-[0_4px_24px_rgba(5,45,22,0.06)] overflow-hidden`}
+          className={`sticky top-8 hidden h-[calc(100vh-4rem)] shrink-0 transition-all duration-300 ease-in-out lg:block ${
+            sidebarCollapsed ? "w-20" : "w-64"
+          } rounded-2xl bg-surface-container-lowest shadow-[0_4px_24px_rgba(5,45,22,0.06)] overflow-hidden`}
         >
           {sidebar}
         </aside>
@@ -195,7 +209,11 @@ export default function AdminShell({
                 title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
                 className="hidden size-9 place-items-center rounded-xl bg-surface-container-low text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors lg:grid"
               >
-                {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+                {sidebarCollapsed ? (
+                  <PanelLeftOpen size={18} />
+                ) : (
+                  <PanelLeftClose size={18} />
+                )}
               </button>
 
               {/* Mobile open navigation */}
@@ -208,13 +226,6 @@ export default function AdminShell({
                 <Menu size={18} />
               </button>
 
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="font-headline text-base font-bold text-on-surface sm:text-lg">
-                    {current.label}
-                  </span>
-                </div>
-              </div>
             </div>
 
             <div className="flex items-center gap-3 sm:gap-4">
@@ -222,20 +233,26 @@ export default function AdminShell({
                 <button
                   type="button"
                   onClick={() => setUserDropdownOpen((open) => !open)}
-                  className="flex items-center gap-2 rounded-fullp-1 pr-3 text-label-md font-medium text-on-surface transition-colors hover:bg-surface-container"
+                  className="flex items-center gap-2 rounded-full bg-surface-container-low p-1 pr-3 text-label-md font-medium text-on-surface transition-colors hover:bg-surface-container"
                 >
                   <span className="grid size-7 place-items-center rounded-full bg-primary text-xs font-semibold text-on-primary">
                     A
                   </span>
-                  <span className="hidden sm:inline text-xs font-bold">Administrator</span>
+                  <span className="hidden sm:inline text-xs font-semibold">
+                    Administrator
+                  </span>
                   <ChevronDown size={13} className="text-outline" />
                 </button>
 
                 {userDropdownOpen ? (
                   <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-surface-container-lowest p-2 shadow-2xl z-30 border border-outline-variant/30">
                     <div className="border-b border-outline-variant/40 px-3 py-2">
-                      <p className="text-label-sm font-medium text-on-surface">Signed in as</p>
-                      <p className="truncate text-body-sm text-outline">{adminEmail}</p>
+                      <p className="text-label-sm font-medium text-on-surface">
+                        Signed in as
+                      </p>
+                      <p className="truncate text-body-sm text-outline">
+                        {adminEmail}
+                      </p>
                     </div>
                     <Link
                       href="/"
@@ -261,9 +278,7 @@ export default function AdminShell({
           </header>
 
           {/* Main Content Body */}
-          <main className="w-full">
-            {children}
-          </main>
+          <main className="w-full">{children}</main>
         </div>
       </div>
     </div>
