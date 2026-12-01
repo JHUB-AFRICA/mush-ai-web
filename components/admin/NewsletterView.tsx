@@ -78,7 +78,6 @@ export default function NewsletterView({ data }: { data: AdminView }) {
   return (
     <>
       <PageHeader
-        eyebrow="Subscriber Audience"
         title="NEWSLETTER"
         description="Grow your subscriber audience, track opt-in health, and export broadcast mailing lists."
         actions={

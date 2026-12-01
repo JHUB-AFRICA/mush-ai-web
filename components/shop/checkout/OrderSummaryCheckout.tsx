@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import { formatKsh } from "@/lib/format";
-import { products } from "@/lib/products";
 import { useCart } from "@/components/shop/cart/CartProvider";
 
 interface OrderSummaryCheckoutProps {
@@ -10,7 +9,7 @@ interface OrderSummaryCheckoutProps {
 }
 
 export default function OrderSummaryCheckout({ showHandling = true }: OrderSummaryCheckoutProps) {
-  const { lines, total } = useCart();
+  const { lines, catalogProducts: products, total } = useCart();
 
   return (
     <div className="rounded-2xl border border-surface-container-high/80 bg-surface-container-lowest p-5 shadow-sm">

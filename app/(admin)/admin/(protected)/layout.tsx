@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import AdminShell from "@/components/admin/AdminShell";
 import { getAdminSession } from "@/lib/admin/auth";
 import { readStore } from "@/lib/admin/store";
+import type { AdminNotification } from "@/lib/admin/types";
+import { formatKsh } from "@/lib/format";
 
 export default async function ProtectedAdminLayout({
   children,
@@ -12,12 +14,68 @@ export default async function ProtectedAdminLayout({
   if (!session) redirect("/admin/login");
 
   const store = await readStore();
-  const unreadMessages = store.messages.filter(
+  const unreadMessagesList = store.messages.filter(
     (message) => message.status === "unread",
-  ).length;
+  );
+
+  const notifications: AdminNotification[] = [
+    ...store.orders
+      .filter((order) => order.status === "pending")
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 5)
+      .map((order) => ({
+        id: `order-${order.id}`,
+        category: "order" as const,
+        title: `Pending order ${order.reference}`,
+        description: `${order.customerName} · ${formatKsh(order.total)} awaiting payment`,
+        href: "/admin/orders",
+        timestamp: order.createdAt,
+      })),
+    ...unreadMessagesList
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 5)
+      .map((message) => ({
+        id: `msg-${message.id}`,
+        category: "message" as const,
+        title: `Message from ${message.name}`,
+        description: message.subject,
+        href: "/admin/messages",
+        timestamp: message.createdAt,
+      })),
+    ...store.products
+      .filter((product) => product.stock <= store.settings.lowStockThreshold)
+      .sort((a, b) => a.stock - b.stock)
+      .slice(0, 5)
+      .map((product) => ({
+        id: `stock-${product.id}`,
+        category: "stock" as const,
+        title: product.stock === 0 ? "Out of stock" : "Low stock alert",
+        description: `${product.name} · ${
+          product.stock === 0 ? "0 units left" : `${product.stock} units left`
+        }`,
+        href: "/admin/products",
+        timestamp: product.createdAt,
+      })),
+    ...store.orders
+      .filter((order) => order.status === "failed")
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .slice(0, 4)
+      .map((order) => ({
+        id: `cart-${order.id}`,
+        category: "cart" as const,
+        title: "Abandoned checkout",
+        description: `${order.customerName} · ${formatKsh(order.total)} not completed`,
+        href: "/admin/abandoned-carts",
+        timestamp: order.updatedAt || order.createdAt,
+      })),
+  ].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
 
   return (
-    <AdminShell adminEmail={session.email} unreadMessages={unreadMessages}>
+    <AdminShell
+      adminEmail={session.email}
+      unreadMessages={unreadMessagesList.length}
+      notifications={notifications}
+    >
       {children}
     </AdminShell>
   );

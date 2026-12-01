@@ -71,7 +71,6 @@ export default function SettingsView({ data }: { data: AdminView }) {
   return (
     <>
       <PageHeader
-        eyebrow="Preferences"
         title="Settings"
         description="Configure your store details, alerts and the single administrator account."
       />

@@ -1,10 +1,15 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { products as catalogue } from "@/lib/products";
+import {
+  getProductReviewStats,
+  products as catalogue,
+  type Product,
+} from "@/lib/products";
 import { hashPassword } from "./password";
 import type {
   AdminOrder,
   AdminOrderItem,
+  AdminProduct,
   AdminStore,
   AdminView,
 } from "./types";
@@ -76,11 +81,12 @@ function buildSeed(): AdminStore {
     "fresh-punnets": 208,
   };
 
-  const seededProducts = catalogue.map((product, index) => ({
+  const seededProducts: AdminProduct[] = catalogue.map((product, index) => ({
     id: product.id,
     name: product.name,
     category: product.category,
     sku: `SM-${String(index + 1).padStart(3, "0")}`,
+    unit: product.unit,
     price: product.price,
     stock: stockByProduct[product.id] ?? 20,
     status: product.id === "iot-sensor-kit" ? ("draft" as const) : ("active" as const),
@@ -88,6 +94,11 @@ function buildSeed(): AdminStore {
     imageAlt: product.imageAlt,
     badge: product.badge,
     badgeTone: product.badgeTone,
+    cta: product.cta,
+    description: product.description,
+    longDescription: product.longDescription,
+    features: product.features,
+    specs: product.specs,
     sales: salesByProduct[product.id] ?? 20,
     createdAt: daysAgo(120 - index * 6),
   }));
@@ -390,6 +401,32 @@ async function writeStore(store: AdminStore): Promise<void> {
   await rename(tempFile, DATA_FILE);
 }
 
+const catalogueById = new Map(catalogue.map((p) => [p.id, p]));
+
+function hydrateProduct(raw: AdminProduct): AdminProduct {
+  const base = catalogueById.get(raw.id);
+  return {
+    ...raw,
+    unit: raw.unit ?? base?.unit ?? "Per Unit",
+    cta: raw.cta ?? base?.cta ?? "Add to Cart",
+    description:
+      raw.description ??
+      base?.description ??
+      `${raw.name} — available from SmartMushroom Kenya.`,
+    longDescription: raw.longDescription ?? base?.longDescription,
+    features:
+      Array.isArray(raw.features) && raw.features.length > 0
+        ? raw.features
+        : base?.features ?? [],
+    specs: Array.isArray(raw.specs) ? raw.specs : base?.specs ?? [],
+    image:
+      raw.image && !raw.image.startsWith("/images/product/")
+        ? raw.image
+        : base?.image ?? "/images/shop/pumice-grow-kit.jpg",
+    imageAlt: raw.imageAlt || base?.imageAlt || raw.name,
+  };
+}
+
 export async function readStore(): Promise<AdminStore> {
   try {
     const raw = await readFile(DATA_FILE, "utf8");
@@ -397,10 +434,64 @@ export async function readStore(): Promise<AdminStore> {
     if (parsed.version !== 1 || !parsed.admin || !Array.isArray(parsed.orders)) {
       return seed();
     }
+    parsed.products = (parsed.products ?? []).map(hydrateProduct);
     return parsed;
   } catch {
     return seed();
   }
+}
+
+function toStorefrontProduct(item: AdminProduct): Product {
+  const stats = getProductReviewStats(item.id);
+  return {
+    id: item.id,
+    name: item.name,
+    category: item.category,
+    badge: item.badge || "Featured",
+    badgeTone: item.badgeTone === "ember" ? "ember" : "forest",
+    rating: stats.rating,
+    reviews: stats.reviews,
+    description: item.description,
+    longDescription: item.longDescription,
+    features: item.features ?? [],
+    specs: item.specs,
+    unit: item.unit || "Per Unit",
+    price: item.price,
+    cta: item.cta || "Add to Cart",
+    image: item.image || "/images/shop/pumice-grow-kit.jpg",
+    imageAlt: item.imageAlt || item.name,
+  };
+}
+
+export async function getStorefrontProducts(): Promise<Product[]> {
+  const store = await readStore();
+  return store.products
+    .filter((product) => product.status === "active")
+    .map(toStorefrontProduct);
+}
+
+export async function getStorefrontProductById(
+  id: string,
+): Promise<Product | undefined> {
+  const store = await readStore();
+  const match = store.products.find(
+    (product) => product.id === id && product.status === "active",
+  );
+  return match ? toStorefrontProduct(match) : undefined;
+}
+
+export async function getStorefrontRelatedProducts(
+  product: Product,
+  limit = 3,
+): Promise<Product[]> {
+  const all = await getStorefrontProducts();
+  const sameCategory = all.filter(
+    (p) => p.category === product.category && p.id !== product.id,
+  );
+  const others = all.filter(
+    (p) => p.category !== product.category && p.id !== product.id,
+  );
+  return [...sameCategory, ...others].slice(0, limit);
 }
 
 let queue: Promise<unknown> = Promise.resolve();

@@ -47,7 +47,6 @@ export default function CustomersView({ data }: { data: AdminView }) {
   return (
     <>
       <PageHeader
-        eyebrow="Commercial Relationships"
         title="CUSTOMERS"
         description="Monitor buyer activity, order history, regional distribution, and total lifetime spend."
         actions={

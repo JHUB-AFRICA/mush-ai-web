@@ -4,8 +4,9 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import ShopHeader from "@/components/shop/navigation/ShopHeader";
 import ProductCatalog from "@/components/shop/product/ProductCatalog";
+import type { Product } from "@/lib/products";
 
-function ShopContent() {
+function ShopContent({ products }: { products?: Product[] }) {
   const searchParams = useSearchParams();
   const qParam = searchParams.get("q") ?? "";
   const [query, setQuery] = useState(qParam);
@@ -24,17 +25,15 @@ function ShopContent() {
   return (
     <>
       <ShopHeader query={query} setQuery={setQuery} />
-      <ProductCatalog query={query} setQuery={setQuery} />
+      <ProductCatalog products={products} query={query} setQuery={setQuery} />
     </>
   );
 }
 
-export default function ShopView() {
+export default function ShopView({ products }: { products?: Product[] }) {
   return (
     <Suspense fallback={null}>
-      <ShopContent />
+      <ShopContent products={products} />
     </Suspense>
   );
 }
-
-

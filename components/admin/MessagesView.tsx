@@ -110,7 +110,6 @@ export default function MessagesView({ data }: { data: AdminView }) {
   return (
     <>
       <PageHeader
-        eyebrow="Inbox"
         title="Contact messages"
         description="Manage incoming customer communications, enquiries, and respond directly."
         actions={
@@ -153,9 +152,6 @@ export default function MessagesView({ data }: { data: AdminView }) {
                 className="pl-9"
               />
             </div>
-            <p className="mt-1 text-label-sm text-outline">
-              Messages arrive from website forms and direct customer emails.
-            </p>
           </div>
 
           <div>
@@ -168,9 +164,6 @@ export default function MessagesView({ data }: { data: AdminView }) {
               <option value="read">Read</option>
               <option value="archived">Archived</option>
             </Select>
-            <p className="mt-1 text-label-sm text-outline">
-              Filter messages by workflow status.
-            </p>
           </div>
         </div>
       </FilterCard>
@@ -360,42 +353,42 @@ export default function MessagesView({ data }: { data: AdminView }) {
               </div>
 
               {/* Action Toolbar */}
-              <div className="mt-6 flex flex-wrap gap-2 border-t border-outline-variant/60 pt-4">
+              <div className="mt-6 flex flex-wrap items-center gap-2.5 border-t border-outline-variant/60 pt-4">
                 <a
                   href={`mailto:${selected.email}?subject=${encodeURIComponent(
                     `Re: ${selected.subject}`,
                   )}`}
-                  className="inline-flex h-10 items-center gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest px-4 text-label-md text-on-surface hover:bg-surface-container-low"
+                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest px-4 font-label-md text-label-md text-on-surface shadow-2xs transition-all hover:bg-surface-container-low active:scale-[0.98]"
                 >
-                  <Reply size={16} />
+                  <Reply size={15} />
                   Open in Mail Client
                 </a>
                 <Button
                   variant="secondary"
-                  size="sm"
+                  size="md"
                   disabled={updating}
                   onClick={() =>
                     mutate(selected.id, {
                       status: selected.status === "archived" ? "read" : "archived",
                     })
                   }
+                  className="cursor-pointer"
                 >
                   <Archive size={15} />
                   {selected.status === "archived" ? "Move to inbox" : "Archive"}
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
+                <button
+                  type="button"
                   disabled={updating}
                   onClick={() => {
                     setError(null);
                     setDeleteCandidate(selected);
                   }}
-                  className="text-error hover:bg-error-container/40"
+                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-error/35 bg-surface-container-lowest px-4 font-label-md text-label-md text-error shadow-2xs transition-all hover:border-error/60 hover:bg-error-container/40 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:ml-auto"
                 >
                   <Trash2 size={15} />
                   Delete
-                </Button>
+                </button>
               </div>
             </div>
           ) : (

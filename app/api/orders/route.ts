@@ -16,7 +16,7 @@ import {
 } from "@/lib/validation";
 import { verifyEmailServer } from "@/lib/email-verifier";
 import { products as catalogueProducts } from "@/lib/products";
-import { recordOrderInStore } from "@/lib/admin/store";
+import { getStorefrontProducts, recordOrderInStore } from "@/lib/admin/store";
 
 type ItemInput = { productId: string; quantity: number };
 
@@ -210,8 +210,11 @@ export async function POST(request: Request): Promise<Response> {
       if (dbErr instanceof ApiError) throw dbErr;
       console.warn("[orders] Database unavailable, falling back to local store:", (dbErr as Error)?.message);
 
-      // Fallback: Resolve prices from catalogue products and save to admin store
-      const catMap = new Map(catalogueProducts.map((p) => [p.id, p]));
+      // Fallback: Resolve prices from live admin store products (with static catalogue fallback)
+      const liveStoreProducts = await getStorefrontProducts().catch(() => catalogueProducts);
+      const catMap = new Map(
+        [...catalogueProducts, ...liveStoreProducts].map((p) => [p.id, p]),
+      );
       const lines: OrderLine[] = items.map((item) => {
         const prod = catMap.get(item.productId);
         if (!prod) {
