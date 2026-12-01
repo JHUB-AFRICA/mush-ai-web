@@ -8,12 +8,13 @@ import {
   useMemo,
   useState,
 } from "react";
-import { products } from "@/lib/products";
+import { products as defaultProducts, type Product } from "@/lib/products";
 
 export type CartLine = { id: string; qty: number };
 
 type CartContextValue = {
   lines: CartLine[];
+  catalogProducts: Product[];
   count: number;
   total: number;
   isOpen: boolean;
@@ -29,7 +30,13 @@ const CartContext = createContext<CartContextValue | null>(null);
 
 const STORAGE_KEY = "smartmushroom_cart_v1";
 
-export function CartProvider({ children }: { children: React.ReactNode }) {
+export function CartProvider({
+  children,
+  products = defaultProducts,
+}: {
+  children: React.ReactNode;
+  products?: Product[];
+}) {
   const [lines, setLines] = useState<CartLine[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -106,6 +113,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }, 0);
     return {
       lines,
+      catalogProducts: products,
       count,
       total,
       isOpen,
@@ -116,7 +124,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       open,
       close,
     };
-  }, [lines, isOpen, add, setQty, remove, clearCart, open, close]);
+  }, [lines, products, isOpen, add, setQty, remove, clearCart, open, close]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

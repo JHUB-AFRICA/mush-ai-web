@@ -3,8 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
+  Bell,
+  Check,
   ChevronDown,
   LayoutDashboard,
   LogOut,
@@ -22,6 +24,8 @@ import {
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { relativeDate } from "@/lib/admin/format";
+import type { AdminNotification } from "@/lib/admin/types";
 
 type NavItem = {
   label: string;
@@ -33,15 +37,15 @@ type NavItem = {
 const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { label: "Orders", href: "/admin/orders", icon: ShoppingBag },
+  { label: "Products", href: "/admin/products", icon: Package },
   {
     label: "Abandoned Carts",
     href: "/admin/abandoned-carts",
     icon: ShoppingCartMinus,
   },
-  { label: "Customer Reviews", href: "/admin/reviews", icon: Star },
-  { label: "Contact Messages", href: "/admin/messages", icon: MessageSquare },
-  { label: "Products", href: "/admin/products", icon: Package },
   { label: "Customers", href: "/admin/customers", icon: Users },
+  { label: "Contact Messages", href: "/admin/messages", icon: MessageSquare },
+  { label: "Customer Reviews", href: "/admin/reviews", icon: Star },
   { label: "Newsletter", href: "/admin/newsletter", icon: Mail },
   { label: "Settings", href: "/admin/settings", icon: Settings },
 ];
@@ -50,13 +54,43 @@ function isActivePath(pathname: string, href: string) {
   return href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
 }
 
+type NotificationFilter = "all" | AdminNotification["category"];
+
+const NOTIFICATION_META: Record<
+  AdminNotification["category"],
+  { label: string; icon: LucideIcon; tone: string }
+> = {
+  order: {
+    label: "Orders",
+    icon: ShoppingBag,
+    tone: "bg-tertiary-fixed/70 text-tertiary",
+  },
+  message: {
+    label: "Messages",
+    icon: MessageSquare,
+    tone: "bg-primary-fixed text-primary",
+  },
+  stock: {
+    label: "Stock",
+    icon: Package,
+    tone: "bg-secondary-fixed/80 text-secondary",
+  },
+  cart: {
+    label: "Carts",
+    icon: ShoppingCartMinus,
+    tone: "bg-surface-container-high text-on-surface",
+  },
+};
+
 export default function AdminShell({
   adminEmail,
   unreadMessages,
+  notifications = [],
   children,
 }: {
   adminEmail: string;
   unreadMessages: number;
+  notifications?: AdminNotification[];
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -64,7 +98,55 @@ export default function AdminShell({
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notificationFilter, setNotificationFilter] =
+    useState<NotificationFilter>("all");
+  const [readIds, setReadIds] = useState<string[]>([]);
   const [signingOut, startSigningOut] = useTransition();
+
+  const headerActionsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleOutsideClick(event: MouseEvent) {
+      if (
+        headerActionsRef.current &&
+        !headerActionsRef.current.contains(event.target as Node)
+      ) {
+        setNotificationsOpen(false);
+        setUserDropdownOpen(false);
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setNotificationsOpen(false);
+        setUserDropdownOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
+  const unreadNotificationCount = useMemo(
+    () => notifications.filter((item) => !readIds.includes(item.id)).length,
+    [notifications, readIds],
+  );
+
+  const filteredNotifications = useMemo(() => {
+    if (notificationFilter === "all") return notifications;
+    return notifications.filter((item) => item.category === notificationFilter);
+  }, [notifications, notificationFilter]);
+
+  function markAsRead(id: string) {
+    setReadIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  }
+
+  function markAllAsRead() {
+    setReadIds(notifications.map((item) => item.id));
+  }
 
   const items = NAV_ITEMS.map((item) =>
     item.href === "/admin/messages" ? { ...item, badge: unreadMessages } : item,
@@ -228,12 +310,173 @@ export default function AdminShell({
 
             </div>
 
-            <div className="flex items-center gap-3 sm:gap-4">
+            <div
+              ref={headerActionsRef}
+              className="flex items-center gap-2.5 sm:gap-3"
+            >
+              {/* Notifications Bell Dropdown */}
               <div className="relative shrink-0">
                 <button
                   type="button"
-                  onClick={() => setUserDropdownOpen((open) => !open)}
-                  className="flex items-center gap-2 rounded-full bg-surface-container-low p-1 pr-3 text-label-md font-medium text-on-surface transition-colors hover:bg-surface-container"
+                  aria-label="Notifications"
+                  aria-expanded={notificationsOpen}
+                  title="System notifications"
+                  onClick={() => {
+                    setNotificationsOpen((open) => !open);
+                    setUserDropdownOpen(false);
+                  }}
+                  className={`relative grid size-9 cursor-pointer place-items-center rounded-full transition-colors ${
+                    notificationsOpen
+                      ? "bg-primary text-on-primary"
+                      : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
+                  }`}
+                >
+                  <Bell size={17} />
+                  {unreadNotificationCount > 0 ? (
+                    <span className="absolute -right-0.5 -top-0.5 grid min-w-4.5 h-4.5 place-items-center rounded-full bg-secondary px-1 text-[10px] font-bold leading-none text-on-secondary shadow-xs">
+                      {unreadNotificationCount > 9 ? "9+" : unreadNotificationCount}
+                    </span>
+                  ) : null}
+                </button>
+
+                {notificationsOpen ? (
+                  <div className="absolute right-0 z-30 mt-2.5 w-[calc(100vw-2rem)] max-w-sm overflow-hidden rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-[0_12px_40px_rgba(5,45,22,0.12)] sm:w-96">
+                    <div className="flex items-center justify-between border-b border-outline-variant/40 px-4 py-3.5">
+                      <div className="flex items-center gap-2">
+                        <p className="font-headline text-sm font-bold text-on-surface">
+                          Notifications
+                        </p>
+                        {unreadNotificationCount > 0 ? (
+                          <span className="rounded-full bg-primary-fixed px-2 py-0.5 text-[11px] font-bold text-on-primary-fixed">
+                            {unreadNotificationCount} new
+                          </span>
+                        ) : null}
+                      </div>
+                      {unreadNotificationCount > 0 ? (
+                        <button
+                          type="button"
+                          onClick={markAllAsRead}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-primary transition-colors hover:bg-surface-container-low"
+                        >
+                          <Check size={13} />
+                          Mark all read
+                        </button>
+                      ) : null}
+                    </div>
+
+                    {/* Category Filter Pills */}
+                    <div className="flex flex-wrap items-center gap-1.5 border-b border-outline-variant/35 bg-surface-container-low/50 px-3 py-2">
+                      {(
+                        [
+                          { key: "all", label: "All" },
+                          { key: "order", label: "Orders" },
+                          { key: "message", label: "Messages" },
+                          { key: "stock", label: "Stock" },
+                          { key: "cart", label: "Carts" },
+                        ] as { key: NotificationFilter; label: string }[]
+                      ).map((tab) => {
+                        const active = notificationFilter === tab.key;
+                        return (
+                          <button
+                            key={tab.key}
+                            type="button"
+                            onClick={() => setNotificationFilter(tab.key)}
+                            className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                              active
+                                ? "bg-primary text-on-primary"
+                                : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Notification List */}
+                    <div className="max-h-96 overflow-y-auto divide-y divide-outline-variant/30">
+                      {filteredNotifications.length === 0 ? (
+                        <div className="px-5 py-10 text-center">
+                          <span className="mx-auto mb-2.5 grid size-10 place-items-center rounded-full bg-surface-container-low text-outline">
+                            <Bell size={18} />
+                          </span>
+                          <p className="text-sm font-semibold text-on-surface">
+                            All caught up
+                          </p>
+                          <p className="mt-0.5 text-xs text-outline">
+                            No notifications in this section right now.
+                          </p>
+                        </div>
+                      ) : (
+                        filteredNotifications.map((notification) => {
+                          const meta = NOTIFICATION_META[notification.category];
+                          const Icon = meta.icon;
+                          const isUnread = !readIds.includes(notification.id);
+
+                          return (
+                            <Link
+                              key={notification.id}
+                              href={notification.href}
+                              onClick={() => {
+                                markAsRead(notification.id);
+                                setNotificationsOpen(false);
+                              }}
+                              className={`flex cursor-pointer items-start gap-3 px-4 py-3.5 transition-colors hover:bg-surface-container-low/70 ${
+                                isUnread ? "bg-surface-container-low/30" : ""
+                              }`}
+                            >
+                              <span
+                                className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl ${meta.tone}`}
+                              >
+                                <Icon size={16} />
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-start justify-between gap-2">
+                                  <p className="truncate text-xs font-semibold text-on-surface">
+                                    {notification.title}
+                                  </p>
+                                  {isUnread ? (
+                                    <span
+                                      aria-label="Unread"
+                                      className="mt-1 size-2 shrink-0 rounded-full bg-primary"
+                                    />
+                                  ) : null}
+                                </div>
+                                <p className="mt-0.5 line-clamp-2 text-xs text-on-surface-variant">
+                                  {notification.description}
+                                </p>
+                                <p className="mt-1 text-[11px] text-outline">
+                                  {meta.label} · {relativeDate(notification.timestamp)}
+                                </p>
+                              </div>
+                            </Link>
+                          );
+                        })
+                      )}
+                    </div>
+
+                    <div className="border-t border-outline-variant/40 bg-surface-container-low/40 px-4 py-2.5 text-center">
+                      <Link
+                        href="/admin"
+                        onClick={() => setNotificationsOpen(false)}
+                        className="text-xs font-semibold text-primary hover:underline"
+                      >
+                        View dashboard overview
+                      </Link>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+
+              {/* Administrator Account Menu */}
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUserDropdownOpen((open) => !open);
+                    setNotificationsOpen(false);
+                  }}
+                  className="flex cursor-pointer items-center gap-2 rounded-full bg-surface-container-low p-1 pr-3 text-label-md font-medium text-on-surface transition-colors hover:bg-surface-container"
                 >
                   <span className="grid size-7 place-items-center rounded-full bg-primary text-xs font-semibold text-on-primary">
                     A
@@ -245,7 +488,7 @@ export default function AdminShell({
                 </button>
 
                 {userDropdownOpen ? (
-                  <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-surface-container-lowest p-2 shadow-2xl z-30 border border-outline-variant/30">
+                  <div className="absolute right-0 mt-2.5 w-56 rounded-2xl bg-surface-container-lowest p-2 shadow-2xl z-30 border border-outline-variant/30">
                     <div className="border-b border-outline-variant/40 px-3 py-2">
                       <p className="text-label-sm font-medium text-on-surface">
                         Signed in as
@@ -266,7 +509,7 @@ export default function AdminShell({
                       type="button"
                       onClick={signOut}
                       disabled={signingOut}
-                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-label-md text-error transition-colors hover:bg-error-container disabled:opacity-50"
+                      className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-label-md text-error transition-colors hover:bg-error-container disabled:opacity-50"
                     >
                       <LogOut size={15} />
                       Sign out

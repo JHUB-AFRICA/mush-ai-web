@@ -103,7 +103,6 @@ export default function OrdersView({ data }: { data: AdminView }) {
   return (
     <>
       <PageHeader
-        eyebrow="Fulfilment"
         title="Orders"
         description="Track orders, verify payment statuses, and manage fulfilment workflows."
         actions={

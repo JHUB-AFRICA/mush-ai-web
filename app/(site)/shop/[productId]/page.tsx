@@ -1,26 +1,22 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { reviewsData } from "@/lib/products";
 import {
-  products,
-  getProductById,
-  getRelatedProducts,
-  reviewsData,
-} from "@/lib/products";
+  getStorefrontProductById,
+  getStorefrontRelatedProducts,
+} from "@/lib/admin/store";
 import ProductDetailView from "@/components/shop/product/ProductDetailView";
 
-// Generate static params for all product IDs
-export function generateStaticParams() {
-  return products.map((p) => ({ productId: p.id }));
-}
+export const dynamic = "force-dynamic";
 
-// Generate dynamic metadata based on the product
+// Generate dynamic metadata based on the live product
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ productId: string }>;
 }): Promise<Metadata> {
   const { productId } = await params;
-  const product = getProductById(productId);
+  const product = await getStorefrontProductById(productId);
   if (!product) {
     return { title: "Product Not Found | SmartMushroom" };
   }
@@ -36,13 +32,13 @@ export default async function ProductPage({
   params: Promise<{ productId: string }>;
 }) {
   const { productId } = await params;
-  const product = getProductById(productId);
+  const product = await getStorefrontProductById(productId);
 
   if (!product) {
     notFound();
   }
 
-  const related = getRelatedProducts(product, 3);
+  const related = await getStorefrontRelatedProducts(product, 3);
   const reviews = reviewsData[product.id] ?? [];
 
   return (

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Sparkles, Wrench } from "lucide-react";
 import {
   filterTabs,
-  products,
+  products as defaultProducts,
   type FilterTab,
   type Product,
 } from "@/lib/products";
@@ -13,14 +13,20 @@ import ProductCard from "./ProductCard";
 import Icon from "@/components/ui/Icon";
 
 // Definition of which categories fall under Mushroom Sales vs Services
-const serviceCategories: string[] = ["Grow Kits & Structures"];
+const serviceCategories: string[] = [
+  "Grow Kits & Structures",
+  "Consultancy & Farm Services",
+  "Training & Workshop Services",
+];
 
-const categoryIcons: Record<FilterTab, string> = {
+const categoryIcons: Record<string, string> = {
   "All Products": "apps",
   "Fresh Mushrooms": "eco",
   "Strains & Spawn": "biotech",
   "Grow Kits & Structures": "inventory_2",
   "By-products & Compost": "recycling",
+  "Consultancy & Farm Services": "support_agent",
+  "Training & Workshop Services": "school",
 };
 
 export type SortOption = "featured" | "price-asc" | "price-desc" | "rating";
@@ -33,16 +39,26 @@ const sortOptions: { value: SortOption; label: string }[] = [
 ];
 
 interface ProductCatalogProps {
+  products?: Product[];
   query?: string;
   setQuery?: (query: string) => void;
 }
 
 export default function ProductCatalog({
+  products = defaultProducts,
   query = "",
   setQuery,
 }: ProductCatalogProps) {
   const [tab, setTab] = useState<FilterTab>("All Products");
   const [sortBy, setSortBy] = useState<SortOption>("featured");
+
+  const dynamicFilterTabs = useMemo(() => {
+    const base: string[] = [...filterTabs];
+    const extra = products
+      .map((p) => p.category)
+      .filter((c) => c && !base.includes(c));
+    return Array.from(new Set([...base, ...extra]));
+  }, [products]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -53,7 +69,7 @@ export default function ProductCatalog({
         `${p.name} ${p.description} ${p.category}`.toLowerCase().includes(q);
       return inTab && inSearch;
     });
-  }, [tab, query]);
+  }, [products, tab, query]);
 
   const sortItems = (items: Product[]) => {
     return [...items].sort((a, b) => {
@@ -103,7 +119,7 @@ export default function ProductCatalog({
             </button>
           )}
 
-          {filterTabs.map((t) => {
+          {dynamicFilterTabs.map((t) => {
             const countForTab =
               t === "All Products"
                 ? products.length
@@ -116,13 +132,13 @@ export default function ProductCatalog({
                 type="button"
                 aria-pressed={isTabActive}
                 onClick={() => setTab(t)}
-                className={`inline-flex items-center gap-1.5 sm:gap-2 shrink-0 rounded-full px-3 py-1.5 text-[11px] sm:text-xs font-bold transition-all duration-150 whitespace-nowrap ${isTabActive
+                className={`inline-flex cursor-pointer items-center gap-1.5 sm:gap-2 shrink-0 rounded-full px-3 py-1.5 text-[11px] sm:text-xs font-bold transition-all duration-150 whitespace-nowrap ${isTabActive
                   ? "bg-primary text-on-primary shadow-xs ring-1 ring-primary/20"
                   : "bg-surface-container text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
                   }`}
               >
                 <Icon
-                  name={categoryIcons[t]}
+                  name={categoryIcons[t] ?? "category"}
                   className={`text-[14px] sm:text-[15px] ${isTabActive ? "text-primary-fixed" : "text-primary/70"
                     }`}
                 />

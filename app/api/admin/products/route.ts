@@ -1,7 +1,41 @@
+import { revalidatePath } from "next/cache";
 import { asNumber, asString, fail, handleError, ok, readJson } from "@/lib/api";
 import { requireAdmin } from "@/lib/admin/api";
 import { mutateStore } from "@/lib/admin/store";
-import type { AdminProduct } from "@/lib/admin/types";
+import type { AdminProduct, AdminProductSpec } from "@/lib/admin/types";
+
+function parseFeatures(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((entry) => (typeof entry === "string" ? entry.trim() : ""))
+    .filter(Boolean)
+    .slice(0, 12);
+}
+
+function parseSpecs(raw: unknown): AdminProductSpec[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((entry) => {
+      if (!entry || typeof entry !== "object") return null;
+      const item = entry as { label?: unknown; value?: unknown };
+      const label = typeof item.label === "string" ? item.label.trim() : "";
+      const value = typeof item.value === "string" ? item.value.trim() : "";
+      if (!label || !value) return null;
+      return { label, value };
+    })
+    .filter((entry): entry is AdminProductSpec => entry !== null)
+    .slice(0, 15);
+}
+
+function isValidImageUrl(url: string): boolean {
+  if (url.startsWith("/")) return true;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
 
 export async function POST(request: Request): Promise<Response> {
   try {
@@ -11,12 +45,22 @@ export async function POST(request: Request): Promise<Response> {
     const body = await readJson(request);
     const name = asString(body.name);
     const category = asString(body.category);
+    const unit = asString(body.unit) ?? "Per Unit";
     const price = asNumber(body.price);
     const stock = asNumber(body.stock);
     const status = asString(body.status) ?? "active";
     const badge = asString(body.badge) ?? "New";
-    const badgeTone = (asString(body.badgeTone) ?? "forest") as "forest" | "ember";
-    const image = asString(body.image) ?? "/images/product/pumice-1.jpg";
+    const rawBadgeTone = asString(body.badgeTone) ?? "forest";
+    const badgeTone: "forest" | "ember" =
+      rawBadgeTone === "ember" ? "ember" : "forest";
+    const rawCta = asString(body.cta) ?? "Add to Cart";
+    const cta: AdminProduct["cta"] =
+      rawCta === "Order Unit" || rawCta === "Book Seat" ? rawCta : "Add to Cart";
+    const description = asString(body.description);
+    const longDescription = asString(body.longDescription) ?? undefined;
+    const features = parseFeatures(body.features);
+    const specs = parseSpecs(body.specs);
+    const image = asString(body.image) ?? "/images/shop/pumice-grow-kit.jpg";
     const imageAlt = asString(body.imageAlt) ?? name ?? "Product image";
     const customSku = asString(body.sku);
 
@@ -28,6 +72,9 @@ export async function POST(request: Request): Promise<Response> {
     }
     if (status !== "active" && status !== "draft") {
       return fail("Status must be either 'active' or 'draft'");
+    }
+    if (!isValidImageUrl(image)) {
+      return fail("Image must be a valid URL (https://...) or local /images/... path");
     }
 
     const created = await mutateStore((store) => {
@@ -49,6 +96,7 @@ export async function POST(request: Request): Promise<Response> {
         name,
         category,
         sku,
+        unit,
         price,
         stock,
         status: status as "active" | "draft",
@@ -56,6 +104,12 @@ export async function POST(request: Request): Promise<Response> {
         imageAlt,
         badge,
         badgeTone,
+        cta,
+        description:
+          description ?? `${name} — available directly from SmartMushroom Kenya.`,
+        longDescription,
+        features,
+        specs,
         sales: 0,
         createdAt: new Date().toISOString(),
       };
@@ -63,6 +117,11 @@ export async function POST(request: Request): Promise<Response> {
       store.products.unshift(newProduct);
       return newProduct;
     });
+
+    revalidatePath("/");
+    revalidatePath("/shop");
+    revalidatePath(`/shop/${created.id}`);
+    revalidatePath("/admin/products");
 
     return ok({ product: created }, 201);
   } catch (error) {

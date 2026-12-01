@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock3,
-  ExternalLink,
   Mail,
   Phone,
   RefreshCw,
@@ -51,7 +50,6 @@ export default function AbandonedCartsView({ data }: { data: AdminView }) {
   return (
     <>
       <PageHeader
-        eyebrow="Conversion Recovery"
         title="Abandoned Carts"
         description="Customers who initiated checkout or selected items without completing payment."
       />

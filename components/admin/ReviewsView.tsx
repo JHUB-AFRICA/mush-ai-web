@@ -81,8 +81,7 @@ export default function ReviewsView() {
   return (
     <>
       <PageHeader
-        eyebrow="Social Proof"
-        title="Customer Reviews"
+              title="Customer Reviews"
         description="Moderate customer product ratings, verified testimonials, and harvest feedback."
       />
 

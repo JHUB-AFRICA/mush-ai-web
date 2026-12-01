@@ -4,11 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   Check,
-  ChevronRight,
   Minus,
   Plus,
   ShoppingCart,
-  Shield,
   Snowflake,
   Star,
 } from "lucide-react";
@@ -38,7 +36,6 @@ export default function ProductHero({
   avgRating,
   allReviews,
   scrollToReviews,
-  categorySectionHref,
   inCartQty = 0,
 }: ProductHeroProps) {
   return (
@@ -76,15 +73,6 @@ export default function ProductHero({
 
         {/* Details Column */}
         <div className="flex flex-col">
-          {/* Category & tag pills */}
-          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-            <Link
-              href={categorySectionHref}
-              className="rounded-full bg-primary/10 px-3 py-1 text-primary hover:bg-primary/20 transition-colors"
-            >
-              {product.category}
-            </Link>
-          </div>
 
           {/* Title */}
           <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-on-surface sm:text-3xl lg:text-4xl">

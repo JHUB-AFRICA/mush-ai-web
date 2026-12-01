@@ -6,9 +6,9 @@ export const filterTabs = [
   "By-products & Compost",
 ] as const;
 
-export type FilterTab = (typeof filterTabs)[number];
+export type FilterTab = string;
 
-export type Category = Exclude<FilterTab, "All Products">;
+export type Category = string;
 
 
 /* ── Review type ── */

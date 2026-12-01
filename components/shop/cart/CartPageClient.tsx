@@ -6,14 +6,13 @@ import { useCart } from "@/components/shop/cart/CartProvider";
 import CartEmpty from "@/components/shop/cart/CartEmpty";
 import Image from "next/image";
 import { formatKsh } from "@/lib/format";
-import { products } from "@/lib/products";
 import { Plus, Minus, Trash2 } from "lucide-react";
 import Breadcrumbs from "@/components/ui/breadcrumbs/Breadcrumbs";
 import ProductCard from "@/components/shop/product/ProductCard";
 
 export default function CartPageClient() {
   const router = useRouter();
-  const { lines, total, count, setQty, remove, clearCart } = useCart();
+  const { lines, catalogProducts: products, total, count, setQty, remove, clearCart } = useCart();
 
   if (count === 0) {
     return <CartEmpty />;

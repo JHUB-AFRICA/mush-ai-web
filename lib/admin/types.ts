@@ -32,11 +32,17 @@ export type AdminOrder = {
   updatedAt: string;
 };
 
+export type AdminProductSpec = {
+  label: string;
+  value: string;
+};
+
 export type AdminProduct = {
   id: string;
   name: string;
   category: string;
   sku: string;
+  unit: string;
   price: number;
   stock: number;
   status: ProductStatus;
@@ -44,6 +50,11 @@ export type AdminProduct = {
   imageAlt: string;
   badge: string;
   badgeTone: "forest" | "ember";
+  cta: "Order Unit" | "Add to Cart" | "Book Seat";
+  description: string;
+  longDescription?: string;
+  features: string[];
+  specs?: AdminProductSpec[];
   sales: number;
   createdAt: string;
 };
@@ -115,4 +126,13 @@ export type AdminStore = {
 
 export type AdminView = Omit<AdminStore, "admin"> & {
   admin: { email: string };
+};
+
+export type AdminNotification = {
+  id: string;
+  category: "order" | "message" | "stock" | "cart";
+  title: string;
+  description: string;
+  href: string;
+  timestamp: string;
 };
