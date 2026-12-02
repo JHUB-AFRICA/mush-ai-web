@@ -10,7 +10,7 @@ import FarmerFaqSection from "@/components/about/FarmerFaqSection";
 import InspectionCtaSection from "@/components/about/InspectionCtaSection";
 
 export const metadata: Metadata = {
-  title: "About — Farm Structure & Process | SmartMushroom",
+  title: "About  Farm Structure & Process | SmartMushroom",
   description:
     "See how our natural volcanic pumice grow rooms and 24/7 Mush AI monitoring keep mushroom conditions steady and profitable without complex equipment.",
 };

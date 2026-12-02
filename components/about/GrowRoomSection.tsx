@@ -3,8 +3,8 @@ import Icon from "@/components/ui/Icon";
 import SectionHeading from "./SectionHeading";
 
 const RENDERS = [
-  { src: "/images/about/pumice-exterior.jpg", alt: "Pumice grow room, front and door" },
-  { src: "/images/about/pumice-rear.jpg", alt: "Pumice grow room, side and roof vent" },
+  { src: "/images/about/pumice-structure-exterior.png", alt: "Pumice grow room, front and door" },
+  { src: "/images/about/pumice-structure-interior.png", alt: "Pumice grow room, side and roof vent" },
 ];
 
 const BENEFITS = [

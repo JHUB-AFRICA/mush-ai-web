@@ -118,7 +118,7 @@ export default function Footer() {
                     name="mail"
                     className="shrink-0 text-[16px] text-primary"
                   />
-                  <span className="break-words">
+                  <span className="wrap-break-words">
                     smartmushroom@jhubafrica.com
                   </span>
                 </a>

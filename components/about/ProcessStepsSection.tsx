@@ -1,3 +1,4 @@
+import DiamondBullet from "@/components/ui/DiamondBullet";
 import SectionHeading from "./SectionHeading";
 
 const STEPS = [
@@ -51,19 +52,15 @@ export default function ProcessStepsSection() {
                 key={s.step}
                 className="group relative flex flex-col justify-between p-7 transition-colors duration-200 hover:bg-surface-container-low/40 lg:p-8"
               >
-                {/* Step Top Bar: Monospaced index + category tag */}
+                {/* Title side by side with diamond bullet + Body */}
                 <div>
-                  <div className="flex items-baseline justify-between">
-                    <span className="font-headline text-3xl font-light tabular-nums tracking-tighter text-outline/80 transition-colors duration-200 group-hover:text-primary lg:text-4xl">
-                      {s.step}
-                    </span>
+                  <div className="flex items-start gap-2.5">
+                    <DiamondBullet className="mt-1 size-4 shrink-0 text-primary/80 transition-all duration-200 group-hover:scale-110 group-hover:text-primary" />
+                    <h3 className="font-headline text-base font-semibold leading-snug tracking-tight text-primary lg:text-lg">
+                      {s.title}
+                    </h3>
                   </div>
-
-                  {/* Title & Body */}
-                  <h3 className="mt-8 font-headline text-base font-semibold leading-snug tracking-tight text-primary lg:text-lg">
-                    {s.title}
-                  </h3>
-                  <p className="mt-3 font-body text-xs leading-relaxed text-on-surface-variant sm:text-[13px]">
+                  <p className="mt-3 pl-6.5 font-body text-xs leading-relaxed text-on-surface-variant sm:text-[13px]">
                     {s.text}
                   </p>
                 </div>
