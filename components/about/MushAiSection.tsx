@@ -1,22 +1,4 @@
-function DiamondCluster({ className = "size-4 text-secondary-fixed shrink-0 mt-1" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      className={className}
-      aria-hidden="true"
-    >
-      {/* Top Diamond */}
-      <polygon points="12,2 15.5,5.5 12,9 8.5,5.5" />
-      {/* Bottom Diamond */}
-      <polygon points="12,15 15.5,18.5 12,22 8.5,18.5" />
-      {/* Left Diamond */}
-      <polygon points="5.5,8.5 9,12 5.5,15.5 2,12" />
-      {/* Right Diamond */}
-      <polygon points="18.5,8.5 22,12 18.5,15.5 15,12" />
-    </svg>
-  );
-}
+import DiamondBullet from "@/components/ui/DiamondBullet";
 
 export default function MushAiSection() {
   return (
@@ -43,7 +25,7 @@ export default function MushAiSection() {
 
             <div className="space-y-7">
               <div className="flex items-start gap-4">
-                <DiamondCluster className="mt-1 size-4.5 shrink-0 text-secondary-fixed" />
+                <DiamondBullet className="mt-1 size-4.5 shrink-0 text-secondary-fixed" />
                 <div>
                   <h4 className="font-headline text-base font-bold text-white">
                     Early alerts before damage happens
@@ -56,7 +38,7 @@ export default function MushAiSection() {
               </div>
 
               <div className="flex items-start gap-4">
-                <DiamondCluster className="mt-1 size-4.5 shrink-0 text-secondary-fixed" />
+                <DiamondBullet className="mt-1 size-4.5 shrink-0 text-secondary-fixed" />
                 <div>
                   <h4 className="font-headline text-base font-bold text-white">
                     Plain-language advice, not raw charts
@@ -69,7 +51,7 @@ export default function MushAiSection() {
               </div>
 
               <div className="flex items-start gap-4">
-                <DiamondCluster className="mt-1 size-4.5 shrink-0 text-secondary-fixed" />
+                <DiamondBullet className="mt-1 size-4.5 shrink-0 text-secondary-fixed" />
                 <div>
                   <h4 className="font-headline text-base font-bold text-white">
                     Learns from every single harvest

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import DiamondBullet from "@/components/ui/DiamondBullet";
 import type { LegalDoc } from "@/lib/legal/types";
 
 // Turns "**bold**" and "\n" inside a string into React nodes.
@@ -50,15 +51,16 @@ export default function LegalDocument({ doc }: { doc: LegalDoc }) {
         {/* Table of contents */}
         <nav aria-label="Contents" className="mt-10 rounded-xl bg-surface-container-low p-5">
           <p className="mb-3 text-sm font-semibold text-primary">Contents</p>
-          <ol className="grid gap-x-6 gap-y-1.5 text-sm text-on-surface-variant sm:grid-cols-2">
+          <ul className="grid gap-x-6 gap-y-2 text-sm text-on-surface-variant sm:grid-cols-2">
             {sections.map((s) => (
-              <li key={s.x}>
+              <li key={s.x} className="flex items-start gap-2.5">
+                <DiamondBullet className="mt-1 size-3.5 shrink-0 text-primary/75" />
                 <a href={`#${slugify(s.x)}`} className="transition-colors hover:text-on-surface">
                   {s.x}
                 </a>
               </li>
             ))}
-          </ol>
+          </ul>
         </nav>
 
         {/* Body */}
