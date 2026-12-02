@@ -112,14 +112,29 @@ export type AdminSettings = {
   newsletterDigest: boolean;
 };
 
+export type AdminRole = "owner" | "invited";
+
 export type AdminCredentials = {
   email: string;
   passwordHash: string;
 };
 
+export type InvitedAdmin = {
+  id: string;
+  email: string;
+  name?: string;
+  passwordHash: string;
+  role: "invited";
+  invitedBy: string;
+  invitedAt: string;
+};
+
+export type InvitedAdminSummary = Omit<InvitedAdmin, "passwordHash">;
+
 export type AdminStore = {
   version: 1;
   admin: AdminCredentials;
+  invitedAdmins?: InvitedAdmin[];
   orders: AdminOrder[];
   products: AdminProduct[];
   customers: AdminCustomer[];
@@ -128,8 +143,9 @@ export type AdminStore = {
   settings: AdminSettings;
 };
 
-export type AdminView = Omit<AdminStore, "admin"> & {
+export type AdminView = Omit<AdminStore, "admin" | "invitedAdmins"> & {
   admin: { email: string };
+  invitedAdmins: InvitedAdminSummary[];
 };
 
 export type AdminNotification = {

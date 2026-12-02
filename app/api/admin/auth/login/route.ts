@@ -11,11 +11,11 @@ export async function POST(request: Request): Promise<Response> {
       return fail("Email and password are required");
     }
 
-    const valid = await verifyAdminCredentials(email, password);
-    if (!valid) return fail("Incorrect email or password", 401);
+    const session = await verifyAdminCredentials(email, password);
+    if (!session) return fail("Incorrect email or password", 401);
 
-    await createAdminSession();
-    return ok({ authenticated: true });
+    await createAdminSession(session);
+    return ok({ authenticated: true, role: session.role });
   } catch (error) {
     return handleError(error);
   }

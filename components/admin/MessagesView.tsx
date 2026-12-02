@@ -5,14 +5,17 @@ import { useMemo, useState, useTransition } from "react";
 import {
   AlertTriangle,
   Archive,
+  CheckCheck,
   CheckCircle2,
   CornerDownRight,
   Inbox,
   Mail,
+  MailOpen,
   Reply,
   Search,
   Send,
   Trash2,
+  X,
 } from "lucide-react";
 import { formatDateTime, initials, relativeDate } from "@/lib/admin/format";
 import type { AdminMessage, AdminView, MessageStatus } from "@/lib/admin/types";
@@ -102,6 +105,32 @@ export default function MessagesView({ data }: { data: AdminView }) {
     if (message.status === "unread") mutate(message.id, { status: "read" });
   }
 
+  function closeMessage() {
+    setSelectedId(null);
+    setReplyText("");
+  }
+
+  function markAllAsRead() {
+    if (unread === 0) return;
+    setError(null);
+    startUpdating(async () => {
+      const response = await fetch("/api/admin/messages", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ markAllRead: true }),
+      });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        setError(body?.error ?? "Could not mark all messages as read.");
+        return;
+      }
+      showFeedback("All unread messages marked as read.");
+      router.refresh();
+    });
+  }
+
   function handleSendReply() {
     if (!selected || !replyText.trim()) return;
     mutate(selected.id, { replyBody: replyText.trim() });
@@ -113,9 +142,26 @@ export default function MessagesView({ data }: { data: AdminView }) {
         title="Contact messages"
         description="Manage incoming customer communications, enquiries, and respond directly."
         actions={
-          <div className="flex items-center gap-2 rounded-md border border-outline-variant/70 bg-surface-container-lowest px-3 py-2 text-body-sm text-on-surface-variant">
-            <Mail size={16} />
-            <span>{unread} unread enquiries</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-2 text-sm text-outline">
+              <Mail size={16} className="text-primary" />
+              <span className="font-medium text-on-surface">
+                {unread} unread {unread === 1 ? "enquiry" : "enquiries"}
+              </span>
+            </span>
+            {unread > 0 ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                disabled={updating}
+                onClick={markAllAsRead}
+                className="cursor-pointer"
+              >
+                <CheckCheck size={15} />
+                Mark all as read
+              </Button>
+            ) : null}
           </div>
         }
       />
@@ -187,13 +233,21 @@ export default function MessagesView({ data }: { data: AdminView }) {
               {messages.map((message) => {
                 const active = message.id === selectedId;
                 const hasReplies = (message.replies?.length ?? 0) > 0;
+                const isUnread = message.status === "unread";
 
                 return (
-                  <button
+                  <div
                     key={message.id}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     onClick={() => openMessage(message)}
-                    className={`w-full px-4 py-3.5 text-left transition-colors ${
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        openMessage(message);
+                      }
+                    }}
+                    className={`group w-full cursor-pointer px-4 py-3.5 text-left transition-colors ${
                       active ? "bg-primary-fixed/50" : "hover:bg-surface-container-low/60"
                     }`}
                   >
@@ -222,19 +276,46 @@ export default function MessagesView({ data }: { data: AdminView }) {
                           {message.body}
                         </p>
 
-                        <div className="mt-2 flex items-center gap-2">
-                          {message.status === "unread" ? (
-                            <Pill tone="warning">Unread</Pill>
-                          ) : null}
-                          {hasReplies ? (
-                            <span className="text-label-sm text-outline">
-                              {message.replies!.length} {message.replies!.length === 1 ? "reply" : "replies"}
-                            </span>
-                          ) : null}
+                        <div className="mt-2.5 flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            {isUnread ? (
+                              <Pill tone="warning">Unread</Pill>
+                            ) : null}
+                            {hasReplies ? (
+                              <span className="text-label-sm text-outline">
+                                {message.replies!.length} {message.replies!.length === 1 ? "reply" : "replies"}
+                              </span>
+                            ) : null}
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={updating}
+                            title={isUnread ? "Mark as read" : "Mark as unread"}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              mutate(message.id, {
+                                status: isUnread ? "read" : "unread",
+                              });
+                            }}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold text-outline transition-colors hover:bg-surface-container-high hover:text-primary disabled:opacity-50"
+                          >
+                            {isUnread ? (
+                              <>
+                                <MailOpen size={12} />
+                                Mark read
+                              </>
+                            ) : (
+                              <>
+                                <Mail size={12} />
+                                Mark unread
+                              </>
+                            )}
+                          </button>
                         </div>
                       </div>
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -274,17 +355,28 @@ export default function MessagesView({ data }: { data: AdminView }) {
                   </div>
                 </div>
 
-                <Pill
-                  tone={
-                    selected.status === "unread"
-                      ? "warning"
-                      : selected.status === "archived"
-                        ? "neutral"
-                        : "forest"
-                  }
-                >
-                  {selected.status}
-                </Pill>
+                <div className="flex items-center gap-2">
+                  <Pill
+                    tone={
+                      selected.status === "unread"
+                        ? "warning"
+                        : selected.status === "archived"
+                          ? "neutral"
+                          : "forest"
+                    }
+                  >
+                    {selected.status}
+                  </Pill>
+                  <button
+                    type="button"
+                    onClick={closeMessage}
+                    title="Close message"
+                    aria-label="Close message"
+                    className="grid size-8 cursor-pointer place-items-center rounded-full bg-surface-container-low text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
               </div>
 
               {selected.context ? (
@@ -363,6 +455,29 @@ export default function MessagesView({ data }: { data: AdminView }) {
                   <Reply size={15} />
                   Open in Mail Client
                 </a>
+                <Button
+                  variant="secondary"
+                  size="md"
+                  disabled={updating}
+                  onClick={() =>
+                    mutate(selected.id, {
+                      status: selected.status === "unread" ? "read" : "unread",
+                    })
+                  }
+                  className="cursor-pointer"
+                >
+                  {selected.status === "unread" ? (
+                    <>
+                      <MailOpen size={15} />
+                      Mark as read
+                    </>
+                  ) : (
+                    <>
+                      <Mail size={15} />
+                      Mark as unread
+                    </>
+                  )}
+                </Button>
                 <Button
                   variant="secondary"
                   size="md"
