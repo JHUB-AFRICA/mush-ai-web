@@ -540,7 +540,6 @@ function ProductFormModal({
   const [addingCategory, setAddingCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
 
-  const [sku, setSku] = useState(product?.sku ?? "");
   const [unit, setUnit] = useState(product?.unit ?? "500g Punnet");
   const [price, setPrice] = useState(product ? String(product.price) : "");
   const [stock, setStock] = useState(product ? String(product.stock) : "20");
@@ -550,12 +549,8 @@ function ProductFormModal({
   const [status, setStatus] = useState<ProductStatus>(
     product?.status ?? "active",
   );
-  const [badge, setBadge] = useState(product?.badge ?? "Daily Harvest");
-  const [badgeTone, setBadgeTone] = useState<"forest" | "ember">(
-    product?.badgeTone ?? "forest",
-  );
   const [cta, setCta] = useState<AdminProduct["cta"]>(
-    product?.cta ?? "Add to Cart",
+    product?.cta === "Book Seat" ? "Book Seat" : "Add to Cart",
   );
   const [description, setDescription] = useState(product?.description ?? "");
   const [longDescription, setLongDescription] = useState(
@@ -725,13 +720,10 @@ function ProductFormModal({
     const payload = {
       name: cleanName,
       category: finalCategory,
-      sku: sku.trim() || undefined,
       unit: unit.trim() || "Per Unit",
       price: priceNum,
       stock: stockNum,
       status,
-      badge: badge.trim() || "Featured",
-      badgeTone,
       cta,
       description: cleanDescription,
       longDescription: longDescription.trim() || undefined,
@@ -912,25 +904,6 @@ function ProductFormModal({
             </div>
 
             <div>
-              <Label htmlFor="prod-sku">SKU (Optional)</Label>
-              <Input
-                id="prod-sku"
-                placeholder="Auto-generated if empty (e.g. SM-011)"
-                value={sku}
-                onChange={(e) => setSku(e.target.value)}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Section 2: Inventory, Visibility & Store Badge */}
-        <div className="space-y-4 border-t border-outline-variant/40 pt-5">
-          <p className="text-xs font-bold uppercase tracking-wider text-outline">
-            Inventory &amp; Storefront Display
-          </p>
-
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div>
               <Label htmlFor="prod-stock">Stock Units *</Label>
               <Input
                 id="prod-stock"
@@ -941,7 +914,16 @@ function ProductFormModal({
                 onChange={(e) => setStock(e.target.value)}
               />
             </div>
+          </div>
+        </div>
 
+        {/* Section 2: Inventory & Storefront Display */}
+        <div className="space-y-4 border-t border-outline-variant/40 pt-5">
+          <p className="text-xs font-bold uppercase tracking-wider text-outline">
+            Inventory &amp; Storefront Display
+          </p>
+
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="prod-status">Visibility</Label>
               <Select
@@ -955,7 +937,7 @@ function ProductFormModal({
             </div>
 
             <div>
-              <Label htmlFor="prod-cta">Store Button Label</Label>
+              <Label htmlFor="prod-cta">Store Button</Label>
               <Select
                 id="prod-cta"
                 value={cta}
@@ -963,9 +945,8 @@ function ProductFormModal({
                   setCta(e.target.value as AdminProduct["cta"])
                 }
               >
-                <option value="Add to Cart">Add to Cart</option>
-                <option value="Order Unit">Order Unit</option>
-                <option value="Book Seat">Book Seat</option>
+                <option value="Add to Cart">Add to Cart (Product)</option>
+                <option value="Book Seat">Book Seat (Service)</option>
               </Select>
             </div>
           </div>
@@ -990,32 +971,6 @@ function ProductFormModal({
             <span className="hidden text-xs text-outline sm:inline">
               Low-stock alert at ≤ {lowStockThreshold} units
             </span>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="prod-badge">Badge Label</Label>
-              <Input
-                id="prod-badge"
-                placeholder="e.g. Daily Harvest, Bestseller Strain"
-                value={badge}
-                onChange={(e) => setBadge(e.target.value)}
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="prod-badge-tone">Badge Color</Label>
-              <Select
-                id="prod-badge-tone"
-                value={badgeTone}
-                onChange={(e) =>
-                  setBadgeTone(e.target.value as "forest" | "ember")
-                }
-              >
-                <option value="forest">Forest Green (Standard)</option>
-                <option value="ember">Warm Terracotta (Highlight)</option>
-              </Select>
-            </div>
           </div>
         </div>
 

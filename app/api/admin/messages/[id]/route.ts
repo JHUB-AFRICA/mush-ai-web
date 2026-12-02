@@ -1,5 +1,6 @@
 import { asString, fail, handleError, ok, readJson } from "@/lib/api";
 import { requireAdmin } from "@/lib/admin/api";
+import { getAdminSession } from "@/lib/admin/auth";
 import { mutateStore } from "@/lib/admin/store";
 import type { MessageStatus } from "@/lib/admin/types";
 
@@ -21,6 +22,7 @@ export async function PATCH(
     if (status && !STATUSES.includes(status)) return fail("Invalid message status");
     if (!status && !replyBody) return fail("Status or reply body is required");
 
+    const session = await getAdminSession();
     const message = await mutateStore((store) => {
       const target = store.messages.find((entry) => entry.id === id);
       if (!target) return null;
@@ -29,7 +31,7 @@ export async function PATCH(
         if (!target.replies) target.replies = [];
         target.replies.push({
           id: `rep-${Date.now()}`,
-          sender: store.admin.email,
+          sender: session?.email ?? store.admin.email,
           body: replyBody,
           sentAt: new Date().toISOString(),
         });
