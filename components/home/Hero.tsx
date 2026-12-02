@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import Icon from "@/components/ui/Icon";
-import Eyebrow from "@/components/ui/EyeBrow";
 
 export default function Hero() {
   return (
@@ -27,7 +26,7 @@ export default function Hero() {
             Smarter mushroom farming, <span className="text-secondary-fixed">powered by data.</span>
           </h1>
           <p className="mb-10 max-w-2xl font-body-lg text-body-lg leading-relaxed text-inverse-on-surface/90">
-            From grow room to your table — SmartMushroom combines sensor-monitored growing conditions with hands-on farming expertise to produce healthier button mushrooms, consistently.
+            From grow room to your table  SmartMushroom combines sensor monitored growing conditions with hands on farming expertise to produce healthier button mushrooms, consistently.
           </p>
           <div className="flex w-full flex-wrap items-center gap-4 sm:w-auto">
             <Link href="/shop" className="inline-flex items-center justify-center gap-2 rounded-full bg-secondary-container px-8 py-4 font-label-lg text-label-lg text-on-secondary shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:bg-secondary">

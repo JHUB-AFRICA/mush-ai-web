@@ -12,6 +12,7 @@ export default function NewsletterForm() {
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
+    setDone(false);
 
     const emailCheck = validateEmail(email);
     if (!emailCheck.isValid) {
@@ -43,7 +44,7 @@ export default function NewsletterForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-2">
+    <form onSubmit={handleSubmit} className="space-y-2.5">
       <label htmlFor="newsletter-email" className="sr-only">
         Email address
       </label>
@@ -53,23 +54,23 @@ export default function NewsletterForm() {
         required
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        placeholder="Enter your email to subscribe..."
-        className="w-full rounded-lg border border-line bg-white px-3 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ember"
+        placeholder="Enter your email address"
+        className="h-10 w-full rounded-xl border border-outline-variant/80 bg-surface-container-lowest px-3.5 text-sm text-on-surface placeholder:text-outline outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
       />
       <button
         type="submit"
         disabled={submitting}
-        className="w-full rounded-lg bg-forest px-3 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-60"
+        className="h-10 w-full cursor-pointer rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary shadow-xs transition-all hover:bg-primary-container active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {submitting ? "Subscribing…" : "Subscribe"}
       </button>
       {done && (
-        <p role="status" className="text-xs text-forest">
+        <p role="status" className="text-xs font-medium text-primary">
           You&apos;re subscribed. Look out for the next dispatch.
         </p>
       )}
       {error && (
-        <p role="alert" className="text-xs text-red-600">
+        <p role="alert" className="text-xs font-medium text-error">
           {error}
         </p>
       )}
