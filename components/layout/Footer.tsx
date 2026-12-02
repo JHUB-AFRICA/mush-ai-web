@@ -4,56 +4,105 @@ import Icon from "@/components/ui/Icon";
 import NewsletterForm from "./NewsletterForm";
 import { FOOTER_QUICK_LINKS, LEGAL_LINKS, LOGO_FOOTER } from "@/lib/site";
 
-const BADGES = [
-  { icon: "verified", label: "Made in Kenya" },
-  { icon: "school", label: "JKUAT Innovators" },
-  { icon: "nest_eco_leaf", label: "JHUB Africa Partner" },
+const INSTITUTION_PARTNERS = [
+  {
+    name: "JKUAT",
+    src: "/partners/jkuat.png",
+    alt: "Jomo Kenyatta University of Agriculture and Technology (JKUAT) logo",
+  },
+  {
+    name: "JHUB Africa",
+    src: "/partners/jhub.png",
+    alt: "JHUB Africa logo",
+  },
 ];
 
 export default function Footer() {
   return (
-    <footer className="mt-auto w-full bg-surface-container-low text-on-surface">
-      <div className="mx-auto max-w-7xl px-6 pb-space-lg pt-space-xl lg:px-12">
-        <div className="mb-space-xl grid grid-cols-1 gap-space-xl md:grid-cols-2 lg:grid-cols-5">
-          <div className="flex flex-col gap-space-md lg:col-span-2">
-            <div className="flex items-center gap-space-sm">
-              <Image src={LOGO_FOOTER} alt="SmartMushroom logo" width={48} height={48} className="h-12 w-auto object-contain" />
-              <span className="font-headline-sm text-headline-sm text-primary">SmartMushroom</span>
-            </div>
-            <p className="max-w-sm font-body-md text-body-md text-on-surface-variant">
-              Smarter mushroom farming, powered by data. Precision climate controlled pumice architecture and high yield IoT substrates across East Africa.
+    <footer className="mt-auto w-full border-t border-outline-variant/40 bg-surface-container-low text-on-surface">
+      <div className="mx-auto max-w-7xl px-6 pb-8 pt-14 lg:px-12">
+        {/* Main Uniform 4-Column Footer Grid */}
+        <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-12 lg:gap-8">
+          {/* Column 1: Brand Overview */}
+          <div className="flex flex-col gap-4 lg:col-span-4">
+            <Link href="/" className="flex w-fit items-center gap-3">
+              <Image
+                src={LOGO_FOOTER}
+                alt="SmartMushroom logo"
+                width={44}
+                height={44}
+                className="h-11 w-auto object-contain"
+              />
+              <span className="font-headline text-xl font-bold tracking-tight text-primary">
+                SmartMushroom
+              </span>
+            </Link>
+            <p className="max-w-sm font-body text-sm leading-relaxed text-on-surface-variant">
+              Smarter mushroom farming, powered by data. Precision
+              climate-controlled pumice architecture and high-yield certified
+              spawn across East Africa.
             </p>
-            <div className="flex flex-wrap gap-space-xs pt-space-xs">
-              {BADGES.map((b) => (
-                <span key={b.label} className="inline-flex items-center gap-1.5 rounded-full bg-surface-container px-space-sm py-1 font-label-sm text-label-sm text-primary">
-                  <Icon name={b.icon} className="text-[14px]" />
-                  {b.label}
-                </span>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {INSTITUTION_PARTNERS.map((partner) => (
+                <div
+                  key={partner.name}
+                  className="relative flex h-10 w-24 shrink-0 items-center justify-start"
+                >
+                  <Image
+                    src={partner.src}
+                    alt={partner.alt}
+                    width={200}
+                    height={100}
+                    quality={95}
+                    className="h-full w-full object-contain object-left"
+                  />
+                </div>
               ))}
             </div>
           </div>
 
-          <div className="flex flex-col gap-space-sm">
-            <h4 className="mb-space-xs font-headline-sm text-headline-sm text-primary">Quick Links</h4>
-            <ul className="flex flex-col gap-space-xs font-body-sm text-body-sm text-on-surface-variant">
+          {/* Column 2: Quick Links */}
+          <div className="flex flex-col gap-3.5 lg:col-span-2">
+            <h4 className="font-headline text-base font-bold tracking-tight text-primary">
+              Quick Links
+            </h4>
+            <ul className="flex flex-col gap-2.5 font-body text-sm text-on-surface-variant">
               {FOOTER_QUICK_LINKS.map((l) => (
-                <li key={l.label}><Link href={l.href} className="transition-colors hover:text-on-surface">{l.label}</Link></li>
+                <li key={l.label}>
+                  <Link
+                    href={l.href}
+                    className="transition-colors hover:text-primary"
+                  >
+                    {l.label}
+                  </Link>
+                </li>
               ))}
             </ul>
           </div>
 
-          <div className="flex flex-col gap-space-sm">
-            <h4 className="mb-space-xs font-headline-sm text-headline-sm text-primary">Contact &amp; Hub</h4>
-            <ul className="flex flex-col gap-space-xs font-body-sm text-body-sm text-on-surface-variant">
-              <li>Nairobi / Juja, Kenya</li>
-              <li>JHUB Innovation Ecosystem</li>
+          {/* Column 3: Contact & Hub */}
+          <div className="flex flex-col gap-3.5 lg:col-span-3">
+            <h4 className="font-headline text-base font-bold tracking-tight text-primary">
+              Contact &amp; Hub
+            </h4>
+            <ul className="flex flex-col gap-2.5 font-body text-sm text-on-surface-variant">
+              <li className="inline-flex items-center gap-2">
+                <Icon
+                  name="location_on"
+                  className="shrink-0 text-[16px] text-primary"
+                />
+                <span>Juja, Kiambu County, Kenya</span>
+              </li>
               <li>
                 <a
                   href="tel:+254116900601"
-                  className="inline-flex items-center gap-1.5 transition-colors hover:text-primary hover:underline"
+                  className="inline-flex items-center gap-2 transition-colors hover:text-primary hover:underline"
                   title="Call SmartMushroom"
                 >
-                  <Icon name="call" className="text-[15px] text-primary" />
+                  <Icon
+                    name="call"
+                    className="shrink-0 text-[16px] text-primary"
+                  />
                   <span>0116900601</span>
                 </a>
               </li>
@@ -62,30 +111,47 @@ export default function Footer() {
                   href="https://mail.google.com/mail/?view=cm&fs=1&to=smartmushroom@jhubafrica.com"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 transition-colors hover:text-primary hover:underline break-all"
+                  className="inline-flex items-center gap-2 transition-colors hover:text-primary hover:underline"
                   title="Compose email to SmartMushroom on Gmail"
                 >
-                  <Icon name="mail" className="text-[15px] text-primary" />
-                  <span>smartmushroom@jhubafrica.com</span>
+                  <Icon
+                    name="mail"
+                    className="shrink-0 text-[16px] text-primary"
+                  />
+                  <span className="break-words">
+                    smartmushroom@jhubafrica.com
+                  </span>
                 </a>
               </li>
             </ul>
           </div>
 
-          <div className="flex flex-col gap-space-sm">
-            <h4 className="mb-space-xs font-headline-sm text-headline-sm text-primary">Newsletter Subscription</h4>
-            <p className="font-body-sm text-body-sm text-on-surface-variant">
-              Subscribe to receive monthly telemetry insights, new spawn releases, and mushroom farming guides.
+          {/* Column 4: Newsletter */}
+          <div className="flex flex-col gap-3.5 lg:col-span-3">
+            <h4 className="font-headline text-base font-bold tracking-tight text-primary">
+              Newsletter
+            </h4>
+            <p className="font-body text-sm leading-relaxed text-on-surface-variant">
+              Monthly telemetry insights, new spawn releases, and practical
+              farming guides.
             </p>
             <NewsletterForm />
           </div>
         </div>
-
-        <div className="flex flex-col items-center justify-between gap-space-md pt-space-lg font-label-md text-label-md text-on-surface-variant sm:flex-row">
-          <p>© {new Date().getFullYear()} SmartMushroom Ltd. All rights reserved.</p>
-          <div className="flex items-center gap-space-lg">
+        {/* Bottom Bar: Copyright on left, all legal agreements pushed to the furthest right end */}
+        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-outline-variant/40 pt-6 text-xs font-medium text-on-surface-variant sm:flex-row sm:items-center">
+          <p className="shrink-0">
+            © {new Date().getFullYear()} SmartMushroom Ltd. All rights reserved.
+          </p>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 sm:ml-auto sm:justify-end">
             {LEGAL_LINKS.map((l) => (
-              <Link key={l.href} href={l.href} className="transition-colors hover:text-on-surface">{l.label}</Link>
+              <Link
+                key={l.href}
+                href={l.href}
+                className="whitespace-nowrap transition-colors hover:text-primary"
+              >
+                {l.label}
+              </Link>
             ))}
           </div>
         </div>
