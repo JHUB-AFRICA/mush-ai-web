@@ -1,5 +1,6 @@
 import { formatKsh } from "@/lib/format";
 import type { AdminOrder } from "@/lib/admin/types";
+import { generateReceiptPdf } from "./receipt-pdf";
 
 export interface EmailDispatchResult {
   sent: boolean;
@@ -77,7 +78,7 @@ export function buildReceiptHtml(
   <title>SmartMushroom Receipt — ${escapeHtml(order.reference)}</title>
 </head>
 <body style="margin:0;padding:28px 16px;background-color:#fff8f6;font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#231916;">
-  <div style="max-width:620px;margin:0 auto;background-color:#fffdfb;background-image:url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='%23052d16' fill-opacity='0.032'%3E%3Cpolygon points='28,16 31,19 28,22 25,19'/%3E%3Cpolygon points='28,28 31,31 28,34 25,31'/%3E%3Cpolygon points='22,22 25,25 22,28 19,25'/%3E%3Cpolygon points='34,22 37,25 34,28 31,25'/%3E%3C/g%3E%3C/svg%3E&quot;);border-radius:16px;border:1px solid #d7cfc9;overflow:hidden;">
+  <div style="max-width:620px;margin:0 auto;background-color:#fffdfb;background-image:url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='16' fill='none' stroke='%23052d16' stroke-opacity='0.045' stroke-width='1'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23052d16' fill-opacity='0.04'/%3E%3C/svg%3E&quot;);border-radius:16px;border:1px solid #d7cfc9;overflow:hidden;">
     <div style="height:6px;background:#052d16;"></div>
 
     <div style="padding:32px 36px;">
@@ -219,6 +220,18 @@ export async function sendOrderReceiptEmail(
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 12000);
 
+  let pdfAttachment: { filename: string; content: string } | null = null;
+  try {
+    const pdfBytes = await generateReceiptPdf(order);
+    const safeRef = order.reference.replace(/[^a-zA-Z0-9-_]/g, "");
+    pdfAttachment = {
+      filename: `SmartMushroom-Receipt-${safeRef || order.id}.pdf`,
+      content: Buffer.from(pdfBytes).toString("base64"),
+    };
+  } catch (pdfErr) {
+    console.warn("[Receipt Email] Could not generate PDF attachment:", (pdfErr as Error)?.message);
+  }
+
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -232,6 +245,7 @@ export async function sendOrderReceiptEmail(
         subject: `SmartMushroom Receipt — Order ${order.reference}`,
         html,
         text,
+        ...(pdfAttachment ? { attachments: [pdfAttachment] } : {}),
       }),
       signal: controller.signal,
       cache: "no-store",
