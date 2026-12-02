@@ -20,20 +20,11 @@ export default function Approach() {
   return (
     <section className="w-full bg-surface py-20 lg:py-28">
       <div className="mx-auto max-w-7xl px-6 lg:px-12">
-        {/* Editorial Section Header: Left title, Right subtitle */}
-        <div className="flex flex-col justify-between gap-4 border-b border-outline-variant/40 pb-10 md:flex-row md:items-end lg:pb-14">
           <div>
-            <span className="mb-2 block font-label-md text-label-md font-semibold uppercase tracking-widest text-primary/70">
-              Core Methodology
-            </span>
             <h2 className="font-headline-lg-mobile text-headline-lg-mobile tracking-tight text-primary md:font-headline-lg md:text-headline-lg">
               Our Approach
             </h2>
           </div>
-          <p className="max-w-md font-body-md text-body-md text-on-surface-variant md:text-right">
-            We combine three things most mushroom farms treat separately:
-          </p>
-        </div>
 
         {/* Minimalist Architectural Grid: Hairline vertical dividers on desktop, horizontal on mobile */}
         <div className="grid grid-cols-1 divide-y divide-outline-variant/40 md:grid-cols-3 md:divide-y-0 md:divide-x">

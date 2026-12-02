@@ -10,7 +10,7 @@ export default function Cta() {
             Ready to Grow Smarter?
           </h2>
           <p className="font-body-lg text-body-lg text-inverse-on-surface/80">
-            Whether you&apos;re looking to buy fresh mushrooms, start your own grow kit, or partner with us — we&apos;d love to hear from you.
+            Whether you&apos;re looking to buy fresh mushrooms, start your own grow kit, or partner with us  we&apos;d love to hear from you.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-4">
