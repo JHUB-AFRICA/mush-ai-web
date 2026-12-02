@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, Download, Printer } from "lucide-react";
+import { ArrowLeft, Download } from "lucide-react";
 import { formatKsh } from "@/lib/format";
 import type { AdminOrder } from "@/lib/admin/types";
 
@@ -17,6 +17,18 @@ function formatEatTimestamp(iso: string): string {
     return iso;
   }
 }
+
+/**
+ * Subtle concentric circles stationery pattern over warm ivory paper.
+ */
+const CIRCLES_PATTERN_URL = `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'>
+    <g fill='none' stroke='%23052d16' stroke-opacity='0.045' stroke-width='1'>
+      <circle cx='32' cy='32' r='16'/>
+    </g>
+    <circle cx='32' cy='32' r='4' fill='%23052d16' fill-opacity='0.04'/>
+  </svg>`,
+)}")`;
 
 
 export default function ReceiptView({ order }: { order: AdminOrder }) {
@@ -48,29 +60,19 @@ export default function ReceiptView({ order }: { order: AdminOrder }) {
           Back to shop
         </Link>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest px-4 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-low"
-          >
-            <Printer size={14} />
-            Print / PDF
-          </button>
-
-          <a
-            href={downloadHref}
-            download
-            className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-on-primary transition-colors hover:bg-primary-container"
-          >
-            <Download size={14} />
-            Download receipt
-          </a>
-        </div>
+        <a
+          href={downloadHref}
+          download
+          className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-on-primary transition-colors hover:bg-primary-container"
+        >
+          <Download size={14} />
+          Download PDF receipt
+        </a>
       </div>
 
-      {/* Artisanal Stationery Receipt Sheet */}
+      {/* Artisanal Stationery Receipt Sheet with subtle circles pattern */}
       <article
+        style={{ backgroundImage: CIRCLES_PATTERN_URL }}
         className="relative overflow-hidden rounded-2xl border border-outline-variant/70 bg-[#fffdfb] shadow-[0_12px_40px_rgba(5,45,22,0.08)] print:rounded-none print:border-0 print:shadow-none"
       >
 

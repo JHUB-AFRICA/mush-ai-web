@@ -1,13 +1,12 @@
 import { fail, handleError } from "@/lib/api";
 import { readStore } from "@/lib/admin/store";
-import { buildReceiptHtml } from "@/lib/receipt";
-import { resolvePublicAppUrl } from "@/lib/order-notifications";
+import { generateReceiptPdf } from "@/lib/receipt-pdf";
 
 /**
  * GET /api/orders/[id]/receipt
  *
- * Serves a standalone, printable HTML receipt for the given order.
- * Pass `?download=1` to force a direct file download.
+ * Generates and streams a real PDF payment receipt matching the on-screen design.
+ * Pass `?download=1` to force an immediate `.pdf` file download.
  */
 export async function GET(
   request: Request,
@@ -16,7 +15,7 @@ export async function GET(
   try {
     const { id } = await params;
     const url = new URL(request.url);
-    const shouldDownload = url.searchParams.get("download") === "1";
+    const shouldDownload = url.searchParams.get("download") !== "0";
 
     const store = await readStore();
     const order = store.orders.find((o) => o.id === id);
@@ -25,24 +24,18 @@ export async function GET(
       return fail("Receipt not found for this order.", 404);
     }
 
-    const baseUrl = resolvePublicAppUrl(url.origin);
-    const receiptUrl = `${baseUrl}/orders/${order.id}/receipt`;
-    const downloadUrl = `${baseUrl}/api/orders/${order.id}/receipt?download=1`;
-
-    const html = buildReceiptHtml(order, { receiptUrl, downloadUrl });
+    const pdfBytes = await generateReceiptPdf(order);
     const safeRef = order.reference.replace(/[^a-zA-Z0-9-_]/g, "");
+    const filename = `SmartMushroom-Receipt-${safeRef || order.id}.pdf`;
 
-    const headers: Record<string, string> = {
-      "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "no-store",
-    };
-
-    if (shouldDownload) {
-      headers["Content-Disposition"] =
-        `attachment; filename="SmartMushroom-Receipt-${safeRef || order.id}.html"`;
-    }
-
-    return new Response(html, { status: 200, headers });
+    return new Response(Buffer.from(pdfBytes), {
+      status: 200,
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `${shouldDownload ? "attachment" : "inline"}; filename="${filename}"`,
+        "Cache-Control": "no-store",
+      },
+    });
   } catch (error) {
     return handleError(error);
   }
