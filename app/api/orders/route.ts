@@ -16,7 +16,11 @@ import {
 } from "@/lib/validation";
 import { verifyEmailServer } from "@/lib/email-verifier";
 import { products as catalogueProducts } from "@/lib/products";
-import { getStorefrontProducts, recordOrderInStore } from "@/lib/admin/store";
+import {
+  getStorefrontProducts,
+  readStore,
+  recordOrderInStore,
+} from "@/lib/admin/store";
 
 type ItemInput = { productId: string; quantity: number };
 
@@ -231,19 +235,21 @@ export async function POST(request: Request): Promise<Response> {
 
       const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
       const orderId = `ord-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const reference = `SM-${Date.now().toString().slice(-5)}`;
       const createdAt = new Date().toISOString();
 
       try {
         await recordOrderInStore({
           id: orderId,
-          reference: `SM-${Date.now().toString().slice(-5)}`,
+          reference,
           customerName: `${firstName} ${lastName}`.trim(),
           email,
           phone: phoneCheck.normalizedLocal ?? phone,
           status: "pending",
-          paymentStatus: "unpaid",
-          deliveryMethod: pickupOption === "jkuat" ? "pickup" : "delivery",
-          shippingAddress: effectiveAddress ?? "",
+          pickupOption: pickupOption === "jkuat" ? "jkuat" : "delivery",
+          county: effectiveCounty ?? "",
+          town: effectiveTown ?? "",
+          address: effectiveAddress ?? "",
           items: lines.map((l) => ({
             productId: l.productId,
             name: l.name,
@@ -253,6 +259,9 @@ export async function POST(request: Request): Promise<Response> {
           })),
           subtotal,
           total: subtotal,
+          currency: "KES",
+          paymentMethod: null,
+          paymentReference: null,
           createdAt,
           updatedAt: createdAt,
         });
@@ -264,6 +273,7 @@ export async function POST(request: Request): Promise<Response> {
         {
           order: {
             id: orderId,
+            reference,
             status: "pending",
             currency: "KES",
             subtotal,
@@ -359,7 +369,13 @@ export async function GET(request: Request): Promise<Response> {
         });
       }
     } catch {
-      // Fallback below
+      // Fallback to local admin store
+    }
+
+    const store = await readStore();
+    const localOrder = store.orders.find((o) => o.id === id);
+    if (localOrder) {
+      return ok({ order: localOrder });
     }
 
     return fail("Order not found", 404);

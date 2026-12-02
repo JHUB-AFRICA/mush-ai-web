@@ -16,6 +16,7 @@ export type OrderItem = {
 
 export type Order = {
   id: string;
+  reference?: string;
   status: string;
   currency: string;
   subtotal: number;
@@ -27,11 +28,18 @@ export type Order = {
 export type Payment = {
   id: string;
   orderId: string;
+  orderReference?: string;
   method: "mpesa" | "card";
-  status: string;
+  status: "pending" | "completed" | "failed" | string;
   amount: number;
   currency: string;
   reference: string;
+  transactionCode?: string;
+  checkoutRequestId?: string;
+  customerMessage?: string;
+  resultDesc?: string;
+  simulated?: boolean;
+  paidAt?: string | null;
   createdAt: string;
 };
 
@@ -66,4 +74,16 @@ export async function createPayment(input: {
 }): Promise<Payment> {
   const data = await post<{ payment: Payment }>("/api/payments", input);
   return data.payment;
+}
+
+export async function checkPaymentStatus(orderId: string): Promise<Payment> {
+  const res = await fetch(`/api/payments?orderId=${encodeURIComponent(orderId)}`, {
+    method: "GET",
+    cache: "no-store",
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new Error(data?.error ?? `Could not check payment status (${res.status})`);
+  }
+  return (data as { payment: Payment }).payment;
 }

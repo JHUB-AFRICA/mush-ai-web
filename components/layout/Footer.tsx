@@ -19,7 +19,7 @@ const INSTITUTION_PARTNERS = [
 
 export default function Footer() {
   return (
-    <footer className="mt-auto w-full border-t border-outline-variant/40 bg-surface-container-low text-on-surface">
+    <footer className="mt-auto w-full border-t border-outline-variant/40 bg-surface-container-low text-on-surface print:hidden">
       <div className="mx-auto max-w-7xl px-6 pb-8 pt-14 lg:px-12">
         {/* Main Uniform 4-Column Footer Grid */}
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-12 lg:gap-8">

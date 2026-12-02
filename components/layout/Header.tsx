@@ -17,7 +17,7 @@ export default function Header({ cartCount = 0 }: { cartCount?: number }) {
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(44,34,30,0.05)]">
+    <header className="fixed inset-x-0 top-0 z-50 bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(44,34,30,0.05)] print:hidden">
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-space-md px-6 lg:px-12">
         <Link href="/" className="flex items-center gap-space-sm" onClick={() => setOpen(false)}>
           <Image src={LOGO_HEADER} alt="SmartMushroom logo" width={48} height={48} className="h-12 w-auto object-contain" />

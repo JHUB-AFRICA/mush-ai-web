@@ -20,8 +20,9 @@ export default function InspectionCtaSection() {
               Ready to build or upgrade your mushroom farm?
             </h2>
             <p className="mt-4 font-body-lg text-body-lg text-inverse-on-surface/90 leading-relaxed">
-              Whether you need a complete turnkey pumice grow room, smart sensor retrofit for your existing shed,
-              or a site inspection from our team — we are ready to assist.
+              Whether you need a complete turnkey pumice grow room, smart sensor
+              retrofit for your existing shed, or a site inspection from our
+              team — we are ready to assist.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <Link
@@ -32,7 +33,7 @@ export default function InspectionCtaSection() {
                 <Icon name="event_available" className="text-[18px]" />
               </Link>
               <a
-                href="https://wa.me/254700000000"
+                href="https://wa.me/254116900601"
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-8 py-4 font-label-lg text-label-lg font-semibold text-white backdrop-blur-md transition-all duration-200 hover:bg-white/20"

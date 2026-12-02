@@ -28,6 +28,10 @@ export type AdminOrder = {
   currency: string;
   paymentMethod: "mpesa" | "card" | null;
   paymentReference: string | null;
+  checkoutRequestId?: string | null;
+  mpesaReceiptNumber?: string | null;
+  paidAt?: string | null;
+  confirmationSentAt?: string | null;
   createdAt: string;
   updatedAt: string;
 };
