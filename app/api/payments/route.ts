@@ -9,31 +9,46 @@ import {
   ok,
   readJson,
 } from "@/lib/api";
-import { initiateStkPush } from "@/lib/mpesa";
-import { mutateStore } from "@/lib/admin/store";
+import { initiateStkPush, queryStkPushStatus } from "@/lib/mpesa";
+import { mutateStore, readStore } from "@/lib/admin/store";
+import { dispatchOrderConfirmation } from "@/lib/order-notifications";
+import type { AdminOrder } from "@/lib/admin/types";
 
 type PaymentMethod = "mpesa" | "card";
 
 type CreatedPayment = {
   id: string;
   orderId: string;
+  orderReference?: string;
   method: PaymentMethod;
   status: string;
   amount: number;
   currency: string;
   reference: string;
+  transactionCode?: string;
   checkoutRequestId?: string;
   customerMessage?: string;
   simulated?: boolean;
+  paidAt?: string | null;
   createdAt: string;
 };
 
+function generateSimReceiptCode(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let suffix = "";
+  for (let i = 0; i < 7; i++) {
+    suffix += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `SMK${suffix}`;
+}
+
 /**
- * POST /api/payments — record a payment and trigger Daraja STK Push for M-Pesa.
+ * POST /api/payments — trigger Daraja M-Pesa STK Push for an order.
  */
 export async function POST(request: Request): Promise<Response> {
   try {
     const body = await readJson(request);
+    const requestOrigin = new URL(request.url).origin;
 
     const orderId = asString(body.orderId);
     const method = asString(body.method)?.toLowerCase();
@@ -52,21 +67,20 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
 
-    let normalisedPhone: string | null = null;
-    if (method === "mpesa") {
-      normalisedPhone = normalisePhone(phone ?? "");
-      if (!normalisedPhone) {
-        throw new ApiError(
-          400,
-          "A valid Kenyan phone number (e.g. 0712345678) is required for M-Pesa",
-        );
-      }
+    const normalisedPhone = normalisePhone(phone ?? "");
+    if (!normalisedPhone) {
+      throw new ApiError(
+        400,
+        "A valid Kenyan phone number (e.g. 0712345678) is required for M-Pesa",
+      );
     }
 
     let amount = rawAmount ?? 0;
     let orderCurrency = "KES";
+    let orderReference = `SM-${orderId.slice(-5).toUpperCase()}`;
 
-    // Try reading order from Postgres if available
+    // Check Postgres first if available
+    let foundInDb = false;
     try {
       const order = await queryOne<{
         id: string;
@@ -78,6 +92,7 @@ export async function POST(request: Request): Promise<Response> {
         [orderId],
       );
       if (order) {
+        foundInDb = true;
         if (order.status === "cancelled") {
           throw new ApiError(409, "This order has been cancelled");
         }
@@ -89,34 +104,60 @@ export async function POST(request: Request): Promise<Response> {
       }
     } catch (dbErr) {
       if (dbErr instanceof ApiError) throw dbErr;
-      // Database not available, use rawAmount provided by trusted order creation
+    }
+
+    // Also look up order in local admin store
+    const localStore = await readStore();
+    const localOrder = localStore.orders.find((o) => o.id === orderId);
+    if (localOrder) {
+      if (localOrder.status === "cancelled") {
+        throw new ApiError(409, "This order has been cancelled");
+      }
+      if (localOrder.status === "paid") {
+        throw new ApiError(409, "This order has already been paid");
+      }
+      if (!foundInDb) {
+        amount = localOrder.total;
+        orderCurrency = localOrder.currency || "KES";
+      }
+      orderReference = localOrder.reference;
     }
 
     if (!Number.isFinite(amount) || amount <= 0) {
       throw new ApiError(400, "Payment amount must be greater than zero");
     }
 
-    // Initiate Daraja STK Push
-    const stkResult = await initiateStkPush({
-      phone: normalisedPhone ?? phone ?? "",
-      amount,
-      orderId,
-      accountReference: `ORD-${orderId.slice(0, 6)}`,
-      transactionDesc: "MushAI Order",
-    });
+    // Trigger Daraja STK Push (surfaces real errors instead of silently faking)
+    let stkResult;
+    try {
+      stkResult = await initiateStkPush({
+        phone: normalisedPhone,
+        amount,
+        orderId,
+        accountReference: orderReference,
+        transactionDesc: "SmartMushroom",
+      });
+    } catch (mpesaErr) {
+      const message =
+        mpesaErr instanceof Error
+          ? mpesaErr.message
+          : "Could not send M-Pesa STK Push";
+      throw new ApiError(502, `M-Pesa STK Push failed: ${message}`);
+    }
 
     const isSimulated = Boolean(stkResult.simulated);
-    const reference =
+    const checkoutRequestId =
       stkResult.CheckoutRequestID ||
       `MPESA-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 
-    // If simulated in dev without credentials, mark completed directly.
-    // If live Daraja STK push, mark pending until webhook arrives.
     const initialStatus = isSimulated ? "completed" : "pending";
+    const txCode = isSimulated ? generateSimReceiptCode() : undefined;
+    const reference = txCode || checkoutRequestId;
     const paymentId = `pay-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
     const createdAt = new Date().toISOString();
+    const paidAt = isSimulated ? createdAt : null;
 
-    // Try PostgreSQL payment record
+    // Persist in Postgres if available
     try {
       await withTransaction(async (client) => {
         await client.query(
@@ -129,29 +170,48 @@ export async function POST(request: Request): Promise<Response> {
             amount.toFixed(2),
             orderCurrency,
             normalisedPhone,
-            reference,
+            checkoutRequestId,
           ],
         );
 
         if (initialStatus === "completed") {
-          await client.query("UPDATE orders SET status = 'paid' WHERE id = $1", [
-            orderId,
-          ]);
+          await client.query(
+            "UPDATE orders SET status = 'paid', updated_at = now() WHERE id = $1",
+            [orderId],
+          );
         }
       });
     } catch {
-      // If Postgres is not running, update admin-store.json
-      try {
-        await mutateStore((store) => {
-          const ord = store.orders.find((o) => o.id === orderId);
-          if (ord && initialStatus === "completed") {
-            ord.paymentStatus = "paid";
-            ord.status = "confirmed";
-          }
-        });
-      } catch (storeErr) {
-        console.warn("[payments] Local store update skipped:", (storeErr as Error)?.message);
-      }
+      // Postgres offline — admin-store.json update below handles persistence
+    }
+
+    // Persist in admin-store.json
+    let updatedOrder: AdminOrder | null = null;
+    try {
+      updatedOrder = await mutateStore((store) => {
+        const ord = store.orders.find((o) => o.id === orderId);
+        if (!ord) return null;
+        ord.paymentMethod = "mpesa";
+        ord.checkoutRequestId = checkoutRequestId;
+        ord.paymentReference = reference;
+        ord.updatedAt = createdAt;
+        if (initialStatus === "completed") {
+          ord.status = "paid";
+          ord.mpesaReceiptNumber = txCode ?? reference;
+          ord.paidAt = paidAt;
+        }
+        return { ...ord };
+      });
+    } catch (storeErr) {
+      console.warn(
+        "[payments] Local store update skipped:",
+        (storeErr as Error)?.message,
+      );
+    }
+
+    // If immediately completed (simulation mode), send SMS & Email confirmation now
+    if (initialStatus === "completed" && updatedOrder) {
+      void dispatchOrderConfirmation(updatedOrder, requestOrigin);
     }
 
     return ok(
@@ -159,16 +219,19 @@ export async function POST(request: Request): Promise<Response> {
         payment: {
           id: paymentId,
           orderId,
+          orderReference,
           method,
           status: initialStatus,
           amount,
           currency: orderCurrency,
           reference,
-          checkoutRequestId: stkResult.CheckoutRequestID,
+          transactionCode: txCode,
+          checkoutRequestId,
           customerMessage:
             stkResult.CustomerMessage ||
-            "STK push sent. Please check your phone to enter your PIN.",
+            "STK push sent. Please check your phone and enter your M-Pesa PIN.",
           simulated: isSimulated,
+          paidAt,
           createdAt,
         } satisfies CreatedPayment,
       },
@@ -180,11 +243,14 @@ export async function POST(request: Request): Promise<Response> {
 }
 
 /**
- * GET /api/payments?id=… or ?orderId=… — look up payment status
+ * GET /api/payments?orderId=… — check live M-Pesa payment status.
+ * Polls Daraja STK Push Query when pending so local/production checkouts
+ * confirm payment reliably without waiting solely on async webhooks.
  */
 export async function GET(request: Request): Promise<Response> {
   try {
     const url = new URL(request.url);
+    const requestOrigin = url.origin;
     const id = url.searchParams.get("id");
     const orderId = url.searchParams.get("orderId");
 
@@ -192,6 +258,169 @@ export async function GET(request: Request): Promise<Response> {
       return fail("Missing ?id= or ?orderId= query parameter");
     }
 
+    // 1. Check admin-store.json first for order & checkoutRequestId
+    const store = await readStore();
+    const localOrder = orderId
+      ? store.orders.find((o) => o.id === orderId)
+      : undefined;
+
+    if (localOrder) {
+      // Already confirmed as paid (either by Daraja callback or previous query)
+      if (localOrder.status === "paid") {
+        void dispatchOrderConfirmation(localOrder, requestOrigin);
+        return ok({
+          payment: {
+            id: localOrder.checkoutRequestId || localOrder.id,
+            orderId: localOrder.id,
+            orderReference: localOrder.reference,
+            method: localOrder.paymentMethod ?? "mpesa",
+            status: "completed",
+            amount: localOrder.total,
+            currency: localOrder.currency || "KES",
+            reference:
+              localOrder.mpesaReceiptNumber ||
+              localOrder.paymentReference ||
+              localOrder.reference,
+            transactionCode:
+              localOrder.mpesaReceiptNumber ||
+              localOrder.paymentReference ||
+              localOrder.reference,
+            checkoutRequestId: localOrder.checkoutRequestId ?? undefined,
+            paidAt: localOrder.paidAt || localOrder.updatedAt,
+            createdAt: localOrder.createdAt,
+          },
+        });
+      }
+
+      if (localOrder.status === "failed" || localOrder.status === "cancelled") {
+        return ok({
+          payment: {
+            id: localOrder.checkoutRequestId || localOrder.id,
+            orderId: localOrder.id,
+            orderReference: localOrder.reference,
+            method: localOrder.paymentMethod ?? "mpesa",
+            status: "failed",
+            amount: localOrder.total,
+            currency: localOrder.currency || "KES",
+            reference: localOrder.paymentReference || localOrder.reference,
+            resultDesc: "M-Pesa payment was not completed or was cancelled.",
+            createdAt: localOrder.createdAt,
+          },
+        });
+      }
+
+      // Order is still pending — query Daraja directly if we have a CheckoutRequestID
+      if (localOrder.checkoutRequestId) {
+        const queryResult = await queryStkPushStatus(
+          localOrder.checkoutRequestId,
+        );
+
+        if (queryResult.status === "completed") {
+          const paidAt = new Date().toISOString();
+          const finalOrder = await mutateStore((draft) => {
+            const ord = draft.orders.find((o) => o.id === localOrder.id);
+            if (!ord) return null;
+            ord.status = "paid";
+            ord.paymentMethod = "mpesa";
+            ord.paidAt = ord.paidAt || paidAt;
+            ord.updatedAt = paidAt;
+            // Keep MpesaReceiptNumber if callback already populated it
+            if (!ord.mpesaReceiptNumber) {
+              ord.mpesaReceiptNumber =
+                ord.paymentReference || localOrder.checkoutRequestId!;
+            }
+            return { ...ord };
+          });
+
+          // Sync to Postgres if available
+          try {
+            await withTransaction(async (client) => {
+              await client.query(
+                `UPDATE payments SET status = 'completed', updated_at = now()
+                 WHERE order_id = $1`,
+                [localOrder.id],
+              );
+              await client.query(
+                `UPDATE orders SET status = 'paid', updated_at = now() WHERE id = $1`,
+                [localOrder.id],
+              );
+            });
+          } catch {
+            // Postgres offline
+          }
+
+          if (finalOrder) {
+            await dispatchOrderConfirmation(finalOrder, requestOrigin);
+          }
+
+          const receiptCode =
+            finalOrder?.mpesaReceiptNumber ||
+            finalOrder?.paymentReference ||
+            localOrder.checkoutRequestId;
+
+          return ok({
+            payment: {
+              id: localOrder.checkoutRequestId,
+              orderId: localOrder.id,
+              orderReference: localOrder.reference,
+              method: "mpesa",
+              status: "completed",
+              amount: localOrder.total,
+              currency: localOrder.currency || "KES",
+              reference: receiptCode,
+              transactionCode: receiptCode,
+              checkoutRequestId: localOrder.checkoutRequestId,
+              resultDesc: queryResult.resultDesc,
+              paidAt: finalOrder?.paidAt || paidAt,
+              createdAt: localOrder.createdAt,
+            },
+          });
+        }
+
+        if (queryResult.status === "failed") {
+          await mutateStore((draft) => {
+            const ord = draft.orders.find((o) => o.id === localOrder.id);
+            if (ord && ord.status === "pending") {
+              ord.status = "failed";
+              ord.updatedAt = new Date().toISOString();
+            }
+          });
+
+          return ok({
+            payment: {
+              id: localOrder.checkoutRequestId,
+              orderId: localOrder.id,
+              orderReference: localOrder.reference,
+              method: "mpesa",
+              status: "failed",
+              amount: localOrder.total,
+              currency: localOrder.currency || "KES",
+              reference: localOrder.checkoutRequestId,
+              resultDesc: queryResult.resultDesc,
+              createdAt: localOrder.createdAt,
+            },
+          });
+        }
+
+        return ok({
+          payment: {
+            id: localOrder.checkoutRequestId,
+            orderId: localOrder.id,
+            orderReference: localOrder.reference,
+            method: "mpesa",
+            status: "pending",
+            amount: localOrder.total,
+            currency: localOrder.currency || "KES",
+            reference: localOrder.checkoutRequestId,
+            checkoutRequestId: localOrder.checkoutRequestId,
+            resultDesc: queryResult.resultDesc,
+            createdAt: localOrder.createdAt,
+          },
+        });
+      }
+    }
+
+    // 2. Fallback to Postgres lookup
     try {
       const row = id
         ? await queryOne<{
@@ -236,12 +465,13 @@ export async function GET(request: Request): Promise<Response> {
             currency: row.currency,
             phone: row.phone,
             reference: row.reference,
+            transactionCode: row.reference,
             createdAt: row.created_at.toISOString(),
           },
         });
       }
     } catch {
-      // Fallback
+      // Postgres offline
     }
 
     return fail("Payment not found", 404);

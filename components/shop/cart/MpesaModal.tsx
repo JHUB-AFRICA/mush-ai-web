@@ -1,101 +1,204 @@
 "use client";
 
+import { useState } from "react";
+import { AlertCircle, CheckCircle2, Loader2, RefreshCw, Smartphone, X } from "lucide-react";
 import { formatKsh } from "@/lib/format";
+
+export type MpesaModalStage =
+  | "confirm"
+  | "sending"
+  | "awaiting_pin"
+  | "confirmed"
+  | "failed";
 
 interface MpesaModalProps {
   phone: string;
   total: number;
+  stage: MpesaModalStage;
+  statusMessage?: string;
+  errorMessage?: string;
+  orderReference?: string;
   onClose: () => void;
-  /** Creates the order + payment on the server. */
-  onConfirm: () => void | Promise<void>;
-  paying?: boolean;
+  /** Sends the STK Push to the entered M-Pesa phone number. */
+  onSendStk: (mpesaPhone: string) => void | Promise<void>;
+  /** Manually re-checks payment status while waiting on the PIN prompt. */
+  onCheckNow?: () => void | Promise<void>;
 }
 
 export default function MpesaModal({
   phone,
   total,
+  stage,
+  statusMessage,
+  errorMessage,
+  orderReference,
   onClose,
-  onConfirm,
-  paying = false,
+  onSendStk,
+  onCheckNow,
 }: MpesaModalProps) {
+  const [mpesaPhone, setMpesaPhone] = useState(phone);
+  const canDismiss = stage !== "sending" && stage !== "confirmed";
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/60 backdrop-blur-sm"
-        onClick={onClose}
+        onClick={canDismiss ? onClose : undefined}
       />
 
       {/* Modal */}
-      <div className="relative z-10 w-full max-w-md rounded-3xl border border-surface-container-high bg-surface-container-lowest p-6 shadow-2xl animate-in zoom-in-95 duration-200">
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute right-4 top-4 rounded-full p-1.5 text-on-surface-variant hover:bg-surface-container transition-colors"
-        >
-          <span className="sr-only">Close</span>
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="18"
-            height="18"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+      <div className="relative z-10 w-full max-w-md rounded-3xl border border-surface-container-high bg-surface-container-lowest p-6 shadow-2xl">
+        {canDismiss ? (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close M-Pesa dialog"
+            className="absolute right-4 top-4 cursor-pointer rounded-full p-1.5 text-on-surface-variant transition-colors hover:bg-surface-container"
           >
-            <path d="M18 6 6 18" />
-            <path d="m6 6 12 12" />
-          </svg>
-        </button>
+            <X size={18} />
+          </button>
+        ) : null}
 
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#00a94e]/10 text-[#00a94e] font-black text-xl mb-4">
-          M
+        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#00a94e]/10 text-xl font-black text-[#00a94e]">
+          {stage === "confirmed" ? (
+            <CheckCircle2 size={26} />
+          ) : stage === "awaiting_pin" || stage === "sending" ? (
+            <Smartphone size={24} />
+          ) : (
+            "M"
+          )}
         </div>
+
         <h3 className="font-headline-sm text-lg font-bold text-on-surface">
-          Lipa Na M-Pesa Online
+          {stage === "awaiting_pin"
+            ? "Check Your Phone for M-Pesa Prompt"
+            : stage === "confirmed"
+              ? "Payment Confirmed"
+              : stage === "failed"
+                ? "M-Pesa Payment Not Completed"
+                : "Lipa Na M-Pesa Online"}
         </h3>
-        <p className="mt-1 text-xs text-on-surface-variant leading-relaxed">
-          In production, this will trigger the Safaricom Daraja STK Push prompt
-          on your mobile phone:
+
+        <p className="mt-1 text-xs leading-relaxed text-on-surface-variant">
+          {stage === "awaiting_pin"
+            ? "Enter your M-Pesa PIN on your phone to complete payment. Keep this window open while we confirm your transaction."
+            : stage === "confirmed"
+              ? "Your payment has been received. Taking you to your downloadable receipt…"
+              : stage === "failed"
+                ? "Your cart items are still saved. You can retry the M-Pesa prompt below."
+                : "Confirm the Safaricom M-Pesa number below to receive the STK Push prompt directly on your phone."}
         </p>
 
-        <div className="my-4 rounded-2xl border border-[#00a94e]/30 bg-[#00a94e]/5 p-4 space-y-2 text-xs">
+        {/* Summary Box */}
+        <div className="my-4 space-y-2 rounded-2xl border border-[#00a94e]/30 bg-[#00a94e]/5 p-4 text-xs">
           <div className="flex justify-between">
-            <span className="text-on-surface-variant">Paybill / Merchant:</span>
-            <span className="font-bold text-on-surface">
-              SmartMushroom (JHUB)
-            </span>
+            <span className="text-on-surface-variant">Merchant:</span>
+            <span className="font-bold text-on-surface">SmartMushroom Kenya</span>
+          </div>
+          {orderReference ? (
+            <div className="flex justify-between">
+              <span className="text-on-surface-variant">Order Number:</span>
+              <span className="font-mono font-bold text-primary">{orderReference}</span>
+            </div>
+          ) : null}
+          <div className="flex justify-between">
+            <span className="text-on-surface-variant">M-Pesa Number:</span>
+            <span className="font-bold text-on-surface">{mpesaPhone || "—"}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-on-surface-variant">Phone Number:</span>
-            <span className="font-bold text-on-surface">
-              {phone || "07XX XXX XXX"}
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-on-surface-variant">Amount:</span>
-            <span className="font-extrabold text-[#00a94e] text-sm">
+            <span className="text-on-surface-variant">Amount to Pay:</span>
+            <span className="text-sm font-extrabold text-[#00a94e]">
               {formatKsh(total)}
             </span>
           </div>
         </div>
 
-        <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-[11px] text-amber-900 mb-5">
-          <strong>Notice:</strong> This button is wired and ready for API
-          credentials. In the upcoming phase, connecting your Safaricom Consumer
-          Key &amp; Passkey will send the live USSD PIN popup directly to the
-          customer.
-        </div>
+        {/* Editable Phone Number in Confirm / Failed stage */}
+        {(stage === "confirm" || stage === "failed") ? (
+          <div className="mb-4">
+            <label
+              htmlFor="mpesa-stk-phone"
+              className="mb-1.5 block text-xs font-semibold text-on-surface"
+            >
+              Safaricom M-Pesa Phone Number
+            </label>
+            <input
+              id="mpesa-stk-phone"
+              type="tel"
+              value={mpesaPhone}
+              onChange={(e) => setMpesaPhone(e.target.value)}
+              placeholder="e.g. 0712345678"
+              className="h-10 w-full rounded-xl border border-outline-variant bg-white px-3.5 text-sm text-on-surface outline-none transition-colors focus:border-[#00a94e] focus:ring-2 focus:ring-[#00a94e]/20"
+            />
+          </div>
+        ) : null}
 
-        <button
-          type="button"
-          disabled={paying}
-          onClick={() => void onConfirm()}
-          className="w-full rounded-xl bg-[#00a94e] hover:bg-[#009143] text-white py-3 text-xs font-bold shadow-md transition-colors disabled:opacity-60"
-        >
-          {paying ? "Processing payment…" : "Confirm & Simulate STK Push"}
-        </button>
+        {/* Waiting Status Banner */}
+        {stage === "sending" || stage === "awaiting_pin" ? (
+          <div className="mb-5 flex items-center gap-3 rounded-xl border border-[#00a94e]/25 bg-surface-container-low px-4 py-3 text-xs text-on-surface">
+            <Loader2 size={18} className="shrink-0 animate-spin text-[#00a94e]" />
+            <span>
+              {statusMessage ||
+                (stage === "sending"
+                  ? "Sending M-Pesa STK Push to your phone…"
+                  : "Waiting for M-Pesa PIN confirmation…")}
+            </span>
+          </div>
+        ) : null}
+
+        {/* Error Banner */}
+        {stage === "failed" && errorMessage ? (
+          <div
+            role="alert"
+            className="mb-5 flex items-start gap-2.5 rounded-xl border border-error/30 bg-error-container/50 p-3.5 text-xs text-on-error-container"
+          >
+            <AlertCircle size={16} className="mt-0.5 shrink-0 text-error" />
+            <span>{errorMessage}</span>
+          </div>
+        ) : null}
+
+        {/* Confirmed Banner */}
+        {stage === "confirmed" ? (
+          <div className="mb-2 flex items-center justify-center gap-2 rounded-xl bg-primary-fixed px-4 py-3 text-xs font-semibold text-on-primary-fixed">
+            <Loader2 size={15} className="animate-spin text-primary" />
+            <span>Opening your receipt…</span>
+          </div>
+        ) : null}
+
+        {/* Action Buttons */}
+        {stage === "confirm" || stage === "failed" ? (
+          <button
+            type="button"
+            disabled={!mpesaPhone.trim()}
+            onClick={() => void onSendStk(mpesaPhone.trim())}
+            className="w-full cursor-pointer rounded-xl bg-[#00a94e] py-3 text-xs font-bold text-white shadow-md transition-colors hover:bg-[#009143] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {stage === "failed" ? "Retry M-Pesa STK Push" : "Send M-Pesa STK Push"}
+          </button>
+        ) : null}
+
+        {stage === "awaiting_pin" ? (
+          <div className="flex items-center gap-2.5">
+            {onCheckNow ? (
+              <button
+                type="button"
+                onClick={() => void onCheckNow()}
+                className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#00a94e] py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#009143]"
+              >
+                <RefreshCw size={14} />
+                I&apos;ve Entered My PIN
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={onClose}
+              className="cursor-pointer rounded-xl border border-outline-variant px-4 py-2.5 text-xs font-semibold text-on-surface-variant transition-colors hover:bg-surface-container-low"
+            >
+              Cancel
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>
   );

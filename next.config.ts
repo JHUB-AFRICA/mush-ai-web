@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
   images: {
+    qualities: [75, 95],
     // Allow local shop images as well as external image links added from the admin console.
     remotePatterns: [
       { protocol: "https", hostname: "**" },

@@ -1,0 +1,252 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { ArrowLeft, Download, Printer } from "lucide-react";
+import { formatKsh } from "@/lib/format";
+import type { AdminOrder } from "@/lib/admin/types";
+
+function formatEatTimestamp(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat("en-KE", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "Africa/Nairobi",
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
+
+export default function ReceiptView({ order }: { order: AdminOrder }) {
+  const transactionCode =
+    order.mpesaReceiptNumber ||
+    order.paymentReference ||
+    order.checkoutRequestId ||
+    "Pending";
+  const paymentTimestamp = formatEatTimestamp(
+    order.paidAt || order.updatedAt || order.createdAt,
+  );
+  const downloadHref = `/api/orders/${order.id}/receipt?download=1`;
+  const isPaid = order.status === "paid";
+
+  const fulfilmentLabel =
+    order.pickupOption === "jkuat"
+      ? "JKUAT Main Campus, Juja Innovation Farm (Pickup)"
+      : [order.address, order.town, order.county].filter(Boolean).join(", ");
+
+  return (
+    <div className="mx-auto w-full max-w-2xl px-4 py-10 sm:px-6 lg:py-16">
+      {/* Top Utility Actions (hidden when printing) */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
+        <Link
+          href="/shop"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-on-surface-variant transition-colors hover:text-primary"
+        >
+          <ArrowLeft size={16} />
+          Back to shop
+        </Link>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest px-4 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-low"
+          >
+            <Printer size={14} />
+            Print / PDF
+          </button>
+
+          <a
+            href={downloadHref}
+            download
+            className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-on-primary transition-colors hover:bg-primary-container"
+          >
+            <Download size={14} />
+            Download receipt
+          </a>
+        </div>
+      </div>
+
+      {/* Artisanal Stationery Receipt Sheet */}
+      <article
+        className="relative overflow-hidden rounded-2xl border border-outline-variant/70 bg-[#fffdfb] shadow-[0_12px_40px_rgba(5,45,22,0.08)] print:rounded-none print:border-0 print:shadow-none"
+      >
+
+        <div className="p-7 sm:p-11">
+          {/* Letterhead */}
+          <div className="flex flex-col justify-between gap-6 border-b-2 border-primary/15 pb-7 sm:flex-row sm:items-start">
+            <div className="flex items-start gap-3.5">
+              <Image
+                src="/smartmushroom_logo.png"
+                alt="SmartMushroom"
+                width={44}
+                height={44}
+                className="h-11 w-auto shrink-0 object-contain"
+              />
+              <div>
+                <h1 className="font-headline text-xl font-bold tracking-tight text-primary">
+                  SmartMushroom Ltd.
+                </h1>
+                <p className="mt-1 text-xs leading-relaxed text-on-surface-variant">
+                  Juja, Kiambu County, Kenya
+                  <br />
+                  0116900601 · smartmushroom@jhubafrica.com
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start justify-between gap-4 sm:flex-col sm:items-end">
+              <div className="sm:text-right">
+                <p className="font-headline text-xs font-bold uppercase tracking-[0.2em] text-outline">
+                  Payment Receipt
+                </p>
+                <p className="mt-0.5 font-mono text-base font-bold text-on-surface">
+                  {order.reference}
+                </p>
+              </div>
+
+              {/* Authentic Stamp Seal */}
+              <span
+                className={`inline-block -rotate-2 rounded-md border-2 px-3 py-0.5 font-headline text-[11px] font-extrabold uppercase tracking-[0.2em] ${isPaid
+                  ? "border-primary/80 text-primary"
+                  : "border-secondary/80 text-secondary"
+                  }`}
+              >
+                {isPaid ? "Paid" : order.status}
+              </span>
+            </div>
+          </div>
+
+          {/* Customer & Transaction Metadata */}
+          <div className="grid gap-8 border-b border-dashed border-outline-variant/80 py-7 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-outline">
+                Received From
+              </p>
+              <p className="font-headline text-base font-semibold text-on-surface">
+                {order.customerName}
+              </p>
+              <p className="text-xs text-on-surface-variant">
+                {order.phone}
+                {order.email ? ` · ${order.email}` : ""}
+              </p>
+              <p className="pt-1 text-xs leading-relaxed text-on-surface-variant">
+                <span className="font-semibold text-on-surface">
+                  {order.pickupOption === "jkuat" ? "Pickup: " : "Delivery: "}
+                </span>
+                {fulfilmentLabel}
+              </p>
+            </div>
+
+            <dl className="space-y-2.5 text-xs sm:text-right">
+              <div className="flex justify-between gap-4 sm:justify-end">
+                <dt className="text-outline">M-Pesa Code</dt>
+                <dd className="font-mono text-sm font-bold text-primary">
+                  {transactionCode}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4 sm:justify-end">
+                <dt className="text-outline">Date &amp; Time</dt>
+                <dd className="font-medium text-on-surface">
+                  {paymentTimestamp}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4 sm:justify-end">
+                <dt className="text-outline">Method</dt>
+                <dd className="font-medium text-on-surface">M-Pesa</dd>
+              </div>
+            </dl>
+          </div>
+
+          {/* Itemized Ledger */}
+          <div className="py-7">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-on-surface/15 text-[11px] font-bold uppercase tracking-[0.12em] text-outline">
+                  <th className="pb-3 pr-4">Item</th>
+                  <th className="px-3 pb-3 text-center">Qty</th>
+                  <th className="px-3 pb-3 text-right">Rate</th>
+                  <th className="pb-3 pl-4 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-outline-variant/35">
+                {order.items.map((item) => (
+                  <tr key={item.productId}>
+                    <td className="py-3.5 pr-4 font-medium text-on-surface">
+                      {item.name}
+                    </td>
+                    <td className="px-3 py-3.5 text-center tabular-nums text-on-surface-variant">
+                      {item.quantity}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-on-surface-variant">
+                      {formatKsh(item.unitPrice)}
+                    </td>
+                    <td className="whitespace-nowrap py-3.5 pl-4 text-right font-semibold tabular-nums text-on-surface">
+                      {formatKsh(item.lineTotal)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            {/* Totals Block */}
+            <div className="mt-6 flex justify-end border-t border-dashed border-outline-variant/80 pt-5">
+              <div className="w-full max-w-xs space-y-2 text-sm">
+                <div className="flex items-center justify-between text-on-surface-variant">
+                  <span>Subtotal</span>
+                  <span className="tabular-nums font-medium text-on-surface">
+                    {formatKsh(order.subtotal)}
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between border-t-2 border-primary pt-3">
+                  <span className="font-headline text-sm font-bold uppercase tracking-wider text-primary">
+                    Total Paid
+                  </span>
+                  <span className="font-headline text-2xl font-bold tabular-nums text-primary">
+                    {formatKsh(order.total)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Quiet Human Footer Note & Partner Lockup */}
+          <div className="flex flex-col items-start justify-between gap-4 border-t border-outline-variant/45 pt-6 text-xs text-outline sm:flex-row sm:items-center">
+            <p className="leading-relaxed">
+              Confirmation sent to{" "}
+              <span className="font-medium text-on-surface">{order.phone}</span>
+              {order.email ? (
+                <>
+                  {" "}
+                  and{" "}
+                  <span className="font-medium text-on-surface">
+                    {order.email}
+                  </span>
+                </>
+              ) : null}
+              .
+            </p>
+            <div className="flex shrink-0 items-center gap-3 opacity-85">
+              <Image
+                src="/partners/jkuat.png"
+                alt="JKUAT"
+                width={100}
+                height={50}
+                className="h-6 w-auto object-contain"
+              />
+              <Image
+                src="/partners/jhub.png"
+                alt="JHUB Africa"
+                width={100}
+                height={50}
+                className="h-6 w-auto object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      </article>
+    </div>
+  );
+}

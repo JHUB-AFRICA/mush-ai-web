@@ -1,9 +1,11 @@
 /**
  * Safaricom Daraja M-Pesa Integration Helper
  *
- * Supports both sandbox (https://sandbox.safaricom.co.ke) and production (https://api.safaricom.co.ke).
- * If Daraja credentials are not set in the environment or if the sandbox gateway is temporarily
- * unavailable, it gracefully logs and returns simulated response so the checkout flow does not crash.
+ * Supports:
+ * - OAuth access token generation
+ * - Lipa na M-Pesa Online STK Push (`processrequest`)
+ * - Real-time STK Push Query (`stkpushquery/v1/query`) so checkout can verify
+ *   payment completion even when running locally without a public callback tunnel.
  */
 
 export interface DarajaConfig {
@@ -29,21 +31,35 @@ export interface StkPushResponse {
   ResponseCode?: string;
   ResponseDescription?: string;
   CustomerMessage?: string;
+  errorCode?: string;
+  errorMessage?: string;
   simulated?: boolean;
 }
 
+export interface StkQueryResult {
+  status: "pending" | "completed" | "failed";
+  resultCode?: string;
+  resultDesc?: string;
+  checkoutRequestId: string;
+}
+
 export function getDarajaConfig(): DarajaConfig | null {
-  const consumerKey = process.env.MPESA_CONSUMER_KEY;
-  const consumerSecret = process.env.MPESA_CONSUMER_SECRET;
-  const passkey = process.env.MPESA_PASSKEY;
-  const shortcode = process.env.MPESA_SHORTCODE || "174379";
-  const callbackUrl =
+  if (process.env.MPESA_SIMULATE === "true") {
+    return null;
+  }
+
+  const consumerKey = process.env.MPESA_CONSUMER_KEY?.trim();
+  const consumerSecret = process.env.MPESA_CONSUMER_SECRET?.trim();
+  const passkey = process.env.MPESA_PASSKEY?.trim();
+  const shortcode = (process.env.MPESA_SHORTCODE || "174379").trim();
+  const callbackUrl = (
     process.env.MPESA_CALLBACK_URL ||
     (process.env.NEXT_PUBLIC_APP_URL
-      ? `${process.env.NEXT_PUBLIC_APP_URL}/api/payments/callback`
-      : "https://smartmushroom.co.ke/api/payments/callback");
+      ? `${process.env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/api/payments/callback`
+      : "https://smartmushroom.co.ke/api/payments/callback")
+  ).trim();
   const environment =
-    (process.env.MPESA_ENVIRONMENT as "sandbox" | "production") || "sandbox";
+    process.env.MPESA_ENVIRONMENT === "production" ? "production" : "sandbox";
 
   if (!consumerKey || !consumerSecret || !passkey) {
     return null;
@@ -59,21 +75,55 @@ export function getDarajaConfig(): DarajaConfig | null {
   };
 }
 
+function getBaseUrl(environment: "sandbox" | "production"): string {
+  return environment === "production"
+    ? "https://api.safaricom.co.ke"
+    : "https://sandbox.safaricom.co.ke";
+}
+
 /**
- * Obtain an OAuth access token from Safaricom Daraja
+ * Format timestamp as YYYYMMDDHHmmss in East Africa Time (UTC+3),
+ * as required by Safaricom Daraja.
+ */
+function getTimestamp(): string {
+  const now = new Date();
+  const eatMs = now.getTime() + 3 * 60 * 60 * 1000;
+  const eat = new Date(eatMs);
+  const pad = (n: number) => n.toString().padStart(2, "0");
+  return (
+    eat.getUTCFullYear().toString() +
+    pad(eat.getUTCMonth() + 1) +
+    pad(eat.getUTCDate()) +
+    pad(eat.getUTCHours()) +
+    pad(eat.getUTCMinutes()) +
+    pad(eat.getUTCSeconds())
+  );
+}
+
+/**
+ * Format Kenyan phone number to 254XXXXXXXXX required by Safaricom.
+ */
+export function formatDarajaPhone(rawPhone: string): string {
+  let cleaned = rawPhone.replace(/\D/g, "");
+  if (cleaned.startsWith("0")) {
+    cleaned = "254" + cleaned.slice(1);
+  } else if (cleaned.startsWith("7") || cleaned.startsWith("1")) {
+    cleaned = "254" + cleaned;
+  }
+  return cleaned;
+}
+
+/**
+ * Obtain an OAuth access token from Safaricom Daraja.
  */
 async function getAccessToken(config: DarajaConfig): Promise<string> {
-  const baseUrl =
-    config.environment === "production"
-      ? "https://api.safaricom.co.ke"
-      : "https://sandbox.safaricom.co.ke";
-
+  const baseUrl = getBaseUrl(config.environment);
   const auth = Buffer.from(
-    `${config.consumerKey.trim()}:${config.consumerSecret.trim()}`,
+    `${config.consumerKey}:${config.consumerSecret}`,
   ).toString("base64");
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 8000);
+  const timeoutId = setTimeout(() => controller.abort(), 12000);
 
   try {
     const res = await fetch(
@@ -85,19 +135,20 @@ async function getAccessToken(config: DarajaConfig): Promise<string> {
           Accept: "application/json",
         },
         signal: controller.signal,
+        cache: "no-store",
       },
     );
 
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
       throw new Error(
-        `Failed to obtain Daraja access token (${res.status}): ${errText || "Invalid credentials or gateway rejection"}`,
+        `Daraja OAuth failed (${res.status}): ${errText || "Check MPESA_CONSUMER_KEY and MPESA_CONSUMER_SECRET"}`,
       );
     }
 
     const data = (await res.json()) as { access_token?: string };
     if (!data.access_token) {
-      throw new Error("Daraja oauth did not return an access_token");
+      throw new Error("Daraja OAuth did not return an access_token");
     }
     return data.access_token;
   } finally {
@@ -106,88 +157,67 @@ async function getAccessToken(config: DarajaConfig): Promise<string> {
 }
 
 /**
- * Format timestamp as YYYYMMDDHHmmss required by Safaricom Daraja
- */
-function getTimestamp(): string {
-  const now = new Date();
-  const pad = (n: number) => n.toString().padStart(2, "0");
-  return (
-    now.getFullYear().toString() +
-    pad(now.getMonth() + 1) +
-    pad(now.getDate()) +
-    pad(now.getHours()) +
-    pad(now.getMinutes()) +
-    pad(now.getSeconds())
-  );
-}
-
-/**
- * Format phone number to 254XXXXXXXXX required by Safaricom
- */
-export function formatDarajaPhone(rawPhone: string): string {
-  let cleaned = rawPhone.replace(/\D/g, "");
-  if (cleaned.startsWith("0")) {
-    cleaned = "254" + cleaned.slice(1);
-  } else if (cleaned.startsWith("7") || cleaned.startsWith("1")) {
-    cleaned = "254" + cleaned;
-  } else if (cleaned.startsWith("+254")) {
-    cleaned = cleaned.slice(1);
-  }
-  return cleaned;
-}
-
-/**
- * Trigger Lipa na M-Pesa Online STK Push (processrequest)
+ * Trigger Lipa na M-Pesa Online STK Push (`processrequest`).
+ * Throws a descriptive error if Daraja rejects the request so checkout never
+ * falsely marks an order paid or clears the customer's cart.
  */
 export async function initiateStkPush(
   params: StkPushParams,
 ): Promise<StkPushResponse> {
   const config = getDarajaConfig();
 
-  // If credentials are not configured, simulate successful STK initiation
   if (!config) {
     console.info(
-      "[Daraja] No MPESA credentials configured in environment. Running in development simulation mode.",
+      "[Daraja] Running in simulation mode (MPESA_SIMULATE=true or credentials unset).",
     );
     return {
       MerchantRequestID: `SIM-MR-${Date.now()}`,
       CheckoutRequestID: `SIM-CR-${Date.now()}`,
       ResponseCode: "0",
-      ResponseDescription: "Success. Request accepted for processing (simulated)",
-      CustomerMessage: "Success. Request accepted for processing",
+      ResponseDescription:
+        "Success. Request accepted for processing (simulated)",
+      CustomerMessage:
+        "Simulated M-Pesa prompt accepted. Confirming your receipt.",
       simulated: true,
     };
   }
 
+  const token = await getAccessToken(config);
+  const timestamp = getTimestamp();
+  const password = Buffer.from(
+    `${config.shortcode}${config.passkey}${timestamp}`,
+  ).toString("base64");
+
+  const formattedPhone = formatDarajaPhone(params.phone);
+  if (!/^254(7|1)\d{8}$/.test(formattedPhone)) {
+    throw new Error(
+      "Invalid M-Pesa phone number. Use a Kenyan number like 0712345678 or 254712345678.",
+    );
+  }
+
+  const baseUrl = getBaseUrl(config.environment);
+  const intAmount = Math.max(1, Math.round(params.amount));
+
+  const payload = {
+    BusinessShortCode: config.shortcode,
+    Password: password,
+    Timestamp: timestamp,
+    TransactionType: "CustomerPayBillOnline",
+    Amount: intAmount,
+    PartyA: formattedPhone,
+    PartyB: config.shortcode,
+    PhoneNumber: formattedPhone,
+    CallBackURL: config.callbackUrl,
+    AccountReference: (
+      params.accountReference || `SM-${params.orderId.slice(-6).toUpperCase()}`
+    ).slice(0, 12),
+    TransactionDesc: (params.transactionDesc || "SmartMushroom").slice(0, 13),
+  };
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
+
   try {
-    const token = await getAccessToken(config);
-    const timestamp = getTimestamp();
-    const password = Buffer.from(
-      `${config.shortcode}${config.passkey.trim()}${timestamp}`,
-    ).toString("base64");
-
-    const formattedPhone = formatDarajaPhone(params.phone);
-    const baseUrl =
-      config.environment === "production"
-        ? "https://api.safaricom.co.ke"
-        : "https://sandbox.safaricom.co.ke";
-
-    const intAmount = Math.max(1, Math.round(params.amount));
-
-    const payload = {
-      BusinessShortCode: config.shortcode,
-      Password: password,
-      Timestamp: timestamp,
-      TransactionType: "CustomerPayBillOnline",
-      Amount: intAmount,
-      PartyA: formattedPhone,
-      PartyB: config.shortcode,
-      PhoneNumber: formattedPhone,
-      CallBackURL: config.callbackUrl,
-      AccountReference: (params.accountReference || `MUSH-${params.orderId.slice(0, 6)}`).slice(0, 12),
-      TransactionDesc: (params.transactionDesc || "SmartMushroom Order").slice(0, 13),
-    };
-
     const res = await fetch(`${baseUrl}/mpesa/stkpush/v1/processrequest`, {
       method: "POST",
       headers: {
@@ -195,31 +225,142 @@ export async function initiateStkPush(
         Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify(payload),
+      signal: controller.signal,
+      cache: "no-store",
     });
 
     const data = (await res.json().catch(() => ({}))) as StkPushResponse;
 
     if (!res.ok || (data.ResponseCode && data.ResponseCode !== "0")) {
-      throw new Error(
+      const reason =
+        data.errorMessage ||
         data.ResponseDescription ||
-          data.CustomerMessage ||
-          `Daraja STK push failed with status ${res.status}`,
-      );
+        data.CustomerMessage ||
+        `Daraja STK Push failed with HTTP ${res.status}`;
+      throw new Error(reason);
     }
 
     return data;
-  } catch (error) {
-    console.warn(
-      "[Daraja] Sandbox/Live request failed or returned 400. Falling back to development simulation mode so checkout succeeds:",
-      (error as Error)?.message,
-    );
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+/**
+ * Query live status of a Lipa na M-Pesa Online STK Push request.
+ */
+export async function queryStkPushStatus(
+  checkoutRequestId: string,
+): Promise<StkQueryResult> {
+  const config = getDarajaConfig();
+  if (!config || checkoutRequestId.startsWith("SIM-")) {
     return {
-      MerchantRequestID: `SIM-MR-${Date.now()}`,
-      CheckoutRequestID: `SIM-CR-${Date.now()}`,
-      ResponseCode: "0",
-      ResponseDescription: "Success. Request accepted for processing (simulated fallback)",
-      CustomerMessage: "Success. Request accepted for processing",
-      simulated: true,
+      status: "completed",
+      resultCode: "0",
+      resultDesc: "Simulated payment completed",
+      checkoutRequestId,
     };
+  }
+
+  const token = await getAccessToken(config);
+  const timestamp = getTimestamp();
+  const password = Buffer.from(
+    `${config.shortcode}${config.passkey}${timestamp}`,
+  ).toString("base64");
+  const baseUrl = getBaseUrl(config.environment);
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 12000);
+
+  try {
+    const res = await fetch(`${baseUrl}/mpesa/stkpushquery/v1/query`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        BusinessShortCode: config.shortcode,
+        Password: password,
+        Timestamp: timestamp,
+        CheckoutRequestID: checkoutRequestId,
+      }),
+      signal: controller.signal,
+      cache: "no-store",
+    });
+
+    const data = (await res.json().catch(() => ({}))) as {
+      ResponseCode?: string;
+      ResultCode?: string | number;
+      ResultDesc?: string;
+      errorCode?: string;
+      errorMessage?: string;
+    };
+
+    // Daraja returns errorCode "500.001.1001" while the transaction is still processing
+    if (
+      data.errorCode === "500.001.1001" ||
+      data.errorMessage?.toLowerCase().includes("being processed")
+    ) {
+      return {
+        status: "pending",
+        resultDesc: "Waiting for M-Pesa PIN confirmation on your phone…",
+        checkoutRequestId,
+      };
+    }
+
+    if (data.ResultCode !== undefined && data.ResultCode !== null) {
+      const code = String(data.ResultCode);
+      if (code === "0") {
+        return {
+          status: "completed",
+          resultCode: code,
+          resultDesc: data.ResultDesc || "The service request is processed successfully.",
+          checkoutRequestId,
+        };
+      }
+      if (code === "4999") {
+        return {
+          status: "pending",
+          resultCode: code,
+          resultDesc: "Transaction is still under processing.",
+          checkoutRequestId,
+        };
+      }
+
+      // Friendly messages for common M-Pesa failure codes
+      const friendlyReasons: Record<string, string> = {
+        "1032": "M-Pesa request was cancelled on your phone.",
+        "1037": "M-Pesa prompt timed out before PIN was entered.",
+        "1": "Insufficient M-Pesa balance to complete this payment.",
+        "2001": "Incorrect M-Pesa PIN entered.",
+        "1019": "Transaction expired. Please try sending the STK push again.",
+      };
+
+      return {
+        status: "failed",
+        resultCode: code,
+        resultDesc:
+          friendlyReasons[code] ||
+          data.ResultDesc ||
+          "M-Pesa payment was not completed.",
+        checkoutRequestId,
+      };
+    }
+
+    return {
+      status: "pending",
+      resultDesc: data.errorMessage || "Checking M-Pesa confirmation status…",
+      checkoutRequestId,
+    };
+  } catch (err) {
+    console.warn("[Daraja Query] Temporary query error:", (err as Error)?.message);
+    return {
+      status: "pending",
+      resultDesc: "Waiting for M-Pesa confirmation…",
+      checkoutRequestId,
+    };
+  } finally {
+    clearTimeout(timeoutId);
   }
 }

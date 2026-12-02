@@ -1,5 +1,4 @@
 import Image from "next/image";
-import Icon from "@/components/ui/Icon";
 import SectionHeading from "./SectionHeading";
 
 const RENDERS = [
