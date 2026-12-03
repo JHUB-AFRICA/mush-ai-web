@@ -40,7 +40,10 @@ export default function AdminLoginForm({
         return;
       }
 
-      toast.success("Signed in to SmartMushroom Admin.");
+      toast.success(
+        "Welcome back, Admin!",
+        `Signed in as ${email.trim().toLowerCase()}.`,
+      );
       router.replace("/admin");
       router.refresh();
     } catch {

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, MessageSquare, Search, Star, Trash2 } from "lucide-react";
 import { useAdminToast } from "./AdminToast";
-import { Card, EmptyState, FilterCard, Input, PageHeader, Pill, StatCard } from "./ui";
+import { Card, EmptyState, FilterCard, Input, PageHeader, Pill, StatCard, Tooltip } from "./ui";
 
 type Review = {
   id: string;
@@ -179,14 +179,16 @@ export default function ReviewsView() {
                 >
                   {rev.status === "published" ? "Unpublish" : "Approve & Publish"}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => deleteReview(rev.id)}
-                  className="rounded-full p-2 text-outline hover:text-error hover:bg-error-container/30 transition-colors"
-                  title="Delete review"
-                >
-                  <Trash2 size={16} />
-                </button>
+                <Tooltip content="Delete review">
+                  <button
+                    type="button"
+                    aria-label="Delete review"
+                    onClick={() => deleteReview(rev.id)}
+                    className="cursor-pointer rounded-full p-2 text-outline hover:text-error hover:bg-error-container/30 transition-colors"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </Tooltip>
               </div>
             </div>
           ))

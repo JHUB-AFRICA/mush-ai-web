@@ -27,6 +27,7 @@ import type { LucideIcon } from "lucide-react";
 import { relativeDate } from "@/lib/admin/format";
 import type { AdminNotification } from "@/lib/admin/types";
 import { useAdminToast } from "./AdminToast";
+import { Tooltip } from "./ui";
 
 const SEEN_NOTIFICATIONS_KEY = "smartmush_admin_toasted_notifs";
 
@@ -273,43 +274,47 @@ export default function AdminShell({
             const showBadge = Boolean(item.badge && item.badge > 0);
 
             return (
-              <Link
+              <Tooltip
                 key={item.href}
-                href={item.href}
-                onClick={() => setMenuOpen(false)}
-                title={sidebarCollapsed ? item.label : undefined}
-                className={`group flex min-h-12 items-center gap-4 rounded-2xl px-4 py-3 text-base font-medium transition-all duration-200 ${
-                  active
-                    ? "bg-primary text-on-primary font-semibold shadow-xs scale-[1.02]"
-                    : "text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
-                } ${sidebarCollapsed ? "justify-center px-2" : ""}`}
+                content={sidebarCollapsed ? item.label : undefined}
+                side="right"
               >
-                <Icon
-                  size={21}
-                  strokeWidth={active ? 2.2 : 1.8}
-                  className={`shrink-0 transition-colors ${
+                <Link
+                  href={item.href}
+                  onClick={() => setMenuOpen(false)}
+                  className={`group flex min-h-12 w-full items-center gap-4 rounded-2xl px-4 py-3 text-base font-medium transition-all duration-200 ${
                     active
-                      ? "text-on-primary"
-                      : "text-outline group-hover:text-on-surface"
-                  }`}
-                />
-                {!sidebarCollapsed && (
-                  <span className="flex-1 truncate tracking-tight">
-                    {item.label}
-                  </span>
-                )}
-                {!sidebarCollapsed && showBadge ? (
-                  <span
-                    className={`grid min-w-5.5 place-items-center rounded-full px-2 py-0.5 text-xs font-bold ${
+                      ? "bg-primary text-on-primary font-semibold shadow-xs scale-[1.02]"
+                      : "text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
+                  } ${sidebarCollapsed ? "justify-center px-2" : ""}`}
+                >
+                  <Icon
+                    size={21}
+                    strokeWidth={active ? 2.2 : 1.8}
+                    className={`shrink-0 transition-colors ${
                       active
-                        ? "bg-white/20 text-on-primary"
-                        : "bg-surface-container-high text-on-surface"
+                        ? "text-on-primary"
+                        : "text-outline group-hover:text-on-surface"
                     }`}
-                  >
-                    {item.badge}
-                  </span>
-                ) : null}
-              </Link>
+                  />
+                  {!sidebarCollapsed && (
+                    <span className="flex-1 truncate tracking-tight">
+                      {item.label}
+                    </span>
+                  )}
+                  {!sidebarCollapsed && showBadge ? (
+                    <span
+                      className={`grid min-w-5.5 place-items-center rounded-full px-2 py-0.5 text-xs font-bold ${
+                        active
+                          ? "bg-white/20 text-on-primary"
+                          : "bg-surface-container-high text-on-surface"
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  ) : null}
+                </Link>
+              </Tooltip>
             );
           })}
         </div>
@@ -358,18 +363,23 @@ export default function AdminShell({
           <header className="sticky top-8 z-20 flex h-[72px] items-center justify-between rounded-2xl bg-surface-container-lowest/95 px-5 sm:px-7 backdrop-blur-md shadow-[0_4px_24px_rgba(5,45,22,0.06)]">
             <div className="flex items-center gap-3.5">
               {/* Desktop toggle sidebar button on Header */}
-              <button
-                type="button"
-                onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-                title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-                className="hidden size-9 place-items-center rounded-xl bg-surface-container-low text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors lg:grid"
+              <Tooltip
+                content={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                side="bottom"
               >
-                {sidebarCollapsed ? (
-                  <PanelLeftOpen size={18} />
-                ) : (
-                  <PanelLeftClose size={18} />
-                )}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+                  aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                  className="hidden size-9 cursor-pointer place-items-center rounded-xl bg-surface-container-low text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors lg:grid"
+                >
+                  {sidebarCollapsed ? (
+                    <PanelLeftOpen size={18} />
+                  ) : (
+                    <PanelLeftClose size={18} />
+                  )}
+                </button>
+              </Tooltip>
 
               {/* Mobile open navigation */}
               <button
@@ -389,28 +399,32 @@ export default function AdminShell({
             >
               {/* Notifications Bell Dropdown */}
               <div className="relative shrink-0">
-                <button
-                  type="button"
-                  aria-label="Notifications"
-                  aria-expanded={notificationsOpen}
-                  title="System notifications"
-                  onClick={() => {
-                    setNotificationsOpen((open) => !open);
-                    setUserDropdownOpen(false);
-                  }}
-                  className={`relative grid size-9 cursor-pointer place-items-center rounded-full transition-colors ${
-                    notificationsOpen
-                      ? "bg-primary text-on-primary"
-                      : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
-                  }`}
+                <Tooltip
+                  content={notificationsOpen ? undefined : "Notifications"}
+                  side="bottom"
                 >
-                  <Bell size={17} />
-                  {unreadNotificationCount > 0 ? (
-                    <span className="absolute -right-0.5 -top-0.5 grid min-w-4.5 h-4.5 place-items-center rounded-full bg-secondary px-1 text-[10px] font-bold leading-none text-on-secondary shadow-xs">
-                      {unreadNotificationCount > 9 ? "9+" : unreadNotificationCount}
-                    </span>
-                  ) : null}
-                </button>
+                  <button
+                    type="button"
+                    aria-label="Notifications"
+                    aria-expanded={notificationsOpen}
+                    onClick={() => {
+                      setNotificationsOpen((open) => !open);
+                      setUserDropdownOpen(false);
+                    }}
+                    className={`relative grid size-9 cursor-pointer place-items-center rounded-full transition-colors ${
+                      notificationsOpen
+                        ? "bg-primary text-on-primary"
+                        : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
+                    }`}
+                  >
+                    <Bell size={17} />
+                    {unreadNotificationCount > 0 ? (
+                      <span className="absolute -right-0.5 -top-0.5 grid min-w-4.5 h-4.5 place-items-center rounded-full bg-secondary px-1 text-[10px] font-bold leading-none text-on-secondary shadow-xs">
+                        {unreadNotificationCount > 9 ? "9+" : unreadNotificationCount}
+                      </span>
+                    ) : null}
+                  </button>
+                </Tooltip>
 
                 {notificationsOpen ? (
                   <div className="absolute right-0 z-30 mt-2.5 w-[calc(100vw-2rem)] max-w-sm overflow-hidden rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-[0_12px_40px_rgba(5,45,22,0.12)] sm:w-96">

@@ -16,6 +16,7 @@ import {
   PageHeader,
   Pill,
   Select,
+  Tooltip,
 } from "./ui";
 
 const statusTone = {
@@ -232,10 +233,10 @@ export default function OrdersView({ data }: { data: AdminView }) {
                 <tr>
                   <th className="px-6 py-4">ORDER</th>
                   <th className="px-6 py-4">CUSTOMER</th>
-                  <th className="px-6 py-4">FULFILMENT</th>
+                  <th className="px-6 py-4 text-center">FULFILMENT</th>
                   <th className="px-6 py-4">PLACED</th>
                   <th className="px-6 py-4">ITEMS</th>
-                  <th className="px-6 py-4">STATUS</th>
+                  <th className="px-6 py-4 text-center">STATUS</th>
                   <th className="px-6 py-4 text-right">TOTAL</th>
                   <th className="px-6 py-4 text-right">ACTIONS</th>
                 </tr>
@@ -253,15 +254,19 @@ export default function OrdersView({ data }: { data: AdminView }) {
                       <p className="font-semibold text-on-surface">{order.customerName}</p>
                       <p className="text-xs text-outline">{order.phone || order.email}</p>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="whitespace-nowrap px-6 py-4 text-center align-middle">
                       {order.pickupOption === "jkuat" ? (
-                        <span className="inline-flex items-center rounded-full bg-secondary-fixed/50 px-2.5 py-1 text-xs font-semibold text-secondary" title="Pick up at JKUAT Mushroom Lab">
-                          Lab Pickup
-                        </span>
+                        <Tooltip content="Pick up at JKUAT Mushroom Lab">
+                          <span className="inline-flex items-center justify-center whitespace-nowrap rounded-full bg-secondary-fixed/50 px-3 py-1 text-center text-xs font-semibold text-secondary">
+                            Lab Pickup
+                          </span>
+                        </Tooltip>
                       ) : (
-                        <span className="inline-flex items-center rounded-full bg-surface-container-high px-2.5 py-1 text-xs font-semibold text-on-surface" title={`Delivery to ${order.town}, ${order.county}`}>
-                          {order.town ? `Delivery (${order.town})` : "Delivery"}
-                        </span>
+                        <Tooltip content={`Delivery to ${order.town}, ${order.county}`}>
+                          <span className="inline-flex items-center justify-center whitespace-nowrap rounded-full bg-surface-container-high px-3 py-1 text-center text-xs font-semibold text-on-surface">
+                            {order.town ? `Delivery (${order.town})` : "Delivery"}
+                          </span>
+                        </Tooltip>
                       )}
                     </td>
                     <td className="whitespace-nowrap px-6 py-4 text-xs text-outline">
@@ -275,21 +280,24 @@ export default function OrdersView({ data }: { data: AdminView }) {
                         {order.items.reduce((acc, i) => acc + i.quantity, 0)} unit(s)
                       </p>
                     </td>
-                    <td className="px-6 py-4">
-                      <Pill tone={statusTone[order.status]}>{order.status}</Pill>
+                    <td className="whitespace-nowrap px-6 py-4 text-center align-middle">
+                      <Pill tone={statusTone[order.status]} className="justify-center">
+                        {order.status}
+                      </Pill>
                     </td>
                     <td className="whitespace-nowrap px-6 py-4 text-right font-semibold text-on-surface">
                       {formatKsh(order.total)}
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedId(order.id)}
-                        title="View order details and history"
-                        className="rounded-full bg-surface-container-low px-3.5 py-1.5 text-xs font-semibold text-primary transition-all duration-150 hover:bg-primary hover:text-on-primary hover:shadow-xs"
-                      >
-                        Details
-                      </button>
+                      <Tooltip content="View order details & status">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedId(order.id)}
+                          className="cursor-pointer rounded-full bg-surface-container-low px-3.5 py-1.5 text-xs font-semibold text-primary transition-all duration-150 hover:bg-primary hover:text-on-primary hover:shadow-xs"
+                        >
+                          Details
+                        </button>
+                      </Tooltip>
                     </td>
                   </tr>
                 ))}

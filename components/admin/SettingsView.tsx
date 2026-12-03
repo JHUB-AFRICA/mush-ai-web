@@ -32,6 +32,7 @@ import {
   Pill,
   SectionTitle,
   Toggle,
+  Tooltip,
 } from "./ui";
 
 export default function SettingsView({
@@ -549,16 +550,17 @@ export default function SettingsView({
                     </div>
                     <div className="flex items-center gap-2.5">
                       <Pill tone="neutral">Invited Admin</Pill>
-                      <button
-                        type="button"
-                        disabled={saving}
-                        onClick={() => setRemoveCandidate(member)}
-                        title={`Remove ${member.email}`}
-                        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-error/35 px-3 text-xs font-semibold text-error transition-colors hover:bg-error-container/50 disabled:opacity-50"
-                      >
-                        <Trash2 size={13} />
-                        Remove
-                      </button>
+                      <Tooltip content={`Revoke access for ${member.email}`}>
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => setRemoveCandidate(member)}
+                          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-error/35 px-3 text-xs font-semibold text-error transition-colors hover:bg-error-container/50 disabled:opacity-50"
+                        >
+                          <Trash2 size={13} />
+                          Remove
+                        </button>
+                      </Tooltip>
                     </div>
                   </div>
                 ))

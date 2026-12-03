@@ -1,7 +1,166 @@
 "use client";
 
+import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
 import { ArrowDown, ArrowUp, X } from "lucide-react";
+
+/**
+ * Tooltip: Smooth portal-rendered tooltip styled in SmartMushroom's forest palette.
+ * Never clips inside overflow-hidden containers or scrollable tables.
+ */
+export function Tooltip({
+  content,
+  side = "top",
+  children,
+}: {
+  content?: string | null;
+  side?: "top" | "bottom" | "right" | "left";
+  children: React.ReactNode;
+}) {
+  const tooltipId = useId();
+  const triggerRef = useRef<HTMLSpanElement>(null);
+  const timerRef = useRef<number | null>(null);
+  const [open, setOpen] = useState(false);
+  const [coords, setCoords] = useState<{
+    top: number;
+    left: number;
+    placement: "top" | "bottom" | "right" | "left";
+  } | null>(null);
+
+  function computePosition() {
+    const el = triggerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const gap = 8;
+    let placement = side;
+
+    if (placement === "top" && rect.top < 48) {
+      placement = "bottom";
+    } else if (
+      placement === "bottom" &&
+      window.innerHeight - rect.bottom < 48
+    ) {
+      placement = "top";
+    }
+
+    if (placement === "top") {
+      setCoords({
+        top: rect.top - gap,
+        left: rect.left + rect.width / 2,
+        placement,
+      });
+    } else if (placement === "bottom") {
+      setCoords({
+        top: rect.bottom + gap,
+        left: rect.left + rect.width / 2,
+        placement,
+      });
+    } else if (placement === "right") {
+      setCoords({
+        top: rect.top + rect.height / 2,
+        left: rect.right + gap,
+        placement,
+      });
+    } else {
+      setCoords({
+        top: rect.top + rect.height / 2,
+        left: rect.left - gap,
+        placement,
+      });
+    }
+  }
+
+  function show() {
+    if (!content) return;
+    if (timerRef.current) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      computePosition();
+      setOpen(true);
+    }, 110);
+  }
+
+  function hide() {
+    if (timerRef.current) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    setOpen(false);
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  if (!content) return <>{children}</>;
+
+  const transformClass =
+    coords?.placement === "top"
+      ? "-translate-x-1/2 -translate-y-full"
+      : coords?.placement === "bottom"
+        ? "-translate-x-1/2"
+        : coords?.placement === "right"
+          ? "-translate-y-1/2"
+          : "-translate-x-full -translate-y-1/2";
+
+  const arrowClass =
+    coords?.placement === "top"
+      ? "left-1/2 -bottom-1 -translate-x-1/2 rotate-45"
+      : coords?.placement === "bottom"
+        ? "left-1/2 -top-1 -translate-x-1/2 rotate-45"
+        : coords?.placement === "right"
+          ? "-left-1 top-1/2 -translate-y-1/2 rotate-45"
+          : "-right-1 top-1/2 -translate-y-1/2 rotate-45";
+
+  return (
+    <>
+      <span
+        ref={triggerRef}
+        onMouseEnter={show}
+        onMouseLeave={hide}
+        onFocus={show}
+        onBlur={hide}
+        onMouseDown={hide}
+        aria-describedby={open ? tooltipId : undefined}
+        className="inline-flex items-center"
+      >
+        {children}
+      </span>
+      {open && coords && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              id={tooltipId}
+              role="tooltip"
+              style={{ top: coords.top, left: coords.left }}
+              className={`pointer-events-none fixed z-[110] ${transformClass}`}
+            >
+              <div className="relative max-w-[240px] rounded-xl border border-white/10 bg-primary px-3 py-1.5 text-center text-xs font-medium leading-snug text-on-primary shadow-[0_10px_28px_rgba(5,45,22,0.26)]">
+                <span className="relative z-10">{content}</span>
+                <span
+                  aria-hidden="true"
+                  className={`absolute size-2 bg-primary ${arrowClass}`}
+                />
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
+  );
+}
 
 /**
  * PageHeader: Top-level view header matching the blueprint spatial hierarchy:
@@ -140,25 +299,27 @@ export function FilterCard({
         </div>
 
         {onToggleSort !== undefined && sortAsc !== undefined ? (
-          <button
-            type="button"
-            onClick={onToggleSort}
-            title={sortTitle}
-            className="flex items-center rounded-xl border border-outline-variant/60 bg-surface-container-low p-1 text-on-surface-variant hover:bg-surface-container"
-          >
-            <span
-              className={`rounded-lg px-2 py-1 text-label-sm font-semibold transition-all ${!sortAsc ? "bg-primary text-on-primary shadow-xs" : "text-outline"
-                }`}
+          <Tooltip content={sortTitle} side="top">
+            <button
+              type="button"
+              onClick={onToggleSort}
+              aria-label={sortTitle}
+              className="flex cursor-pointer items-center rounded-xl border border-outline-variant/60 bg-surface-container-low p-1 text-on-surface-variant hover:bg-surface-container"
             >
-              <ArrowDown size={14} className="inline mr-0.5" />
-            </span>
-            <span
-              className={`rounded-lg px-2 py-1 text-label-sm font-semibold transition-all ${sortAsc ? "bg-primary text-on-primary shadow-xs" : "text-outline"
-                }`}
-            >
-              <ArrowUp size={14} className="inline mr-0.5" />
-            </span>
-          </button>
+              <span
+                className={`rounded-lg px-2 py-1 text-label-sm font-semibold transition-all ${!sortAsc ? "bg-primary text-on-primary shadow-xs" : "text-outline"
+                  }`}
+              >
+                <ArrowDown size={14} className="inline mr-0.5" />
+              </span>
+              <span
+                className={`rounded-lg px-2 py-1 text-label-sm font-semibold transition-all ${sortAsc ? "bg-primary text-on-primary shadow-xs" : "text-outline"
+                  }`}
+              >
+                <ArrowUp size={14} className="inline mr-0.5" />
+              </span>
+            </button>
+          </Tooltip>
         ) : null}
       </div>
 
