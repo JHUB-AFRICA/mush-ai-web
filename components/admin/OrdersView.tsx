@@ -6,6 +6,7 @@ import { Eye, Search, ShoppingBag } from "lucide-react";
 import { formatKsh } from "@/lib/format";
 import { formatDateTime, relativeDate } from "@/lib/admin/format";
 import type { AdminView, OrderStatus } from "@/lib/admin/types";
+import { useAdminToast } from "./AdminToast";
 import {
   Button,
   EmptyState,
@@ -26,13 +27,13 @@ const statusTone = {
 
 export default function OrdersView({ data }: { data: AdminView }) {
   const router = useRouter();
+  const toast = useAdminToast();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"all" | OrderStatus>("all");
   const [fulfilmentTab, setFulfilmentTab] = useState<"all" | "pending_delivery" | "pending_pickup" | "completed">("all");
   const [dateFilter, setDateFilter] = useState<"all" | "today" | "week" | "month">("all");
   const [sortAsc, setSortAsc] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [updating, startUpdating] = useTransition();
 
   const orders = useMemo(() => {
@@ -84,7 +85,8 @@ export default function OrdersView({ data }: { data: AdminView }) {
   const selected = data.orders.find((order) => order.id === selectedId) ?? null;
 
   function updateStatus(id: string, nextStatus: OrderStatus) {
-    setError(null);
+    const orderRef =
+      data.orders.find((order) => order.id === id)?.reference ?? "Order";
     startUpdating(async () => {
       const response = await fetch(`/api/admin/orders/${id}`, {
         method: "PATCH",
@@ -93,9 +95,10 @@ export default function OrdersView({ data }: { data: AdminView }) {
       });
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as { error?: string } | null;
-        setError(body?.error ?? "Could not update the order.");
+        toast.error(body?.error ?? "Could not update the order.");
         return;
       }
+      toast.success(`${orderRef} updated to ${nextStatus}.`);
       router.refresh();
     });
   }
@@ -112,12 +115,6 @@ export default function OrdersView({ data }: { data: AdminView }) {
           </div>
         }
       />
-
-      {error ? (
-        <p className="mb-4 rounded-xl border border-error/20 bg-error-container px-4 py-3 text-body-sm text-on-error-container">
-          {error}
-        </p>
-      ) : null}
 
       <FilterCard
         title="Filter Orders"

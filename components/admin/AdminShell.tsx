@@ -26,6 +26,9 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { relativeDate } from "@/lib/admin/format";
 import type { AdminNotification } from "@/lib/admin/types";
+import { useAdminToast } from "./AdminToast";
+
+const SEEN_NOTIFICATIONS_KEY = "smartmush_admin_toasted_notifs";
 
 type NavItem = {
   label: string;
@@ -95,6 +98,7 @@ export default function AdminShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const toast = useAdminToast();
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
@@ -146,7 +150,75 @@ export default function AdminShell({
 
   function markAllAsRead() {
     setReadIds(notifications.map((item) => item.id));
+    toast.success("All notifications marked as read.");
   }
+
+  // Surface unseen system notifications via toast once per session
+  useEffect(() => {
+    if (notifications.length === 0) return;
+
+    let seenIds: string[] = [];
+    try {
+      const raw = window.sessionStorage.getItem(SEEN_NOTIFICATIONS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          seenIds = parsed.filter((id): id is string => typeof id === "string");
+        }
+      }
+    } catch {
+      seenIds = [];
+    }
+
+    const seenSet = new Set(seenIds);
+    const unseen = notifications.filter(
+      (item) => !seenSet.has(item.id) && !readIds.includes(item.id),
+    );
+    if (unseen.length === 0) return;
+
+    try {
+      const nextSeen = Array.from(
+        new Set([...seenIds, ...notifications.map((item) => item.id)]),
+      );
+      window.sessionStorage.setItem(
+        SEEN_NOTIFICATIONS_KEY,
+        JSON.stringify(nextSeen),
+      );
+    } catch {
+      // sessionStorage unavailable
+    }
+
+    if (unseen.length <= 2) {
+      for (const item of unseen) {
+        toast.toast({
+          title: item.title,
+          description: item.description,
+          tone:
+            item.category === "stock" || item.category === "cart"
+              ? "warning"
+              : "info",
+          duration: 5500,
+          action: {
+            label: "View",
+            href: item.href,
+            onClick: () => markAsRead(item.id),
+          },
+        });
+      }
+    } else {
+      const latest = unseen[0];
+      toast.toast({
+        title: `${unseen.length} new notifications`,
+        description: `${latest.title} and ${unseen.length - 1} more need attention.`,
+        tone: "info",
+        duration: 6000,
+        action: {
+          label: "View all",
+          onClick: () => setNotificationsOpen(true),
+        },
+      });
+    }
+  }, [notifications, readIds, toast]);
 
   const items = NAV_ITEMS.map((item) =>
     item.href === "/admin/messages" ? { ...item, badge: unreadMessages } : item,
@@ -158,6 +230,7 @@ export default function AdminShell({
   async function signOut() {
     startSigningOut(async () => {
       await fetch("/api/admin/auth/logout", { method: "POST" });
+      toast.info("Signed out of the admin console.");
       router.push("/admin/login");
       router.refresh();
     });

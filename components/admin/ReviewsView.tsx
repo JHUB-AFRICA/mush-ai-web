@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, MessageSquare, Search, Star, Trash2 } from "lucide-react";
+import { useAdminToast } from "./AdminToast";
 import { Card, EmptyState, FilterCard, Input, PageHeader, Pill, StatCard } from "./ui";
 
 type Review = {
@@ -54,6 +55,7 @@ const INITIAL_REVIEWS: Review[] = [
 ];
 
 export default function ReviewsView() {
+  const toast = useAdminToast();
   const [reviews, setReviews] = useState<Review[]>(INITIAL_REVIEWS);
   const [query, setQuery] = useState("");
 
@@ -67,15 +69,27 @@ export default function ReviewsView() {
   });
 
   const toggleStatus = (id: string) => {
+    const target = reviews.find((r) => r.id === id);
+    if (!target) return;
+    const nextStatus = target.status === "published" ? "pending" : "published";
     setReviews((prev) =>
-      prev.map((r) =>
-        r.id === id ? { ...r, status: r.status === "published" ? "pending" : "published" } : r
-      )
+      prev.map((r) => (r.id === id ? { ...r, status: nextStatus } : r)),
+    );
+    toast.success(
+      nextStatus === "published"
+        ? `Published review from ${target.customerName}.`
+        : `Unpublished review from ${target.customerName}.`,
     );
   };
 
   const deleteReview = (id: string) => {
+    const target = reviews.find((r) => r.id === id);
     setReviews((prev) => prev.filter((r) => r.id !== id));
+    toast.success(
+      target
+        ? `Deleted review from ${target.customerName}.`
+        : "Review deleted.",
+    );
   };
 
   return (

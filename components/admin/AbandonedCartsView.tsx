@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import {
-  CheckCircle2,
   ChevronRight,
   Clock3,
   Mail,
@@ -14,12 +13,13 @@ import {
 import { formatKsh } from "@/lib/format";
 import { formatDateTime, relativeDate } from "@/lib/admin/format";
 import type { AdminOrder, AdminView } from "@/lib/admin/types";
-import { Card, EmptyState, FilterCard, Input, Modal, PageHeader, Pill, StatCard } from "./ui";
+import { useAdminToast } from "./AdminToast";
+import { Card, EmptyState, FilterCard, Input, Modal, PageHeader, StatCard } from "./ui";
 
 export default function AbandonedCartsView({ data }: { data: AdminView }) {
+  const toast = useAdminToast();
   const [query, setQuery] = useState("");
   const [selectedCart, setSelectedCart] = useState<AdminOrder | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
 
   // Filter for pending orders that have not converted to paid
   const abandonedCarts = useMemo(() => {
@@ -40,26 +40,12 @@ export default function AbandonedCartsView({ data }: { data: AdminView }) {
 
   const potentialRevenue = abandonedCarts.reduce((acc, c) => acc + c.total, 0);
 
-  function triggerFeedback(msg: string) {
-    setFeedback(msg);
-    setTimeout(() => {
-      setFeedback((current) => (current === msg ? null : current));
-    }, 4500);
-  }
-
   return (
     <>
       <PageHeader
         title="Abandoned Carts"
         description="Customers who initiated checkout or selected items without completing payment."
       />
-
-      {feedback && (
-        <div className="mb-6 flex items-center gap-2.5 rounded-2xl bg-primary px-4 py-3 text-sm font-medium text-on-primary shadow-sm">
-          <CheckCircle2 size={18} className="shrink-0 text-secondary-fixed" />
-          <span>{feedback}</span>
-        </div>
-      )}
 
       {/* Overview Metric Cards */}
       <div className="grid gap-5 sm:grid-cols-3 mb-6">
@@ -189,7 +175,7 @@ export default function AbandonedCartsView({ data }: { data: AdminView }) {
                 {selectedCart.email && (
                   <a
                     href={`mailto:${selectedCart.email}?subject=Your SmartMushroom Order (${selectedCart.reference})&body=Hello ${selectedCart.customerName}, we noticed you left items in your cart...`}
-                    onClick={() => triggerFeedback(`Opened email draft for ${selectedCart.customerName}`)}
+                    onClick={() => toast.info(`Opened email draft for ${selectedCart.customerName}`)}
                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-on-primary transition-all hover:bg-primary/90 hover:scale-105 shadow-xs"
                   >
                     <Mail size={14} /> Email Follow-up
@@ -200,7 +186,7 @@ export default function AbandonedCartsView({ data }: { data: AdminView }) {
                     href={`https://wa.me/${selectedCart.phone.replace(/[^0-9]/g, "")}?text=Hello%20${encodeURIComponent(selectedCart.customerName)},%20we%20noticed%20you%20were%20ordering%20from%20SmartMushroom%20(Ref:%20${selectedCart.reference}).%20Do%20you%20need%20any%20assistance%20completing%20your%20purchase?`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={() => triggerFeedback(`Opened WhatsApp message for ${selectedCart.customerName}`)}
+                    onClick={() => toast.info(`Opened WhatsApp message for ${selectedCart.customerName}`)}
                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition-all hover:bg-emerald-800 hover:scale-105 shadow-xs"
                   >
                     <Phone size={14} /> WhatsApp Chat

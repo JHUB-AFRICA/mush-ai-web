@@ -5,6 +5,7 @@ import { useMemo, useState, useTransition } from "react";
 import { Download, Mail, Trash2, Users } from "lucide-react";
 import { relativeDate } from "@/lib/admin/format";
 import type { AdminView, SubscriberStatus } from "@/lib/admin/types";
+import { useAdminToast } from "./AdminToast";
 import {
   Button,
   EmptyState,
@@ -19,11 +20,11 @@ import {
 
 export default function NewsletterView({ data }: { data: AdminView }) {
   const router = useRouter();
+  const toast = useAdminToast();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"all" | SubscriberStatus>("all");
   const [sortAsc, setSortAsc] = useState(false);
   const [deleteCandidate, setDeleteCandidate] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [updating, startUpdating] = useTransition();
 
   const subscribers = useMemo(() => {
@@ -41,7 +42,8 @@ export default function NewsletterView({ data }: { data: AdminView }) {
   const unsubscribed = data.subscribers.length - active;
 
   function mutate(id: string, payload: { status?: SubscriberStatus; delete?: boolean }) {
-    setError(null);
+    const email =
+      data.subscribers.find((entry) => entry.id === id)?.email ?? "Subscriber";
     startUpdating(async () => {
       const response = await fetch(`/api/admin/subscribers/${id}`, {
         method: payload.delete ? "DELETE" : "PATCH",
@@ -50,10 +52,19 @@ export default function NewsletterView({ data }: { data: AdminView }) {
       });
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as { error?: string } | null;
-        setError(body?.error ?? "Could not update the subscriber.");
+        toast.error(body?.error ?? "Could not update the subscriber.");
         return;
       }
       setDeleteCandidate(null);
+      if (payload.delete) {
+        toast.success(`${email} removed from newsletter registry.`);
+      } else if (payload.status) {
+        toast.success(
+          payload.status === "active"
+            ? `${email} re-activated.`
+            : `${email} marked as unsubscribed.`,
+        );
+      }
       router.refresh();
     });
   }
@@ -73,6 +84,7 @@ export default function NewsletterView({ data }: { data: AdminView }) {
     link.download = `smartmushroom-subscribers-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
+    toast.success(`Exported ${subscribers.length} subscriber(s) to CSV.`);
   }
 
   return (
@@ -152,12 +164,6 @@ export default function NewsletterView({ data }: { data: AdminView }) {
           </div>
         </FilterCard>
       </div>
-
-      {error ? (
-        <p className="mb-4 rounded-xl border border-error/20 bg-error-container px-4 py-3 text-body-sm text-on-error-container">
-          {error}
-        </p>
-      ) : null}
 
       {/* Structured Subscribers Table */}
       <div className="overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest shadow-[0_2px_10px_rgba(5,45,22,0.04)]">
