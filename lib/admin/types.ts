@@ -101,6 +101,28 @@ export type AdminSubscriber = {
   createdAt: string;
 };
 
+export type AdminNewsletterCampaign = {
+  id: string;
+  status?: "draft" | "sent";
+  subject: string;
+  previewText?: string;
+  body?: string;
+  htmlContent?: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  audience?: "active" | "selected" | "test";
+  selectedRecipientIds?: string[];
+  source: "composed" | "uploaded";
+  fileName?: string;
+  recipientCount: number;
+  deliveredCount: number;
+  failedCount: number;
+  deliveryMode: "live" | "logged" | "test" | "draft";
+  sentBy: string;
+  sentAt: string;
+  updatedAt?: string;
+};
+
 export type AdminSettings = {
   storeName: string;
   supportEmail: string;
@@ -140,12 +162,14 @@ export type AdminStore = {
   customers: AdminCustomer[];
   messages: AdminMessage[];
   subscribers: AdminSubscriber[];
+  newsletters?: AdminNewsletterCampaign[];
   settings: AdminSettings;
 };
 
-export type AdminView = Omit<AdminStore, "admin" | "invitedAdmins"> & {
+export type AdminView = Omit<AdminStore, "admin" | "invitedAdmins" | "newsletters"> & {
   admin: { email: string };
   invitedAdmins: InvitedAdminSummary[];
+  newsletters: AdminNewsletterCampaign[];
 };
 
 export type AdminNotification = {

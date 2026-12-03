@@ -438,6 +438,9 @@ export async function readStore(): Promise<AdminStore> {
     parsed.invitedAdmins = Array.isArray(parsed.invitedAdmins)
       ? parsed.invitedAdmins
       : [];
+    parsed.newsletters = Array.isArray(parsed.newsletters)
+      ? parsed.newsletters
+      : [];
     return parsed;
   } catch {
     return seed();
@@ -516,11 +519,12 @@ export function mutateStore<T>(mutator: (store: AdminStore) => T | Promise<T>): 
 
 export async function getAdminView(): Promise<AdminView> {
   const store = await readStore();
-  const { admin, invitedAdmins = [], ...rest } = store;
+  const { admin, invitedAdmins = [], newsletters = [], ...rest } = store;
   return {
     ...rest,
     admin: { email: admin.email },
     invitedAdmins: invitedAdmins.map(({ passwordHash: _hash, ...safe }) => safe),
+    newsletters,
   };
 }
 

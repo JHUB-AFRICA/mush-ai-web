@@ -29,6 +29,7 @@ import {
   PageHeader,
   Pill,
   Select,
+  Tooltip,
 } from "./ui";
 
 export default function MessagesView({ data }: { data: AdminView }) {
@@ -204,7 +205,7 @@ export default function MessagesView({ data }: { data: AdminView }) {
       <div className="grid gap-5 lg:grid-cols-[380px_1fr]">
         {/* Messages List Card */}
         <div className="overflow-hidden rounded-lg border border-outline-variant/70 bg-surface-container-lowest shadow-[0_1px_2px_rgba(35,25,22,0.04)]">
-          <div className="border-b border-outline-variant/60 bg-surface-container-low px-4 py-3 text-label-sm font-semibold uppercase tracking-wider text-outline">
+          <div className="border-b border-outline-variant/60 px-4 py-3 text-label-sm font-semibold uppercase tracking-wider text-outline">
             INBOX MESSAGES ({messages.length})
           </div>
 
@@ -274,30 +275,31 @@ export default function MessagesView({ data }: { data: AdminView }) {
                             ) : null}
                           </div>
 
-                          <button
-                            type="button"
-                            disabled={updating}
-                            title={isUnread ? "Mark as read" : "Mark as unread"}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              mutate(message.id, {
-                                status: isUnread ? "read" : "unread",
-                              });
-                            }}
-                            className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold text-outline transition-colors hover:bg-surface-container-high hover:text-primary disabled:opacity-50"
-                          >
-                            {isUnread ? (
-                              <>
-                                <MailOpen size={12} />
-                                Mark read
-                              </>
-                            ) : (
-                              <>
-                                <Mail size={12} />
-                                Mark unread
-                              </>
-                            )}
-                          </button>
+                          <Tooltip content={isUnread ? "Mark as read" : "Mark as unread"}>
+                            <button
+                              type="button"
+                              disabled={updating}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                mutate(message.id, {
+                                  status: isUnread ? "read" : "unread",
+                                });
+                              }}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold text-outline transition-colors hover:bg-surface-container-high hover:text-primary disabled:opacity-50"
+                            >
+                              {isUnread ? (
+                                <>
+                                  <MailOpen size={12} />
+                                  Mark read
+                                </>
+                              ) : (
+                                <>
+                                  <Mail size={12} />
+                                  Mark unread
+                                </>
+                              )}
+                            </button>
+                          </Tooltip>
                         </div>
                       </div>
                     </div>
@@ -312,61 +314,123 @@ export default function MessagesView({ data }: { data: AdminView }) {
         <div className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-6 shadow-[0_2px_10px_rgba(5,45,22,0.04)]">
           {selected ? (
             <div className="flex h-full flex-col">
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-outline-variant/60 pb-5">
-                <div className="flex items-start gap-3">
-                  <span className="grid size-11 place-items-center rounded-full bg-primary-fixed font-headline font-semibold text-on-primary-fixed">
-                    {initials(selected.name)}
-                  </span>
-                  <div>
-                    <h2 className="font-headline text-headline-sm font-semibold text-on-surface">
-                      {selected.subject}
-                    </h2>
-                    <p className="text-body-sm text-on-surface-variant">
-                      {selected.name} · <span className="font-mono text-outline">{selected.email}</span>
-                    </p>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                      <span className="text-label-sm text-outline">
-                        {formatDateTime(selected.createdAt)}
-                      </span>
-                      {selected.source ? (
-                        <span className="rounded-md bg-surface-container-high px-2 py-0.5 text-label-sm font-semibold uppercase tracking-wide text-on-surface-variant">
-                          {selected.source === "email"
-                            ? "Inbound Email"
-                            : selected.source === "customer_inquiry"
-                            ? "Order Inquiry"
-                            : "Web Contact"}
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <Pill
-                    tone={
-                      selected.status === "unread"
-                        ? "warning"
-                        : selected.status === "archived"
-                          ? "neutral"
-                          : "forest"
-                    }
-                  >
-                    {selected.status}
-                  </Pill>
+              {/* Top-Right Action Toolbar (above subject & sender details) */}
+              <div className="mb-4 flex flex-wrap items-center justify-end gap-2 border-b border-outline-variant/40 pb-4">
+                <a
+                  href={`mailto:${selected.email}?subject=${encodeURIComponent(
+                    `Re: ${selected.subject}`,
+                  )}`}
+                  className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-outline-variant bg-surface-container-lowest px-3 font-label-md text-label-sm text-on-surface shadow-2xs transition-all hover:bg-surface-container-low active:scale-[0.98]"
+                >
+                  <Reply size={14} />
+                  Open in Mail Client
+                </a>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={updating}
+                  onClick={() =>
+                    mutate(selected.id, {
+                      status: selected.status === "unread" ? "read" : "unread",
+                    })
+                  }
+                  className="cursor-pointer"
+                >
+                  {selected.status === "unread" ? (
+                    <>
+                      <MailOpen size={14} />
+                      Mark as read
+                    </>
+                  ) : (
+                    <>
+                      <Mail size={14} />
+                      Mark as unread
+                    </>
+                  )}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={updating}
+                  onClick={() =>
+                    mutate(selected.id, {
+                      status: selected.status === "archived" ? "read" : "archived",
+                    })
+                  }
+                  className="cursor-pointer"
+                >
+                  <Archive size={14} />
+                  {selected.status === "archived" ? "Move to inbox" : "Archive"}
+                </Button>
+                <button
+                  type="button"
+                  disabled={updating}
+                  onClick={() => setDeleteCandidate(selected)}
+                  className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-error/35 bg-surface-container-lowest px-3 font-label-md text-label-sm text-error shadow-2xs transition-all hover:border-error/60 hover:bg-error-container/40 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Trash2 size={14} />
+                  Delete
+                </button>
+                <span
+                  aria-hidden="true"
+                  className="mx-0.5 hidden h-5 w-px bg-outline-variant/60 sm:inline-block"
+                />
+                <Tooltip content="Close message">
                   <button
                     type="button"
                     onClick={closeMessage}
-                    title="Close message"
                     aria-label="Close message"
                     className="grid size-8 cursor-pointer place-items-center rounded-full bg-surface-container-low text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
                   >
                     <X size={16} />
                   </button>
+                </Tooltip>
+              </div>
+
+              {/* Message Subject & Sender Info */}
+              <div className="flex items-start gap-3 border-b border-outline-variant/60 pb-5">
+                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary-fixed font-headline font-semibold text-on-primary-fixed">
+                  {initials(selected.name)}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-headline text-headline-sm font-semibold text-on-surface">
+                      {selected.subject}
+                    </h2>
+                    <Pill
+                      tone={
+                        selected.status === "unread"
+                          ? "warning"
+                          : selected.status === "archived"
+                            ? "neutral"
+                            : "forest"
+                      }
+                    >
+                      {selected.status}
+                    </Pill>
+                  </div>
+                  <p className="text-body-sm text-on-surface-variant">
+                    {selected.name} · <span className="font-mono text-outline">{selected.email}</span>
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                    <span className="text-label-sm text-outline">
+                      {formatDateTime(selected.createdAt)}
+                    </span>
+                    {selected.source ? (
+                      <span className="rounded-md bg-surface-container-high px-2 py-0.5 text-label-sm font-semibold uppercase tracking-wide text-on-surface-variant">
+                        {selected.source === "email"
+                          ? "Inbound Email"
+                          : selected.source === "customer_inquiry"
+                          ? "Order Inquiry"
+                          : "Web Contact"}
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
               </div>
 
               {selected.context ? (
-                <div className="mt-4 rounded-xl border border-primary/20 bg-primary/5 px-4 py-2.5 text-body-sm text-primary">
+                <div className="mt-4 rounded-xl  bg-primary/5 px-4 py-2.5 text-body-sm text-primary">
                   <strong className="font-semibold">Context:</strong> {selected.context}
                 </div>
               ) : null}
@@ -428,65 +492,6 @@ export default function MessagesView({ data }: { data: AdminView }) {
                     {updating ? "Sending…" : "Send Reply"}
                   </Button>
                 </div>
-              </div>
-
-              {/* Action Toolbar */}
-              <div className="mt-6 flex flex-wrap items-center gap-2.5 border-t border-outline-variant/60 pt-4">
-                <a
-                  href={`mailto:${selected.email}?subject=${encodeURIComponent(
-                    `Re: ${selected.subject}`,
-                  )}`}
-                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest px-4 font-label-md text-label-md text-on-surface shadow-2xs transition-all hover:bg-surface-container-low active:scale-[0.98]"
-                >
-                  <Reply size={15} />
-                  Open in Mail Client
-                </a>
-                <Button
-                  variant="secondary"
-                  size="md"
-                  disabled={updating}
-                  onClick={() =>
-                    mutate(selected.id, {
-                      status: selected.status === "unread" ? "read" : "unread",
-                    })
-                  }
-                  className="cursor-pointer"
-                >
-                  {selected.status === "unread" ? (
-                    <>
-                      <MailOpen size={15} />
-                      Mark as read
-                    </>
-                  ) : (
-                    <>
-                      <Mail size={15} />
-                      Mark as unread
-                    </>
-                  )}
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="md"
-                  disabled={updating}
-                  onClick={() =>
-                    mutate(selected.id, {
-                      status: selected.status === "archived" ? "read" : "archived",
-                    })
-                  }
-                  className="cursor-pointer"
-                >
-                  <Archive size={15} />
-                  {selected.status === "archived" ? "Move to inbox" : "Archive"}
-                </Button>
-                <button
-                  type="button"
-                  disabled={updating}
-                  onClick={() => setDeleteCandidate(selected)}
-                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-error/35 bg-surface-container-lowest px-4 font-label-md text-label-md text-error shadow-2xs transition-all hover:border-error/60 hover:bg-error-container/40 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:ml-auto"
-                >
-                  <Trash2 size={15} />
-                  Delete
-                </button>
               </div>
             </div>
           ) : (

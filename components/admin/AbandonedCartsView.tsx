@@ -14,7 +14,7 @@ import { formatKsh } from "@/lib/format";
 import { formatDateTime, relativeDate } from "@/lib/admin/format";
 import type { AdminOrder, AdminView } from "@/lib/admin/types";
 import { useAdminToast } from "./AdminToast";
-import { Card, EmptyState, FilterCard, Input, Modal, PageHeader, StatCard } from "./ui";
+import { Card, EmptyState, FilterCard, Input, Modal, PageHeader, Pill, StatCard, Tooltip } from "./ui";
 
 export default function AbandonedCartsView({ data }: { data: AdminView }) {
   const toast = useAdminToast();
@@ -113,7 +113,6 @@ export default function AbandonedCartsView({ data }: { data: AdminView }) {
                   <tr
                     key={cart.id}
                     onClick={() => setSelectedCart(cart)}
-                    title="Click row to inspect cart and follow up"
                     className="group cursor-pointer transition-all duration-150 hover:bg-surface-container-low/60"
                   >
                     <td className="whitespace-nowrap px-6 py-4 font-mono font-semibold text-primary">
@@ -139,9 +138,11 @@ export default function AbandonedCartsView({ data }: { data: AdminView }) {
                       <p className="text-outline">{formatDateTime(cart.createdAt)}</p>
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-outline group-hover:text-primary transition-colors">
-                        View <ChevronRight size={14} />
-                      </span>
+                      <Tooltip content="Inspect cart & follow up">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-outline group-hover:text-primary transition-colors">
+                          View <ChevronRight size={14} />
+                        </span>
+                      </Tooltip>
                     </td>
                   </tr>
                 ))}
@@ -166,9 +167,9 @@ export default function AbandonedCartsView({ data }: { data: AdminView }) {
                   <p className="mt-1 font-semibold text-base text-on-surface">{selectedCart.customerName}</p>
                   <p className="text-xs text-outline">{selectedCart.phone || selectedCart.email}</p>
                 </div>
-                <span className="rounded-full bg-warning-container/40 px-3 py-1 text-xs font-bold text-on-warning-container">
+                <Pill tone="warning" className="shrink-0">
                   Pending Payment
-                </span>
+                </Pill>
               </div>
 
               <div className="mt-4 flex flex-wrap gap-3">

@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Sparkles, Wrench } from "lucide-react";
 import {
   filterTabs,
   products as defaultProducts,

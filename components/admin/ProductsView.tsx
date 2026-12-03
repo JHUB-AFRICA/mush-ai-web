@@ -37,6 +37,7 @@ import {
   PageHeader,
   Pill,
   Select,
+  Tooltip,
 } from "./ui";
 
 const DEFAULT_CATEGORIES = [
@@ -341,35 +342,41 @@ export default function ProductsView({ data }: { data: AdminView }) {
                       <td className="px-6 py-4 text-right">
                         <div className="flex items-center justify-end gap-2 text-on-surface-variant">
                           {!isOutOfStock ? (
-                            <button
-                              type="button"
-                              title="Mark this item as out of stock"
-                              disabled={updating}
-                              onClick={() => markOutOfStock(product)}
-                              className="grid size-8 cursor-pointer place-items-center rounded-full bg-surface-container-low text-tertiary transition-all hover:scale-105 hover:bg-tertiary-fixed hover:text-tertiary"
-                            >
-                              <Ban size={14} />
-                            </button>
+                            <Tooltip content="Mark out of stock">
+                              <button
+                                type="button"
+                                aria-label="Mark out of stock"
+                                disabled={updating}
+                                onClick={() => markOutOfStock(product)}
+                                className="grid size-8 cursor-pointer place-items-center rounded-full bg-surface-container-low text-tertiary transition-all hover:scale-105 hover:bg-tertiary-fixed hover:text-tertiary"
+                              >
+                                <Ban size={14} />
+                              </button>
+                            </Tooltip>
                           ) : null}
 
-                          <button
-                            type="button"
-                            title="Edit product details, image, pricing, and specs"
-                            onClick={() => setSelectedId(product.id)}
-                            className="grid size-8 cursor-pointer place-items-center rounded-full bg-surface-container-low text-on-surface transition-all hover:scale-105 hover:bg-surface-container"
-                          >
-                            <Pencil size={14} />
-                          </button>
+                          <Tooltip content="Edit product">
+                            <button
+                              type="button"
+                              aria-label="Edit product"
+                              onClick={() => setSelectedId(product.id)}
+                              className="grid size-8 cursor-pointer place-items-center rounded-full bg-surface-container-low text-on-surface transition-all hover:scale-105 hover:bg-surface-container"
+                            >
+                              <Pencil size={14} />
+                            </button>
+                          </Tooltip>
 
-                          <button
-                            type="button"
-                            title="Permanently remove product"
-                            disabled={updating}
-                            onClick={() => setDeleteCandidate(product)}
-                            className="grid size-8 cursor-pointer place-items-center rounded-full bg-surface-container-low text-outline transition-all hover:scale-105 hover:bg-error-container hover:text-error"
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                          <Tooltip content="Delete product">
+                            <button
+                              type="button"
+                              aria-label="Delete product"
+                              disabled={updating}
+                              onClick={() => setDeleteCandidate(product)}
+                              className="grid size-8 cursor-pointer place-items-center rounded-full bg-surface-container-low text-outline transition-all hover:scale-105 hover:bg-error-container hover:text-error"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </Tooltip>
                         </div>
                       </td>
                     </tr>
@@ -1191,14 +1198,16 @@ function ProductFormModal({
                     value={row.value}
                     onChange={(e) => updateSpec(idx, "value", e.target.value)}
                   />
-                  <button
-                    type="button"
-                    title="Remove specification row"
-                    onClick={() => removeSpecRow(idx)}
-                    className="grid size-9 cursor-pointer place-items-center rounded-xl text-outline transition-colors hover:bg-error-container/50 hover:text-error"
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                  <Tooltip content="Remove specification row">
+                    <button
+                      type="button"
+                      aria-label="Remove specification row"
+                      onClick={() => removeSpecRow(idx)}
+                      className="grid size-9 cursor-pointer place-items-center rounded-xl text-outline transition-colors hover:bg-error-container/50 hover:text-error"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </Tooltip>
                 </div>
               ))}
             </div>
