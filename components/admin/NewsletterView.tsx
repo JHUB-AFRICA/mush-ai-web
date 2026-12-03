@@ -757,6 +757,176 @@ export default function NewsletterView({ data }: { data: AdminView }) {
         />
       </div>
 
+      {/* Drafts & Sent Newsletters Section */}
+      <Card className="mt-6 overflow-hidden">
+        <SectionTitle
+          title="Newsletters (Drafts & Sent)"
+          subtitle="View saved drafts, continue editing, or inspect previously sent editions"
+          action={
+            <div className="inline-flex rounded-xl border border-outline-variant/60 bg-surface-container-low p-1">
+              {(
+                [
+                  { id: "all", label: "All", count: campaigns.length },
+                  { id: "drafts", label: "Drafts", count: drafts.length },
+                  { id: "sent", label: "Sent", count: sentCampaigns.length },
+                ] as { id: NewsletterTab; label: string; count: number }[]
+              ).map((tab) => {
+                const isTabActive = newsletterTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setNewsletterTab(tab.id)}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-all ${
+                      isTabActive
+                        ? "bg-primary text-on-primary shadow-xs"
+                        : "text-on-surface-variant hover:text-on-surface"
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.2 text-[10px] ${
+                        isTabActive
+                          ? "bg-white/20 text-on-primary"
+                          : "bg-surface-container-high text-on-surface"
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          }
+        />
+
+        {visibleCampaigns.length === 0 ? (
+          <EmptyState
+            icon={newsletterTab === "drafts" ? FileText : Send}
+            title={
+              newsletterTab === "drafts"
+                ? "No saved drafts yet"
+                : newsletterTab === "sent"
+                  ? "No sent newsletters yet"
+                  : "No newsletters yet"
+            }
+            description="Click Compose Newsletter above to write or upload an edition and save it as a draft or send it."
+          />
+        ) : (
+          <div className="divide-y divide-outline-variant/40">
+            {visibleCampaigns.map((item) => {
+              const draft = isDraftCampaign(item);
+              return (
+                <div
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface-container-low/40"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate font-semibold text-sm text-on-surface">
+                        {item.subject}
+                      </p>
+                      <Pill
+                        tone={
+                          draft
+                            ? "warning"
+                            : item.deliveryMode === "live"
+                              ? "forest"
+                              : item.deliveryMode === "test"
+                                ? "neutral"
+                                : "ember"
+                        }
+                      >
+                        {draft
+                          ? "Draft"
+                          : item.deliveryMode === "live"
+                            ? "Sent"
+                            : item.deliveryMode === "test"
+                              ? "Test"
+                              : "Logged"}
+                      </Pill>
+                    </div>
+                    <p className="mt-0.5 text-xs text-on-surface-variant">
+                      {item.source === "uploaded" && item.fileName
+                        ? `Uploaded file: ${item.fileName}`
+                        : "Composed in editor"}{" "}
+                      · {draft ? "Saved" : "Sent"} by {item.sentBy} ·{" "}
+                      {formatDateTime(item.updatedAt ?? item.sentAt)}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="mr-2 text-right text-xs text-outline">
+                      {draft ? (
+                        <p className="font-medium text-on-surface-variant">
+                          {item.audience === "selected"
+                            ? `${item.selectedRecipientIds?.length ?? 0} selected`
+                            : `${item.recipientCount} subscriber(s)`}
+                        </p>
+                      ) : (
+                        <>
+                          <p className="font-semibold text-on-surface">
+                            {item.deliveryMode === "logged"
+                              ? `${item.recipientCount} queued`
+                              : `${item.deliveredCount} / ${item.recipientCount} delivered`}
+                          </p>
+                          {item.failedCount > 0 ? (
+                            <p className="text-error">
+                              {item.failedCount} failed
+                            </p>
+                          ) : null}
+                        </>
+                      )}
+                    </div>
+
+                    <Tooltip content="View newsletter">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setViewingNewsletter(item)}
+                        className="cursor-pointer"
+                      >
+                        <Eye size={14} />
+                        View
+                      </Button>
+                    </Tooltip>
+
+                    {draft ? (
+                      <Tooltip content="Continue editing & send draft">
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          onClick={() => openDraftInComposer(item)}
+                          className="cursor-pointer"
+                        >
+                          <PenLine size={14} />
+                          Edit
+                        </Button>
+                      </Tooltip>
+                    ) : null}
+
+                    <Tooltip
+                      content={draft ? "Delete draft" : "Delete from history"}
+                    >
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={draft ? "Delete draft" : "Delete newsletter"}
+                        disabled={updating && deletingCampaignId === item.id}
+                        onClick={() => deleteNewsletterRecord(item)}
+                        className="cursor-pointer text-error hover:bg-error-container/40"
+                      >
+                        <Trash2 size={14} />
+                      </Button>
+                    </Tooltip>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+
       <div className="mt-6">
         <FilterCard
           title="Filters"
@@ -994,176 +1164,6 @@ export default function NewsletterView({ data }: { data: AdminView }) {
           </div>
         )}
       </div>
-
-      {/* Drafts & Sent Newsletters Section */}
-      <Card className="mt-6 overflow-hidden">
-        <SectionTitle
-          title="Newsletters (Drafts & Sent)"
-          subtitle="View saved drafts, continue editing, or inspect previously sent editions"
-          action={
-            <div className="inline-flex rounded-xl border border-outline-variant/60 bg-surface-container-low p-1">
-              {(
-                [
-                  { id: "all", label: "All", count: campaigns.length },
-                  { id: "drafts", label: "Drafts", count: drafts.length },
-                  { id: "sent", label: "Sent", count: sentCampaigns.length },
-                ] as { id: NewsletterTab; label: string; count: number }[]
-              ).map((tab) => {
-                const isTabActive = newsletterTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setNewsletterTab(tab.id)}
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-all ${
-                      isTabActive
-                        ? "bg-primary text-on-primary shadow-xs"
-                        : "text-on-surface-variant hover:text-on-surface"
-                    }`}
-                  >
-                    <span>{tab.label}</span>
-                    <span
-                      className={`rounded-full px-1.5 py-0.2 text-[10px] ${
-                        isTabActive
-                          ? "bg-white/20 text-on-primary"
-                          : "bg-surface-container-high text-on-surface"
-                      }`}
-                    >
-                      {tab.count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          }
-        />
-
-        {visibleCampaigns.length === 0 ? (
-          <EmptyState
-            icon={newsletterTab === "drafts" ? FileText : Send}
-            title={
-              newsletterTab === "drafts"
-                ? "No saved drafts yet"
-                : newsletterTab === "sent"
-                  ? "No sent newsletters yet"
-                  : "No newsletters yet"
-            }
-            description="Click Compose Newsletter above to write or upload an edition and save it as a draft or send it."
-          />
-        ) : (
-          <div className="divide-y divide-outline-variant/40">
-            {visibleCampaigns.map((item) => {
-              const draft = isDraftCampaign(item);
-              return (
-                <div
-                  key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface-container-low/40"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate font-semibold text-sm text-on-surface">
-                        {item.subject}
-                      </p>
-                      <Pill
-                        tone={
-                          draft
-                            ? "warning"
-                            : item.deliveryMode === "live"
-                              ? "forest"
-                              : item.deliveryMode === "test"
-                                ? "neutral"
-                                : "ember"
-                        }
-                      >
-                        {draft
-                          ? "Draft"
-                          : item.deliveryMode === "live"
-                            ? "Sent"
-                            : item.deliveryMode === "test"
-                              ? "Test"
-                              : "Logged"}
-                      </Pill>
-                    </div>
-                    <p className="mt-0.5 text-xs text-on-surface-variant">
-                      {item.source === "uploaded" && item.fileName
-                        ? `Uploaded file: ${item.fileName}`
-                        : "Composed in editor"}{" "}
-                      · {draft ? "Saved" : "Sent"} by {item.sentBy} ·{" "}
-                      {formatDateTime(item.updatedAt ?? item.sentAt)}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="mr-2 text-right text-xs text-outline">
-                      {draft ? (
-                        <p className="font-medium text-on-surface-variant">
-                          {item.audience === "selected"
-                            ? `${item.selectedRecipientIds?.length ?? 0} selected`
-                            : `${item.recipientCount} target(s)`}
-                        </p>
-                      ) : (
-                        <>
-                          <p className="font-semibold text-on-surface">
-                            {item.deliveryMode === "logged"
-                              ? `${item.recipientCount} queued`
-                              : `${item.deliveredCount} / ${item.recipientCount} delivered`}
-                          </p>
-                          {item.failedCount > 0 ? (
-                            <p className="text-error">
-                              {item.failedCount} failed
-                            </p>
-                          ) : null}
-                        </>
-                      )}
-                    </div>
-
-                    <Tooltip content="View newsletter">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => setViewingNewsletter(item)}
-                        className="cursor-pointer"
-                      >
-                        <Eye size={14} />
-                        View
-                      </Button>
-                    </Tooltip>
-
-                    {draft ? (
-                      <Tooltip content="Continue editing & send draft">
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          onClick={() => openDraftInComposer(item)}
-                          className="cursor-pointer"
-                        >
-                          <PenLine size={14} />
-                          Edit
-                        </Button>
-                      </Tooltip>
-                    ) : null}
-
-                    <Tooltip
-                      content={draft ? "Delete draft" : "Remove from history"}
-                    >
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={draft ? "Delete draft" : "Remove newsletter"}
-                        disabled={updating && deletingCampaignId === item.id}
-                        onClick={() => deleteNewsletterRecord(item)}
-                        className="cursor-pointer text-error hover:bg-error-container/40"
-                      >
-                        <Trash2 size={14} />
-                      </Button>
-                    </Tooltip>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </Card>
 
       {/* View Draft / Sent Newsletter Modal */}
       <Modal
