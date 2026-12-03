@@ -21,6 +21,7 @@ import type {
   AdminView,
   InvitedAdminSummary,
 } from "@/lib/admin/types";
+import { useAdminToast } from "./AdminToast";
 import {
   Button,
   Card,
@@ -41,16 +42,13 @@ export default function SettingsView({
   currentAdmin: { email: string; role: AdminRole };
 }) {
   const router = useRouter();
+  const toast = useAdminToast();
   const isOwner = currentAdmin.role === "owner";
 
   const [settings, setSettings] = useState<AdminSettings>(data.settings);
   const [adminEmail, setAdminEmail] = useState(currentAdmin.email);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const [message, setMessage] = useState<{
-    text: string;
-    error?: boolean;
-  } | null>(null);
   const [saving, startSaving] = useTransition();
 
   // Invite admin state (Owner only)
@@ -67,7 +65,6 @@ export default function SettingsView({
     useState<InvitedAdminSummary | null>(null);
 
   function saveSettings() {
-    setMessage(null);
     startSaving(async () => {
       const response = await fetch("/api/admin/settings", {
         method: "PATCH",
@@ -77,17 +74,16 @@ export default function SettingsView({
       const body = (await response.json().catch(() => null)) as {
         error?: string;
       } | null;
-      setMessage(
-        response.ok
-          ? { text: "Store settings saved." }
-          : { text: body?.error ?? "Could not save settings.", error: true },
-      );
-      if (response.ok) router.refresh();
+      if (response.ok) {
+        toast.success("Store settings saved.");
+        router.refresh();
+      } else {
+        toast.error(body?.error ?? "Could not save settings.");
+      }
     });
   }
 
   function saveAccount() {
-    setMessage(null);
     startSaving(async () => {
       const response = await fetch("/api/admin/account", {
         method: "PATCH",
@@ -102,15 +98,12 @@ export default function SettingsView({
         error?: string;
       } | null;
       if (response.ok) {
-        setMessage({ text: "Admin account updated." });
+        toast.success("Admin account updated.");
         setCurrentPassword("");
         setNewPassword("");
         router.refresh();
       } else {
-        setMessage({
-          text: body?.error ?? "Could not update the admin account.",
-          error: true,
-        });
+        toast.error(body?.error ?? "Could not update the admin account.");
       }
     });
   }
@@ -118,7 +111,6 @@ export default function SettingsView({
   function sendInvite(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!isOwner) return;
-    setMessage(null);
     setRecentInvite(null);
 
     startSaving(async () => {
@@ -139,10 +131,7 @@ export default function SettingsView({
       } | null;
 
       if (!response.ok || !body?.admin || !body?.temporaryPassword) {
-        setMessage({
-          text: body?.error ?? "Could not invite administrator.",
-          error: true,
-        });
+        toast.error(body?.error ?? "Could not invite administrator.");
         return;
       }
 
@@ -154,18 +143,20 @@ export default function SettingsView({
       setInviteEmail("");
       setInviteName("");
       setInvitePassword("");
-      setMessage({
-        text: body.emailSent
+      toast.success(
+        body.emailSent
           ? `Invitation emailed to ${body.admin.email}.`
-          : `Admin account created for ${body.admin.email}. Share their temporary login credentials below.`,
-      });
+          : `Admin account created for ${body.admin.email}.`,
+        body.emailSent
+          ? undefined
+          : "Share their temporary login credentials shown under Admin team & invites.",
+      );
       router.refresh();
     });
   }
 
   function confirmRemoveAdmin(target: InvitedAdminSummary) {
     if (!isOwner) return;
-    setMessage(null);
     startSaving(async () => {
       const response = await fetch(`/api/admin/team/${target.id}`, {
         method: "DELETE",
@@ -174,16 +165,14 @@ export default function SettingsView({
         error?: string;
       } | null;
       if (!response.ok) {
-        setMessage({
-          text: body?.error ?? "Could not remove invited administrator.",
-          error: true,
-        });
+        toast.error(body?.error ?? "Could not remove invited administrator.");
         return;
       }
       setRemoveCandidate(null);
-      setMessage({
-        text: `${target.email} was removed and their admin access has been revoked.`,
-      });
+      toast.success(
+        `${target.email} was removed.`,
+        "Their admin console access has been revoked immediately.",
+      );
       router.refresh();
     });
   }
@@ -194,9 +183,10 @@ export default function SettingsView({
     try {
       await navigator.clipboard.writeText(text);
       setCopiedInvite(true);
+      toast.success("Login credentials copied to clipboard.");
       setTimeout(() => setCopiedInvite(false), 2500);
     } catch {
-      // clipboard unavailable
+      toast.error("Could not copy credentials to clipboard.");
     }
   }
 
@@ -206,18 +196,6 @@ export default function SettingsView({
         title="Settings"
         description="Configure your store details, notifications, administrator account, and team access."
       />
-
-      {message ? (
-        <p
-          className={`mb-4 rounded-xl px-4 py-3 text-body-sm font-medium ${
-            message.error
-              ? "bg-error-container text-on-error-container"
-              : "bg-primary-fixed text-on-primary-fixed"
-          }`}
-        >
-          {message.text}
-        </p>
-      ) : null}
 
       <div className="grid gap-6 xl:grid-cols-2">
         {/* Store Profile Card */}

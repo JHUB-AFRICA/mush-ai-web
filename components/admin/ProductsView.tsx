@@ -6,7 +6,6 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import {
   AlertTriangle,
   Ban,
-  CheckCircle2,
   FolderPlus,
   ImageIcon,
   Link2,
@@ -27,6 +26,7 @@ import type {
   AdminView,
   ProductStatus,
 } from "@/lib/admin/types";
+import { useAdminToast } from "./AdminToast";
 import {
   Button,
   EmptyState,
@@ -63,6 +63,7 @@ const SHOP_GALLERY_IMAGES = [
 
 export default function ProductsView({ data }: { data: AdminView }) {
   const router = useRouter();
+  const toast = useAdminToast();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [statusFilter, setStatusFilter] = useState<
@@ -75,8 +76,6 @@ export default function ProductsView({ data }: { data: AdminView }) {
   const [deleteCandidate, setDeleteCandidate] = useState<AdminProduct | null>(
     null,
   );
-  const [error, setError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
   const [updating, startUpdating] = useTransition();
 
   const categories = useMemo(() => {
@@ -111,13 +110,6 @@ export default function ProductsView({ data }: { data: AdminView }) {
   const selected =
     data.products.find((product) => product.id === selectedId) ?? null;
 
-  function showFeedback(msg: string) {
-    setFeedback(msg);
-    setTimeout(() => {
-      setFeedback((current) => (current === msg ? null : current));
-    }, 4500);
-  }
-
   function registerCategory(newCat: string) {
     const clean = newCat.trim();
     if (!clean) return;
@@ -127,7 +119,6 @@ export default function ProductsView({ data }: { data: AdminView }) {
   }
 
   function markOutOfStock(product: AdminProduct) {
-    setError(null);
     startUpdating(async () => {
       const response = await fetch(`/api/admin/products/${product.id}`, {
         method: "PATCH",
@@ -138,16 +129,15 @@ export default function ProductsView({ data }: { data: AdminView }) {
         const body = (await response.json().catch(() => null)) as {
           error?: string;
         } | null;
-        setError(body?.error ?? "Could not update stock.");
+        toast.error(body?.error ?? "Could not update stock.");
         return;
       }
-      showFeedback(`"${product.name}" marked as Out of Stock.`);
+      toast.success(`"${product.name}" marked as Out of Stock.`);
       router.refresh();
     });
   }
 
   function confirmDelete(product: AdminProduct) {
-    setError(null);
     startUpdating(async () => {
       const response = await fetch(`/api/admin/products/${product.id}`, {
         method: "DELETE",
@@ -156,12 +146,12 @@ export default function ProductsView({ data }: { data: AdminView }) {
         const body = (await response.json().catch(() => null)) as {
           error?: string;
         } | null;
-        setError(body?.error ?? "Could not delete item.");
+        toast.error(body?.error ?? "Could not delete item.");
         return;
       }
       setDeleteCandidate(null);
       if (selectedId === product.id) setSelectedId(null);
-      showFeedback(`"${product.name}" was removed from the store.`);
+      toast.success(`"${product.name}" was removed from the store.`);
       router.refresh();
     });
   }
@@ -174,10 +164,7 @@ export default function ProductsView({ data }: { data: AdminView }) {
         actions={
           <button
             type="button"
-            onClick={() => {
-              setError(null);
-              setAddModalOpen(true);
-            }}
+            onClick={() => setAddModalOpen(true)}
             className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary px-4 text-label-md font-semibold text-on-primary transition-colors hover:bg-primary/90 active:scale-[0.98]"
           >
             <Plus size={16} />
@@ -185,20 +172,6 @@ export default function ProductsView({ data }: { data: AdminView }) {
           </button>
         }
       />
-
-      {feedback ? (
-        <div className="mb-4 flex items-center gap-2 rounded-xl border border-primary/20 bg-primary-fixed px-4 py-3 text-body-sm text-on-primary-fixed shadow-xs">
-          <CheckCircle2 size={18} className="shrink-0 text-primary" />
-          <p className="font-label-md">{feedback}</p>
-        </div>
-      ) : null}
-
-      {error ? (
-        <div className="mb-4 flex items-center gap-2 rounded-xl border border-error/20 bg-error-container px-4 py-3 text-body-sm text-on-error-container shadow-xs">
-          <AlertTriangle size={18} className="shrink-0 text-error" />
-          <p className="font-label-md">{error}</p>
-        </div>
-      ) : null}
 
       <FilterCard
         title="Filters"
@@ -382,10 +355,7 @@ export default function ProductsView({ data }: { data: AdminView }) {
                           <button
                             type="button"
                             title="Edit product details, image, pricing, and specs"
-                            onClick={() => {
-                              setError(null);
-                              setSelectedId(product.id);
-                            }}
+                            onClick={() => setSelectedId(product.id)}
                             className="grid size-8 cursor-pointer place-items-center rounded-full bg-surface-container-low text-on-surface transition-all hover:scale-105 hover:bg-surface-container"
                           >
                             <Pencil size={14} />
@@ -395,10 +365,7 @@ export default function ProductsView({ data }: { data: AdminView }) {
                             type="button"
                             title="Permanently remove product"
                             disabled={updating}
-                            onClick={() => {
-                              setError(null);
-                              setDeleteCandidate(product);
-                            }}
+                            onClick={() => setDeleteCandidate(product)}
                             className="grid size-8 cursor-pointer place-items-center rounded-full bg-surface-container-low text-outline transition-all hover:scale-105 hover:bg-error-container hover:text-error"
                           >
                             <Trash2 size={14} />
@@ -427,10 +394,9 @@ export default function ProductsView({ data }: { data: AdminView }) {
           onClose={() => setAddModalOpen(false)}
           onSaved={(name) => {
             setAddModalOpen(false);
-            showFeedback(`"${name}" was created and synced to the store.`);
+            toast.success(`"${name}" was created and synced to the store.`);
             router.refresh();
           }}
-          onError={setError}
           updating={updating}
           startUpdating={startUpdating}
         />
@@ -449,10 +415,9 @@ export default function ProductsView({ data }: { data: AdminView }) {
           onClose={() => setSelectedId(null)}
           onSaved={(name) => {
             setSelectedId(null);
-            showFeedback(`"${name}" was updated on the live store.`);
+            toast.success(`"${name}" was updated on the live store.`);
             router.refresh();
           }}
-          onError={setError}
           updating={updating}
           startUpdating={startUpdating}
         />
@@ -517,7 +482,6 @@ function ProductFormModal({
   onCategoryCreated,
   onClose,
   onSaved,
-  onError,
   updating,
   startUpdating,
 }: {
@@ -529,10 +493,10 @@ function ProductFormModal({
   onCategoryCreated: (category: string) => void;
   onClose: () => void;
   onSaved: (name: string) => void;
-  onError: (message: string | null) => void;
   updating: boolean;
   startUpdating: (fn: () => Promise<void>) => void;
 }) {
+  const toast = useAdminToast();
   const [name, setName] = useState(product?.name ?? "");
   const [category, setCategory] = useState(
     product?.category ?? categories[0] ?? "Fresh Mushrooms",
@@ -574,30 +538,28 @@ function ProductFormModal({
   );
   const [dragging, setDragging] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
-  const [localError, setLocalError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   function handleAddCategory() {
     const clean = newCategoryName.trim();
     if (!clean) {
-      setLocalError("Please enter a category name.");
+      toast.error("Please enter a category name.");
       return;
     }
-    setLocalError(null);
     onCategoryCreated(clean);
     setCategory(clean);
     setNewCategoryName("");
     setAddingCategory(false);
+    toast.success(`Category "${clean}" added.`);
   }
 
   async function uploadImageFile(file: File) {
-    setLocalError(null);
     if (!file.type.startsWith("image/")) {
-      setLocalError("Please select a valid image file (JPG, PNG, WebP, GIF).");
+      toast.error("Please select a valid image file (JPG, PNG, WebP, GIF).");
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setLocalError("Image is larger than 5 MB. Please choose a smaller image.");
+      toast.error("Image is larger than 5 MB. Please choose a smaller image.");
       return;
     }
 
@@ -615,7 +577,7 @@ function ProductFormModal({
       } | null;
 
       if (!response.ok || !body?.url) {
-        setLocalError(body?.error ?? "Could not upload image.");
+        toast.error(body?.error ?? "Could not upload image.");
         return;
       }
 
@@ -623,8 +585,9 @@ function ProductFormModal({
       if (!imageAlt.trim() && name.trim()) {
         setImageAlt(name.trim());
       }
+      toast.success("Product image uploaded.");
     } catch {
-      setLocalError("Upload failed. Please try again.");
+      toast.error("Upload failed. Please try again.");
     } finally {
       setUploadingImage(false);
     }
@@ -662,10 +625,9 @@ function ProductFormModal({
   }
 
   function save() {
-    setLocalError(null);
     const cleanName = name.trim();
     if (!cleanName) {
-      setLocalError("Product name is required.");
+      toast.error("Product name is required.");
       return;
     }
 
@@ -673,19 +635,19 @@ function ProductFormModal({
       ? newCategoryName.trim()
       : category.trim();
     if (!finalCategory) {
-      setLocalError("Please select or create a category.");
+      toast.error("Please select or create a category.");
       return;
     }
 
     const priceNum = Number(price);
     if (price.trim() === "" || isNaN(priceNum) || priceNum < 0) {
-      setLocalError("Please enter a valid price (0 or greater).");
+      toast.error("Please enter a valid price (0 or greater).");
       return;
     }
 
     const stockNum = isOutOfStock ? 0 : Number(stock);
     if (isNaN(stockNum) || !Number.isInteger(stockNum) || stockNum < 0) {
-      setLocalError("Stock must be a whole number of 0 or greater.");
+      toast.error("Stock must be a whole number of 0 or greater.");
       return;
     }
 
@@ -696,7 +658,7 @@ function ProductFormModal({
         !cleanImage.startsWith("https://") &&
         !cleanImage.startsWith("http://"))
     ) {
-      setLocalError(
+      toast.error(
         "Please upload an image or provide a valid image link (https://... or /images/...).",
       );
       return;
@@ -704,7 +666,7 @@ function ProductFormModal({
 
     const cleanDescription = description.trim();
     if (!cleanDescription) {
-      setLocalError("Short description is required for the store card.");
+      toast.error("Short description is required for the store card.");
       return;
     }
 
@@ -733,7 +695,6 @@ function ProductFormModal({
       imageAlt: imageAlt.trim() || cleanName,
     };
 
-    onError(null);
     startUpdating(async () => {
       const endpoint =
         mode === "edit" && product
@@ -752,7 +713,7 @@ function ProductFormModal({
       } | null;
 
       if (!response.ok) {
-        setLocalError(
+        toast.error(
           body?.error ??
             (mode === "edit"
               ? "Could not update product."
@@ -783,13 +744,6 @@ function ProductFormModal({
       width="max-w-3xl"
     >
       <div className="space-y-6">
-        {localError ? (
-          <div className="flex items-center gap-2 rounded-xl border border-error/25 bg-error-container/60 px-4 py-3 text-body-sm text-on-error-container">
-            <AlertTriangle size={16} className="shrink-0 text-error" />
-            <span>{localError}</span>
-          </div>
-        ) : null}
-
         {/* Section 1: Core Product Identity */}
         <div className="space-y-4">
           <p className="text-xs font-bold uppercase tracking-wider text-outline">
@@ -818,10 +772,7 @@ function ProductFormModal({
                 </label>
                 <button
                   type="button"
-                  onClick={() => {
-                    setAddingCategory((v) => !v);
-                    setLocalError(null);
-                  }}
+                  onClick={() => setAddingCategory((v) => !v)}
                   className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-primary hover:underline"
                 >
                   {addingCategory ? (

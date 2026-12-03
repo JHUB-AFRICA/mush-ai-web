@@ -6,7 +6,6 @@ import {
   AlertTriangle,
   Archive,
   CheckCheck,
-  CheckCircle2,
   CornerDownRight,
   Inbox,
   Mail,
@@ -19,6 +18,7 @@ import {
 } from "lucide-react";
 import { formatDateTime, initials, relativeDate } from "@/lib/admin/format";
 import type { AdminMessage, AdminView, MessageStatus } from "@/lib/admin/types";
+import { useAdminToast } from "./AdminToast";
 import {
   Button,
   EmptyState,
@@ -33,12 +33,11 @@ import {
 
 export default function MessagesView({ data }: { data: AdminView }) {
   const router = useRouter();
+  const toast = useAdminToast();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | MessageStatus>("all");
   const [sortAsc, setSortAsc] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
   const [deleteCandidate, setDeleteCandidate] = useState<AdminMessage | null>(null);
   const [updating, startUpdating] = useTransition();
@@ -63,15 +62,15 @@ export default function MessagesView({ data }: { data: AdminView }) {
   const selected = data.messages.find((message) => message.id === selectedId) ?? null;
   const unread = data.messages.filter((message) => message.status === "unread").length;
 
-  function showFeedback(msg: string) {
-    setFeedback(msg);
-    setTimeout(() => {
-      setFeedback((current) => (current === msg ? null : current));
-    }, 4500);
-  }
-
-  function mutate(id: string, payload: { status?: MessageStatus; delete?: boolean; replyBody?: string }) {
-    setError(null);
+  function mutate(
+    id: string,
+    payload: {
+      status?: MessageStatus;
+      delete?: boolean;
+      replyBody?: string;
+      silent?: boolean;
+    },
+  ) {
     startUpdating(async () => {
       const response = await fetch(`/api/admin/messages/${id}`, {
         method: payload.delete ? "DELETE" : "PATCH",
@@ -82,18 +81,18 @@ export default function MessagesView({ data }: { data: AdminView }) {
       });
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as { error?: string } | null;
-        setError(body?.error ?? "Could not update the message.");
+        toast.error(body?.error ?? "Could not update the message.");
         return;
       }
       if (payload.delete) {
         setDeleteCandidate(null);
         setSelectedId(null);
-        showFeedback("Message deleted permanently.");
+        toast.success("Message deleted permanently.");
       } else if (payload.replyBody) {
         setReplyText("");
-        showFeedback("Reply sent and recorded in conversation thread.");
-      } else if (payload.status) {
-        showFeedback(`Message marked as ${payload.status}.`);
+        toast.success("Reply sent and recorded in conversation thread.");
+      } else if (payload.status && !payload.silent) {
+        toast.success(`Message marked as ${payload.status}.`);
       }
       router.refresh();
     });
@@ -102,7 +101,9 @@ export default function MessagesView({ data }: { data: AdminView }) {
   function openMessage(message: AdminMessage) {
     setSelectedId(message.id);
     setReplyText("");
-    if (message.status === "unread") mutate(message.id, { status: "read" });
+    if (message.status === "unread") {
+      mutate(message.id, { status: "read", silent: true });
+    }
   }
 
   function closeMessage() {
@@ -112,7 +113,6 @@ export default function MessagesView({ data }: { data: AdminView }) {
 
   function markAllAsRead() {
     if (unread === 0) return;
-    setError(null);
     startUpdating(async () => {
       const response = await fetch("/api/admin/messages", {
         method: "PATCH",
@@ -123,10 +123,10 @@ export default function MessagesView({ data }: { data: AdminView }) {
         const body = (await response.json().catch(() => null)) as {
           error?: string;
         } | null;
-        setError(body?.error ?? "Could not mark all messages as read.");
+        toast.error(body?.error ?? "Could not mark all messages as read.");
         return;
       }
-      showFeedback("All unread messages marked as read.");
+      toast.success("All unread messages marked as read.");
       router.refresh();
     });
   }
@@ -165,20 +165,6 @@ export default function MessagesView({ data }: { data: AdminView }) {
           </div>
         }
       />
-
-      {feedback ? (
-        <div className="mb-4 flex items-center gap-2 rounded-xl border border-primary/20 bg-primary-fixed px-4 py-3 text-body-sm text-on-primary-fixed shadow-2xs">
-          <CheckCircle2 size={18} className="shrink-0 text-primary" />
-          <p className="font-label-md">{feedback}</p>
-        </div>
-      ) : null}
-
-      {error ? (
-        <div className="mb-4 flex items-center gap-2 rounded-xl border border-error/20 bg-error-container px-4 py-3 text-body-sm text-on-error-container shadow-2xs">
-          <AlertTriangle size={18} className="shrink-0 text-error" />
-          <p className="font-label-md">{error}</p>
-        </div>
-      ) : null}
 
       <FilterCard
         title="Filters"
@@ -495,10 +481,7 @@ export default function MessagesView({ data }: { data: AdminView }) {
                 <button
                   type="button"
                   disabled={updating}
-                  onClick={() => {
-                    setError(null);
-                    setDeleteCandidate(selected);
-                  }}
+                  onClick={() => setDeleteCandidate(selected)}
                   className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-error/35 bg-surface-container-lowest px-4 font-label-md text-label-md text-error shadow-2xs transition-all hover:border-error/60 hover:bg-error-container/40 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:ml-auto"
                 >
                   <Trash2 size={15} />

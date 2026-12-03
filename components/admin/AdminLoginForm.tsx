@@ -5,6 +5,7 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
+import { useAdminToast } from "./AdminToast";
 import { Button, Input, Label } from "./ui";
 
 export default function AdminLoginForm({
@@ -14,15 +15,14 @@ export default function AdminLoginForm({
   demoPassword?: string;
 }) {
   const router = useRouter();
+  const toast = useAdminToast();
   const [email, setEmail] = useState(demoEmail);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
     setLoading(true);
 
     try {
@@ -36,14 +36,15 @@ export default function AdminLoginForm({
       } | null;
 
       if (!response.ok) {
-        setError(data?.error ?? "Could not sign in. Please try again.");
+        toast.error(data?.error ?? "Could not sign in. Please try again.");
         return;
       }
 
+      toast.success("Signed in to SmartMushroom Admin.");
       router.replace("/admin");
       router.refresh();
     } catch {
-      setError("Could not reach the server. Please try again.");
+      toast.error("Could not reach the server. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -172,15 +173,6 @@ export default function AdminLoginForm({
                   </button>
                 </div>
               </div>
-
-              {error ? (
-                <p
-                  role="alert"
-                  className="rounded-xl bg-error-container px-3 py-2.5 text-body-sm text-on-error-container"
-                >
-                  {error}
-                </p>
-              ) : null}
 
               <Button type="submit" variant="primary" className="w-full" disabled={loading}>
                 {loading ? "Signing in…" : "Sign in"}
