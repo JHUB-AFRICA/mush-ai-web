@@ -1,4 +1,5 @@
-import type { SVGProps } from "react";
+import type { ComponentType, SVGProps } from "react";
+import { CONTACT_INFO } from "@/lib/site";
 
 type IconProps = SVGProps<SVGSVGElement>;
 
@@ -48,28 +49,42 @@ function WorkingHoursIcon(props: IconProps) {
   );
 }
 
-const CONTACT_DETAILS = [
+type ContactDetail = {
+  Icon: ComponentType<IconProps>;
+  title: string;
+  value: string;
+  href?: string;
+  external?: boolean;
+  actionLabel?: string;
+};
+
+const CONTACT_DETAILS: ContactDetail[] = [
   {
     Icon: EmailIcon,
     title: "Email Address",
-    value: "info@mushai.com",
-    href: "mailto:info@mushai.com",
+    value: CONTACT_INFO.email,
+    href: CONTACT_INFO.emailHref,
+    actionLabel: "Send an email to SmartMushroom",
   },
   {
     Icon: PhoneIcon,
     title: "Phone Number",
-    value: "+254 700 000 000",
-    href: "tel:+254700000000",
+    value: CONTACT_INFO.phoneDisplay,
+    href: CONTACT_INFO.phoneHref,
+    actionLabel: "Call SmartMushroom",
   },
   {
     Icon: LocationIcon,
     title: "Our Location",
-    value: "Juja, Kiambu County, Kenya",
+    value: CONTACT_INFO.locationLabel,
+    href: CONTACT_INFO.locationMapHref,
+    external: true,
+    actionLabel: "View JHUB Africa location on Google Maps",
   },
   {
     Icon: WorkingHoursIcon,
     title: "Working Hours",
-    value: "Monday – Friday, 8:00 AM – 5:00 PM",
+    value: CONTACT_INFO.workingHours,
   },
 ];
 
@@ -79,32 +94,57 @@ export default function ContactInfo() {
       <h2 className="text-2xl font-bold">Contact Information</h2>
 
       <p className="mt-3 max-w-md leading-7 text-white/80">
-        Reach out to the Mush AI team for product inquiries, order
+        Reach out to the SmartMushroom team for product inquiries, order
         assistance, and general support.
       </p>
 
-      <div className="mt-8 space-y-6">
-        {CONTACT_DETAILS.map((item) => (
-          <div key={item.title} className="flex items-start gap-4">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-container text-on-primary-container border border-white/10">
-              <item.Icon className="h-6 w-6" />
-            </div>
+      <div className="mt-8 space-y-5">
+        {CONTACT_DETAILS.map((item) => {
+          const iconBoxClass =
+            "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-primary-container/90 text-primary-fixed backdrop-blur-xs transition-all duration-200";
 
-            <div>
-              <h3 className="font-semibold">{item.title}</h3>
-              {item.href ? (
-                <a
-                  href={item.href}
-                  className="mt-1 block text-sm text-white/80 transition hover:text-primary-fixed-dim"
+          if (item.href) {
+            return (
+              <a
+                key={item.title}
+                href={item.href}
+                target={item.external ? "_blank" : undefined}
+                rel={item.external ? "noopener noreferrer" : undefined}
+                title={item.actionLabel}
+                aria-label={`${item.actionLabel}: ${item.value}`}
+                className="group flex w-fit items-start gap-4 rounded-xl py-1 pr-2 outline-none focus-visible:ring-2 focus-visible:ring-secondary-fixed"
+              >
+                <span
+                  className={`${iconBoxClass} group-hover:scale-105 group-hover:border-secondary-container group-hover:bg-secondary-container group-hover:text-on-secondary`}
                 >
-                  {item.value}
-                </a>
-              ) : (
-                <p className="mt-1 text-sm text-white/80">{item.value}</p>
-              )}
+                  <item.Icon className="h-6 w-6" />
+                </span>
+
+                <div>
+                  <h3 className="font-semibold text-white transition-colors group-hover:text-secondary-fixed">
+                    {item.title}
+                  </h3>
+                  <span className="mt-1 block text-sm text-white/85 underline-offset-4 transition-colors group-hover:text-white group-hover:underline">
+                    {item.value}
+                  </span>
+                </div>
+              </a>
+            );
+          }
+
+          return (
+            <div key={item.title} className="flex items-start gap-4 py-1">
+              <div className={iconBoxClass}>
+                <item.Icon className="h-6 w-6" />
+              </div>
+
+              <div>
+                <h3 className="font-semibold text-white">{item.title}</h3>
+                <p className="mt-1 text-sm text-white/85">{item.value}</p>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

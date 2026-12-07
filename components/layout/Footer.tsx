@@ -2,7 +2,12 @@ import Image from "next/image";
 import Link from "next/link";
 import Icon from "@/components/ui/Icon";
 import NewsletterForm from "./NewsletterForm";
-import { FOOTER_QUICK_LINKS, LEGAL_LINKS, LOGO_FOOTER } from "@/lib/site";
+import {
+  CONTACT_INFO,
+  FOOTER_QUICK_LINKS,
+  LEGAL_LINKS,
+  LOGO_FOOTER,
+} from "@/lib/site";
 
 const INSTITUTION_PARTNERS = [
   {
@@ -86,16 +91,24 @@ export default function Footer() {
               Contact &amp; Hub
             </h4>
             <ul className="flex flex-col gap-2.5 font-body text-sm text-on-surface-variant">
-              <li className="inline-flex items-center gap-2">
-                <Icon
-                  name="location_on"
-                  className="shrink-0 text-[16px] text-primary"
-                />
-                <span>Juja, Kiambu County, Kenya</span>
+              <li>
+                <a
+                  href={CONTACT_INFO.locationMapHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 transition-colors hover:text-primary hover:underline"
+                  title="View JHUB Africa location on Google Maps"
+                >
+                  <Icon
+                    name="location_on"
+                    className="shrink-0 text-[16px] text-primary"
+                  />
+                  <span>{CONTACT_INFO.locationShort}</span>
+                </a>
               </li>
               <li>
                 <a
-                  href="tel:+254116900601"
+                  href={CONTACT_INFO.phoneHref}
                   className="inline-flex items-center gap-2 transition-colors hover:text-primary hover:underline"
                   title="Call SmartMushroom"
                 >
@@ -103,23 +116,21 @@ export default function Footer() {
                     name="call"
                     className="shrink-0 text-[16px] text-primary"
                   />
-                  <span>0116900601</span>
+                  <span>{CONTACT_INFO.phoneDisplay}</span>
                 </a>
               </li>
               <li>
                 <a
-                  href="https://mail.google.com/mail/?view=cm&fs=1&to=smartmushroom@jhubafrica.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={CONTACT_INFO.emailHref}
                   className="inline-flex items-center gap-2 transition-colors hover:text-primary hover:underline"
-                  title="Compose email to SmartMushroom on Gmail"
+                  title="Email SmartMushroom"
                 >
                   <Icon
                     name="mail"
                     className="shrink-0 text-[16px] text-primary"
                   />
                   <span className="wrap-break-words">
-                    smartmushroom@jhubafrica.com
+                    {CONTACT_INFO.email}
                   </span>
                 </a>
               </li>

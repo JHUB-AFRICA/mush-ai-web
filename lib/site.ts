@@ -25,3 +25,15 @@ export const LEGAL_LINKS = [
 
 // TODO: replace with the real profile URLs
 export const SOCIAL = { instagram: "#", tiktok: "#" };
+
+export const CONTACT_INFO = {
+  email: "smartmushroom@jhubafrica.com",
+  emailHref: "mailto:smartmushroom@jhubafrica.com",
+  phoneDisplay: "0116900601",
+  phoneHref: "tel:+254116900601",
+  locationLabel: "JHUB Africa, JKUAT — Juja, Kiambu County, Kenya",
+  locationShort: "JHUB Africa, Juja, Kiambu County, Kenya",
+  locationMapHref:
+    "https://www.google.com/maps/search/?api=1&query=JHUB+Africa,+JKUAT,+Juja,+Kenya",
+  workingHours: "Monday – Friday, 8:00 AM – 5:00 PM",
+} as const;
