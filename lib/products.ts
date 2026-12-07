@@ -37,6 +37,7 @@ export type Product = {
   specs?: { label: string; value: string }[];
   unit: string;
   price: number;
+  stock?: number;
   cta: "Order Unit" | "Add to Cart" | "Book Seat";
   image: string;
   imageAlt: string;

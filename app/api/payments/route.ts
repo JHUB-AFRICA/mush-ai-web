@@ -79,49 +79,50 @@ export async function POST(request: Request): Promise<Response> {
     let orderCurrency = "KES";
     let orderReference = `SM-${orderId.slice(-5).toUpperCase()}`;
 
-    // Check Postgres first if available
-    let foundInDb = false;
-    try {
-      const order = await queryOne<{
-        id: string;
-        status: string;
-        total: string | number;
-        currency: string;
-      }>(
-        "SELECT id, status, total, currency FROM orders WHERE id = $1 FOR UPDATE",
-        [orderId],
-      );
-      if (order) {
-        foundInDb = true;
-        if (order.status === "cancelled") {
-          throw new ApiError(409, "This order has been cancelled");
-        }
-        if (order.status === "paid") {
-          throw new ApiError(409, "This order has already been paid");
-        }
-        amount = Number(order.total);
-        orderCurrency = order.currency;
-      }
-    } catch (dbErr) {
-      if (dbErr instanceof ApiError) throw dbErr;
-    }
-
-    // Also look up order in local admin store
+    // Check local admin store first (<1ms) so STK Push isn't delayed by DB latency
     const localStore = await readStore();
     const localOrder = localStore.orders.find((o) => o.id === orderId);
+    let foundOrder = false;
+
     if (localOrder) {
+      foundOrder = true;
       if (localOrder.status === "cancelled") {
         throw new ApiError(409, "This order has been cancelled");
       }
       if (localOrder.status === "paid") {
         throw new ApiError(409, "This order has already been paid");
       }
-      if (!foundInDb) {
-        amount = localOrder.total;
-        orderCurrency = localOrder.currency || "KES";
-      }
+      amount = localOrder.total;
+      orderCurrency = localOrder.currency || "KES";
       orderReference = localOrder.reference;
+    } else {
+      // Only query Postgres if order isn't in local store
+      try {
+        const order = await queryOne<{
+          id: string;
+          status: string;
+          total: string | number;
+          currency: string;
+        }>(
+          "SELECT id, status, total, currency FROM orders WHERE id = $1",
+          [orderId],
+        );
+        if (order) {
+          foundOrder = true;
+          if (order.status === "cancelled") {
+            throw new ApiError(409, "This order has been cancelled");
+          }
+          if (order.status === "paid") {
+            throw new ApiError(409, "This order has already been paid");
+          }
+          amount = Number(order.total);
+          orderCurrency = order.currency;
+        }
+      } catch (dbErr) {
+        if (dbErr instanceof ApiError) throw dbErr;
+      }
     }
+    void foundOrder;
 
     if (!Number.isFinite(amount) || amount <= 0) {
       throw new ApiError(400, "Payment amount must be greater than zero");
@@ -157,33 +158,31 @@ export async function POST(request: Request): Promise<Response> {
     const createdAt = new Date().toISOString();
     const paidAt = isSimulated ? createdAt : null;
 
-    // Persist in Postgres if available
-    try {
-      await withTransaction(async (client) => {
-        await client.query(
-          `INSERT INTO payments (order_id, method, status, amount, currency, phone, reference)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-          [
-            orderId,
-            method,
-            initialStatus,
-            amount.toFixed(2),
-            orderCurrency,
-            normalisedPhone,
-            checkoutRequestId,
-          ],
-        );
+    // Persist in Postgres asynchronously so we return the STK response immediately
+    void withTransaction(async (client) => {
+      await client.query(
+        `INSERT INTO payments (order_id, method, status, amount, currency, phone, reference)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          orderId,
+          method,
+          initialStatus,
+          amount.toFixed(2),
+          orderCurrency,
+          normalisedPhone,
+          checkoutRequestId,
+        ],
+      );
 
-        if (initialStatus === "completed") {
-          await client.query(
-            "UPDATE orders SET status = 'paid', updated_at = now() WHERE id = $1",
-            [orderId],
-          );
-        }
-      });
-    } catch {
+      if (initialStatus === "completed") {
+        await client.query(
+          "UPDATE orders SET status = 'paid', updated_at = now() WHERE id = $1",
+          [orderId],
+        );
+      }
+    }).catch(() => {
       // Postgres offline — admin-store.json update below handles persistence
-    }
+    });
 
     // Persist in admin-store.json
     let updatedOrder: AdminOrder | null = null;
@@ -311,9 +310,32 @@ export async function GET(request: Request): Promise<Response> {
 
       // Order is still pending — query Daraja directly if we have a CheckoutRequestID
       if (localOrder.checkoutRequestId) {
-        const queryResult = await queryStkPushStatus(
-          localOrder.checkoutRequestId,
-        );
+        let queryResult;
+        try {
+          queryResult = await queryStkPushStatus(
+            localOrder.checkoutRequestId,
+          );
+        } catch (queryErr) {
+          console.warn(
+            "[payments] Daraja status query error (keeping pending):",
+            (queryErr as Error)?.message,
+          );
+          return ok({
+            payment: {
+              id: localOrder.checkoutRequestId,
+              orderId: localOrder.id,
+              orderReference: localOrder.reference,
+              method: "mpesa",
+              status: "pending",
+              amount: localOrder.total,
+              currency: localOrder.currency || "KES",
+              reference: localOrder.checkoutRequestId,
+              checkoutRequestId: localOrder.checkoutRequestId,
+              resultDesc: "Waiting for M-Pesa confirmation…",
+              createdAt: localOrder.createdAt,
+            },
+          });
+        }
 
         if (queryResult.status === "completed") {
           const paidAt = new Date().toISOString();
@@ -350,7 +372,14 @@ export async function GET(request: Request): Promise<Response> {
           }
 
           if (finalOrder) {
-            await dispatchOrderConfirmation(finalOrder, requestOrigin);
+            try {
+              await dispatchOrderConfirmation(finalOrder, requestOrigin);
+            } catch (notifyErr) {
+              console.warn(
+                "[payments] Confirmation dispatch error:",
+                (notifyErr as Error)?.message,
+              );
+            }
           }
 
           const receiptCode =
@@ -424,35 +453,35 @@ export async function GET(request: Request): Promise<Response> {
     try {
       const row = id
         ? await queryOne<{
-            id: string;
-            order_id: string;
-            method: string;
-            status: string;
-            amount: string | number;
-            currency: string;
-            phone: string | null;
-            reference: string | null;
-            created_at: Date;
-          }>(
-            `SELECT id, order_id, method, status, amount, currency, phone, reference, created_at
+          id: string;
+          order_id: string;
+          method: string;
+          status: string;
+          amount: string | number;
+          currency: string;
+          phone: string | null;
+          reference: string | null;
+          created_at: Date;
+        }>(
+          `SELECT id, order_id, method, status, amount, currency, phone, reference, created_at
              FROM payments WHERE id = $1`,
-            [id],
-          )
+          [id],
+        )
         : await queryOne<{
-            id: string;
-            order_id: string;
-            method: string;
-            status: string;
-            amount: string | number;
-            currency: string;
-            phone: string | null;
-            reference: string | null;
-            created_at: Date;
-          }>(
-            `SELECT id, order_id, method, status, amount, currency, phone, reference, created_at
+          id: string;
+          order_id: string;
+          method: string;
+          status: string;
+          amount: string | number;
+          currency: string;
+          phone: string | null;
+          reference: string | null;
+          created_at: Date;
+        }>(
+          `SELECT id, order_id, method, status, amount, currency, phone, reference, created_at
              FROM payments WHERE order_id = $1 ORDER BY created_at DESC LIMIT 1`,
-            [orderId],
-          );
+          [orderId],
+        );
 
       if (row) {
         return ok({

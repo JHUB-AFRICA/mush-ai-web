@@ -8,7 +8,7 @@ export const PRIVACY: LegalDoc = {
   blocks: [
   {
     "t": "p",
-    "x": "**Effective Date:** [Insert Date]\n**Last Updated:** [Insert Date]"
+    "x": "**Effective Date:** December 2026\n**Last Updated:** December 2026"
   },
   {
     "t": "p",
@@ -36,15 +36,15 @@ export const PRIVACY: LegalDoc = {
   },
   {
     "t": "p",
-    "x": "**Data Controller / Responsible Organisation:**\n[Insert legal entity name]"
+    "x": "**Data Controller / Responsible Organisation:**\nSmartMushroom Ltd."
   },
   {
     "t": "p",
-    "x": "**Address:**\n[Insert physical/postal address]"
+    "x": "**Address:**\nJHUB Africa, JKUAT Main Campus, Juja, Kiambu County, Kenya"
   },
   {
     "t": "p",
-    "x": "**Email:**\n[Insert privacy/contact email]"
+    "x": "**Email:**\nsmartmushroom@jhubafrica.com\n**Telephone:**\n0116900601"
   },
   {
     "t": "h2",
@@ -468,7 +468,7 @@ export const PRIVACY: LegalDoc = {
   },
   {
     "t": "p",
-    "x": "**Privacy / Data Protection Contact**\nSmartMushroom\n[Insert Address]\nEmail: [Insert Privacy Email]\nTelephone: [Insert Telephone Number]"
+    "x": "**Privacy / Data Protection Contact**\nSmartMushroom Ltd.\nJHUB Africa, JKUAT Main Campus, Juja, Kiambu County, Kenya\nEmail: smartmushroom@jhubafrica.com\nTelephone: 0116900601"
   },
   {
     "t": "p",
@@ -576,19 +576,19 @@ export const PRIVACY: LegalDoc = {
   },
   {
     "t": "p",
-    "x": "**SmartMushroom**\nJKUAT / JHUB Africa\nJuja, Kiambu County, Kenya"
+    "x": "**SmartMushroom Ltd.**\nJHUB Africa, JKUAT Main Campus\nJuja, Kiambu County, Kenya"
   },
   {
     "t": "p",
-    "x": "**Email:** [Insert official email]\n**Telephone:** [Insert telephone number]"
+    "x": "**Email:** smartmushroom@jhubafrica.com\n**Telephone:** 0116900601"
   },
   {
     "t": "p",
-    "x": "**Privacy Contact / Data Protection Officer, where applicable:**\n[Insert Name / Role / Email]"
+    "x": "**Privacy Contact / Data Protection Desk:**\nSmartMushroom Data Protection Desk — smartmushroom@jhubafrica.com"
   },
   {
     "t": "p",
-    "x": "**Last Updated:** [Insert Date]"
+    "x": "**Last Updated:** December 2026"
   }
 ],
 };

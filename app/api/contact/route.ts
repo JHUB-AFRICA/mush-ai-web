@@ -1,8 +1,6 @@
 import { queryOne } from "@/lib/db";
-import { asString, fail, handleError, isEmail, ok, readJson } from "@/lib/api";
-import { verifyEmailServer } from "@/lib/email-verifier";
-
-const MAX_MESSAGE_LENGTH = 5000;
+import { fail, handleError, ok, readJson } from "@/lib/api";
+import { contactFormSchema } from "@/lib/schemas";
 
 /**
  * POST /api/contact — store a message from the contact form.
@@ -10,25 +8,22 @@ const MAX_MESSAGE_LENGTH = 5000;
 export async function POST(request: Request): Promise<Response> {
   try {
     const body = await readJson(request);
+    const parsed = contactFormSchema.safeParse({
+      name: typeof body.name === "string" ? body.name : "",
+      email: typeof body.email === "string" ? body.email : "",
+      subject: typeof body.subject === "string" ? body.subject : "",
+      message: typeof body.message === "string" ? body.message : "",
+    });
 
-    const name = asString(body.name);
-    const email = asString(body.email)?.toLowerCase();
-    const subject = asString(body.subject);
-    const message = asString(body.message);
-
-    if (!name) return fail("Name is required");
-    if (!email) return fail("A valid email address is required");
-
-    const emailCheck = await verifyEmailServer(email);
-    if (!emailCheck.isValid) {
-      return fail(emailCheck.error ?? "A valid email address is required");
+    if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0];
+      return fail(firstIssue?.message ?? "Please check your form details.");
     }
 
-    if (!subject) return fail("Subject is required");
-    if (!message) return fail("Message is required");
-    if (message.length > MAX_MESSAGE_LENGTH) {
-      return fail(`Message must be ${MAX_MESSAGE_LENGTH} characters or fewer`);
-    }
+    const name = parsed.data.name;
+    const email = parsed.data.email.toLowerCase();
+    const subject = parsed.data.subject;
+    const message = parsed.data.message;
 
     const row = await queryOne<{ id: string }>(
       `INSERT INTO contact_messages (name, email, subject, message)

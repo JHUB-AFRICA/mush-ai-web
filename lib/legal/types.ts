@@ -6,7 +6,8 @@ export type LegalBlock =
 
 export type LegalDoc = {
   title: string;
-  /** Path of the downloadable Word file inside /public */
-  downloadHref: string;
+  /** Optional path of a downloadable file inside /public */
+  downloadHref?: string;
+  downloadLabel?: string;
   blocks: LegalBlock[];
 };

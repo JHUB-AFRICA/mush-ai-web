@@ -41,6 +41,20 @@ export function CartProvider({
   const [isOpen, setIsOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
+  const clampToStock = useCallback(
+    (id: string, qty: number): number => {
+      const product = products.find((p) => p.id === id);
+      const cleanQty = Math.floor(Number.isFinite(qty) ? qty : 0);
+      if (cleanQty <= 0) return 0;
+      if (typeof product?.stock === "number") {
+        if (product.stock <= 0) return 0;
+        return Math.min(cleanQty, product.stock);
+      }
+      return cleanQty;
+    },
+    [products],
+  );
+
   useEffect(() => {
     let active = true;
     queueMicrotask(() => {
@@ -50,7 +64,19 @@ export function CartProvider({
         if (saved) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) {
-            setLines(parsed);
+            const clamped = parsed
+              .filter(
+                (entry): entry is CartLine =>
+                  entry &&
+                  typeof entry.id === "string" &&
+                  typeof entry.qty === "number",
+              )
+              .map((entry) => ({
+                id: entry.id,
+                qty: clampToStock(entry.id, entry.qty),
+              }))
+              .filter((entry) => entry.qty > 0);
+            setLines(clamped);
           }
         }
       } catch {
@@ -61,7 +87,7 @@ export function CartProvider({
     return () => {
       active = false;
     };
-  }, []);
+  }, [clampToStock]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -72,28 +98,39 @@ export function CartProvider({
     }
   }, [lines, hydrated]);
 
-  const add = useCallback((id: string, qty = 1) => {
-    setLines((prev) => {
-      const existing = prev.find((l) => l.id === id);
-      if (existing) {
-        return prev.map((l) => (l.id === id ? { ...l, qty: l.qty + qty } : l));
-      }
-      return [...prev, { id, qty }];
-    });
-  }, []);
+  const add = useCallback(
+    (id: string, qty = 1) => {
+      setLines((prev) => {
+        const existing = prev.find((l) => l.id === id);
+        const nextQty = clampToStock(id, (existing?.qty ?? 0) + qty);
+        if (nextQty <= 0) {
+          return prev.filter((l) => l.id !== id);
+        }
+        if (existing) {
+          return prev.map((l) => (l.id === id ? { ...l, qty: nextQty } : l));
+        }
+        return [...prev, { id, qty: nextQty }];
+      });
+    },
+    [clampToStock],
+  );
 
-  const setQty = useCallback((id: string, qty: number) => {
-    setLines((prev) => {
-      if (qty <= 0) {
-        return prev.filter((l) => l.id !== id);
-      }
-      const existing = prev.find((l) => l.id === id);
-      if (existing) {
-        return prev.map((l) => (l.id === id ? { ...l, qty } : l));
-      }
-      return [...prev, { id, qty }];
-    });
-  }, []);
+  const setQty = useCallback(
+    (id: string, qty: number) => {
+      setLines((prev) => {
+        const nextQty = clampToStock(id, qty);
+        if (nextQty <= 0) {
+          return prev.filter((l) => l.id !== id);
+        }
+        const existing = prev.find((l) => l.id === id);
+        if (existing) {
+          return prev.map((l) => (l.id === id ? { ...l, qty: nextQty } : l));
+        }
+        return [...prev, { id, qty: nextQty }];
+      });
+    },
+    [clampToStock],
+  );
 
   const remove = useCallback(
     (id: string) => setLines((prev) => prev.filter((l) => l.id !== id)),

@@ -8,6 +8,7 @@ import MushAiSection from "@/components/about/MushAiSection";
 import ResultMetricsSection from "@/components/about/ResultMetricsSection";
 import FarmerFaqSection from "@/components/about/FarmerFaqSection";
 import InspectionCtaSection from "@/components/about/InspectionCtaSection";
+import BackToTop from "@/components/ui/BackToTop";
 
 export const metadata: Metadata = {
   title: "About  Farm Structure & Process | SmartMushroom",
@@ -27,6 +28,7 @@ export default function AboutPage() {
       <ResultMetricsSection />
       <FarmerFaqSection />
       <InspectionCtaSection />
+      <BackToTop />
     </div>
   );
 }

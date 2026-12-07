@@ -8,7 +8,7 @@ export const TERMS: LegalDoc = {
   blocks: [
   {
     "t": "p",
-    "x": "**Effective Date:** [Insert Date]\n**Last Updated:** [Insert Date]"
+    "x": "**Effective Date:** December 2026\n**Last Updated:** December 2026"
   },
   {
     "t": "p",
@@ -436,11 +436,11 @@ export const TERMS: LegalDoc = {
   },
   {
     "t": "p",
-    "x": "**SmartMushroom**\nJKUAT / JHUB Africa\nJuja, Kiambu County, Kenya\nEmail: [Insert official email]\nTelephone: [Insert telephone number]"
+    "x": "**SmartMushroom Ltd.**\nJHUB Africa, JKUAT Main Campus\nJuja, Kiambu County, Kenya\nEmail: smartmushroom@jhubafrica.com\nTelephone: 0116900601"
   },
   {
     "t": "p",
-    "x": "**Last Updated:** [Insert Date]"
+    "x": "**Last Updated:** December 2026"
   }
 ],
 };

@@ -6,7 +6,6 @@ import {
   Check,
   Minus,
   Plus,
-  ShoppingCart,
   Snowflake,
   Star,
 } from "lucide-react";
@@ -123,6 +122,13 @@ export default function ProductHero({
 
           {/* Quantity + Add to Cart */}
           <div className="mt-auto border-t border-surface-container-high/80 pt-5">
+            {typeof product.stock === "number" && (
+              <p className="mb-2.5 text-xs font-medium text-on-surface-variant">
+                {product.stock > 0
+                  ? `${product.stock} available in stock`
+                  : "Currently out of stock"}
+              </p>
+            )}
             <div className="flex items-center gap-3">
               <div
                 className="flex items-center rounded-xl border border-surface-container-high bg-surface-container-lowest"
@@ -132,19 +138,48 @@ export default function ProductHero({
                 <button
                   type="button"
                   aria-label="Decrease quantity"
+                  disabled={qty <= 1 || product.stock === 0}
                   onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  className="p-3 hover:bg-surface-container transition-colors rounded-l-xl"
+                  className="p-3 hover:bg-surface-container transition-colors rounded-l-xl disabled:opacity-40"
                 >
                   <Minus size={14} />
                 </button>
-                <span className="w-10 text-center text-sm font-bold text-on-surface">
-                  {qty}
-                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  aria-label="Item quantity"
+                  value={qty}
+                  disabled={product.stock === 0}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, "");
+                    if (!digits) {
+                      setQty(1);
+                      return;
+                    }
+                    const parsed = Number.parseInt(digits, 10);
+                    const cap =
+                      typeof product.stock === "number" && product.stock > 0
+                        ? product.stock
+                        : 999;
+                    setQty(Math.max(1, Math.min(cap, parsed)));
+                  }}
+                  className="w-12 bg-transparent text-center text-sm font-bold text-on-surface outline-none"
+                />
                 <button
                   type="button"
                   aria-label="Increase quantity"
-                  onClick={() => setQty((q) => Math.min(24, q + 1))}
-                  className="p-3 hover:bg-surface-container transition-colors rounded-r-xl"
+                  disabled={
+                    product.stock === 0 ||
+                    (typeof product.stock === "number" && qty >= product.stock)
+                  }
+                  onClick={() =>
+                    setQty((q) =>
+                      typeof product.stock === "number"
+                        ? Math.min(Math.max(1, product.stock), q + 1)
+                        : q + 1,
+                    )
+                  }
+                  className="p-3 hover:bg-surface-container transition-colors rounded-r-xl disabled:opacity-40"
                 >
                   <Plus size={14} />
                 </button>
@@ -152,24 +187,23 @@ export default function ProductHero({
 
               <button
                 type="button"
+                disabled={product.stock === 0}
                 onClick={handleAdd}
-                className={`flex-1 inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-bold text-white shadow-xs transition-all active:scale-95 ${added ? "bg-primary" : "bg-secondary-container hover:bg-secondary text-on-secondary"}`}
+                className={`flex-1 inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-bold text-white shadow-xs transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed ${added ? "bg-primary" : "bg-secondary-container hover:bg-secondary text-on-secondary"}`}
               >
-                {added ? (
+                {product.stock === 0 ? (
+                  "Out of Stock"
+                ) : added ? (
                   <>
                     <Check size={18} strokeWidth={3} />
                     {inCartQty > 0 ? "Cart Updated!" : "Added to Pickup Cart!"}
                   </>
                 ) : inCartQty > 0 ? (
-                  <>
-                    <ShoppingCart size={16} />
-                    {qty === inCartQty ? `${inCartQty} in Cart (Set to ${qty})` : `Update Cart to ${qty}`}
-                  </>
+                  qty === inCartQty
+                    ? `${inCartQty} in Cart (Set to ${qty})`
+                    : `Update Cart to ${qty}`
                 ) : (
-                  <>
-                    <ShoppingCart size={16} />
-                    Add {qty} to Pickup Cart
-                  </>
+                  `Add ${qty} to Pickup Cart`
                 )}
               </button>
             </div>

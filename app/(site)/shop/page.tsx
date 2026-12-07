@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import ShopView from "@/components/shop/navigation/ShopView";
+import BackToTop from "@/components/ui/BackToTop";
 import { getStorefrontProducts } from "@/lib/admin/store";
 
 export const dynamic = "force-dynamic";
@@ -12,5 +13,10 @@ export const metadata: Metadata = {
 
 export default async function ShopPage() {
   const products = await getStorefrontProducts();
-  return <ShopView products={products} />;
+  return (
+    <>
+      <ShopView products={products} />
+      <BackToTop />
+    </>
+  );
 }

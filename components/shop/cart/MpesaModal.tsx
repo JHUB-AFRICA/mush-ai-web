@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Loader2, RefreshCw, Smartphone, X } from "lucide-react";
 import { formatKsh } from "@/lib/format";
 
@@ -37,7 +37,23 @@ export default function MpesaModal({
   onCheckNow,
 }: MpesaModalProps) {
   const [mpesaPhone, setMpesaPhone] = useState(phone);
+  const [resendCooldown, setResendCooldown] = useState(15);
   const canDismiss = stage !== "sending" && stage !== "confirmed";
+
+  useEffect(() => {
+    if (stage !== "awaiting_pin") return;
+    let active = true;
+    queueMicrotask(() => {
+      if (active) setResendCooldown(15);
+    });
+    const interval = setInterval(() => {
+      setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [stage]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -179,24 +195,37 @@ export default function MpesaModal({
         ) : null}
 
         {stage === "awaiting_pin" ? (
-          <div className="flex items-center gap-2.5">
-            {onCheckNow ? (
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-2.5">
+              {onCheckNow ? (
+                <button
+                  type="button"
+                  onClick={() => void onCheckNow()}
+                  className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#00a94e] py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#009143]"
+                >
+                  <RefreshCw size={14} />
+                  I&apos;ve Entered My PIN
+                </button>
+              ) : null}
               <button
                 type="button"
-                onClick={() => void onCheckNow()}
-                className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#00a94e] py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#009143]"
+                onClick={onClose}
+                className="cursor-pointer rounded-xl border border-outline-variant px-4 py-2.5 text-xs font-semibold text-on-surface-variant transition-colors hover:bg-surface-container-low"
               >
-                <RefreshCw size={14} />
-                I&apos;ve Entered My PIN
+                Cancel
               </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={onClose}
-              className="cursor-pointer rounded-xl border border-outline-variant px-4 py-2.5 text-xs font-semibold text-on-surface-variant transition-colors hover:bg-surface-container-low"
-            >
-              Cancel
-            </button>
+            </div>
+            <div className="flex items-center justify-between pt-1 text-[11px] text-on-surface-variant">
+              <span>Didn&apos;t receive the prompt? Keep your phone unlocked.</span>
+              <button
+                type="button"
+                disabled={resendCooldown > 0 || !mpesaPhone.trim()}
+                onClick={() => void onSendStk(mpesaPhone.trim())}
+                className="shrink-0 font-semibold text-primary underline underline-offset-2 transition-colors hover:text-primary-container disabled:cursor-not-allowed disabled:text-on-surface-variant/50 disabled:no-underline"
+              >
+                {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend STK"}
+              </button>
+            </div>
           </div>
         ) : null}
       </div>

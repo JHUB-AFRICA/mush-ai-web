@@ -4,6 +4,7 @@ import ContactHeader from "@/components/contact/ContactHeader";
 import ContactInfo from "@/components/contact/ContactInfo";
 import ContactForm from "@/components/contact/ContactForm";
 import ContactSocials from "@/components/contact/ContactSocials";
+import BackToTop from "@/components/ui/BackToTop";
 
 export const metadata: Metadata = {
   title: "Contact Us | SmartMushroom Kenya",
@@ -52,6 +53,7 @@ export default function ContactPage() {
 
       {/* Social links on solid primary background */}
       <ContactSocials />
+      <BackToTop />
     </main>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { CreditCard, Clock } from "lucide-react";
+import { Clock, X } from "lucide-react";
 import { formatKsh } from "@/lib/format";
 
 interface CardModalProps {
@@ -30,19 +30,7 @@ export default function CardModal({
           className="absolute right-4 top-4 rounded-full p-1.5 text-on-surface-variant hover:bg-surface-container transition-colors"
         >
           <span className="sr-only">Close</span>
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="18"
-            height="18"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M18 6 6 18" />
-            <path d="m6 6 12 12" />
-          </svg>
+          <X size={18} aria-hidden="true" />
         </button>
 
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600 mb-4">

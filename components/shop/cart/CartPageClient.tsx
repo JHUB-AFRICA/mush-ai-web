@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCart } from "@/components/shop/cart/CartProvider";
@@ -13,6 +14,8 @@ import ProductCard from "@/components/shop/product/ProductCard";
 export default function CartPageClient() {
   const router = useRouter();
   const { lines, catalogProducts: products, total, count, setQty, remove, clearCart } = useCart();
+  const [draftQty, setDraftQty] = useState<Record<string, string>>({});
+  const [stockNotice, setStockNotice] = useState<Record<string, string>>({});
 
   if (count === 0) {
     return <CartEmpty />;
@@ -20,6 +23,100 @@ export default function CartPageClient() {
 
   const handleCheckout = () => {
     router.push("/checkout");
+  };
+
+  const clearDraft = (productId: string) => {
+    setDraftQty((prev) => {
+      const next = { ...prev };
+      delete next[productId];
+      return next;
+    });
+  };
+
+  const handleQtyInputChange = (
+    productId: string,
+    rawValue: string,
+    maxStock?: number,
+  ) => {
+    const digitsOnly = rawValue.replace(/\D/g, "");
+    if (digitsOnly === "") {
+      setDraftQty((prev) => ({ ...prev, [productId]: "" }));
+      setStockNotice((prev) => {
+        const next = { ...prev };
+        delete next[productId];
+        return next;
+      });
+      return;
+    }
+
+    const parsed = Number.parseInt(digitsOnly, 10);
+    if (Number.isNaN(parsed)) return;
+
+    if (maxStock !== undefined && parsed > maxStock) {
+      const clamped = Math.max(1, maxStock);
+      setQty(productId, clamped);
+      setDraftQty((prev) => ({ ...prev, [productId]: String(clamped) }));
+      setStockNotice((prev) => ({
+        ...prev,
+        [productId]: `Maximum available stock is ${maxStock}.`,
+      }));
+      return;
+    }
+
+    setStockNotice((prev) => {
+      const next = { ...prev };
+      delete next[productId];
+      return next;
+    });
+
+    if (parsed >= 1) {
+      setQty(productId, parsed);
+    }
+    setDraftQty((prev) => ({ ...prev, [productId]: String(parsed) }));
+  };
+
+  const handleQtyBlur = (
+    productId: string,
+    currentQty: number,
+    maxStock?: number,
+  ) => {
+    const draft = draftQty[productId];
+    if (draft === undefined) return;
+    const parsed = Number.parseInt(draft, 10);
+    if (Number.isNaN(parsed) || parsed < 1) {
+      setQty(productId, Math.max(1, currentQty));
+    } else if (maxStock !== undefined && parsed > maxStock) {
+      setQty(productId, Math.max(1, maxStock));
+      setStockNotice((prev) => ({
+        ...prev,
+        [productId]: `Maximum available stock is ${maxStock}.`,
+      }));
+    } else {
+      setQty(productId, parsed);
+    }
+    clearDraft(productId);
+  };
+
+  const handleStep = (
+    productId: string,
+    nextQty: number,
+    maxStock?: number,
+  ) => {
+    clearDraft(productId);
+    if (maxStock !== undefined && nextQty > maxStock) {
+      setStockNotice((prev) => ({
+        ...prev,
+        [productId]: `Maximum available stock is ${maxStock}.`,
+      }));
+      setQty(productId, Math.max(1, maxStock));
+      return;
+    }
+    setStockNotice((prev) => {
+      const next = { ...prev };
+      delete next[productId];
+      return next;
+    });
+    setQty(productId, Math.max(1, nextQty));
   };
 
   const breadcrumbItems = [
@@ -67,6 +164,15 @@ export default function CartPageClient() {
                 const product = products.find((p) => p.id === line.id);
                 if (!product) return null;
                 const lineTotal = product.price * line.qty;
+                const maxStock =
+                  typeof product.stock === "number" ? product.stock : undefined;
+                const atStockLimit =
+                  maxStock !== undefined && line.qty >= maxStock;
+                const inputValue =
+                  draftQty[line.id] !== undefined
+                    ? draftQty[line.id]
+                    : String(line.qty);
+                const notice = stockNotice[line.id];
 
                 return (
                   <div key={line.id} className="p-4 sm:p-6 flex gap-4">
@@ -85,30 +191,76 @@ export default function CartPageClient() {
                           <Link href={`/shop/${product.id}`} className="font-semibold text-on-surface hover:text-primary transition-colors">
                             {product.name}
                           </Link>
-                          <p className="text-xs text-on-surface-variant mt-0.5">{product.unit}</p>
+                          <p className="text-xs text-on-surface-variant mt-0.5">
+                            {product.unit}
+                            {maxStock !== undefined && (
+                              <span className="ml-2 text-primary font-medium">
+                                · {maxStock} in stock
+                              </span>
+                            )}
+                          </p>
                         </div>
                         <button
                           onClick={() => remove(line.id)}
+                          aria-label={`Remove ${product.name} from cart`}
                           className="text-on-surface-variant hover:text-red-600 transition-colors p-1"
                         >
                           <Trash2 size={16} />
                         </button>
                       </div>
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => setQty(line.id, Math.max(1, line.qty - 1))}
-                            className="w-7 h-7 rounded-lg border border-surface-container-high flex items-center justify-center hover:bg-surface-container transition-colors"
-                          >
-                            <Minus size={14} />
-                          </button>
-                          <span className="w-8 text-center text-sm font-medium">{line.qty}</span>
-                          <button
-                            onClick={() => setQty(line.id, line.qty + 1)}
-                            className="w-7 h-7 rounded-lg border border-surface-container-high flex items-center justify-center hover:bg-surface-container transition-colors"
-                          >
-                            <Plus size={14} />
-                          </button>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              aria-label={`Decrease quantity of ${product.name}`}
+                              disabled={line.qty <= 1}
+                              onClick={() =>
+                                handleStep(line.id, line.qty - 1, maxStock)
+                              }
+                              className="w-8 h-8 rounded-lg border border-surface-container-high flex items-center justify-center hover:bg-surface-container transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              <Minus size={14} />
+                            </button>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              aria-label={`Quantity for ${product.name}`}
+                              value={inputValue}
+                              onChange={(e) =>
+                                handleQtyInputChange(
+                                  line.id,
+                                  e.target.value,
+                                  maxStock,
+                                )
+                              }
+                              onBlur={() =>
+                                handleQtyBlur(line.id, line.qty, maxStock)
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.currentTarget.blur();
+                                }
+                              }}
+                              className="h-8 w-14 rounded-lg border border-surface-container-high bg-surface-container-lowest text-center text-sm font-semibold text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                            />
+                            <button
+                              type="button"
+                              aria-label={`Increase quantity of ${product.name}`}
+                              disabled={atStockLimit}
+                              onClick={() =>
+                                handleStep(line.id, line.qty + 1, maxStock)
+                              }
+                              className="w-8 h-8 rounded-lg border border-surface-container-high flex items-center justify-center hover:bg-surface-container transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              <Plus size={14} />
+                            </button>
+                          </div>
+                          {notice && (
+                            <p className="mt-1 text-[11px] font-medium text-secondary">
+                              {notice}
+                            </p>
+                          )}
                         </div>
                         <p className="font-bold text-on-surface">{formatKsh(lineTotal)}</p>
                       </div>

@@ -7,6 +7,7 @@ export const NAV_LINKS = [
   { label: "Home", href: "/" },
   { label: "About", href: "/about" },
   { label: "Shop & Services", href: "/shop" },
+  { label: "Team", href: "/team" },
   { label: "Contact", href: "/contact" },
 ];
 
@@ -14,7 +15,8 @@ export const FOOTER_QUICK_LINKS = [
   { label: "Home Overview", href: "/" },
   { label: "Farmer Training", href: "/about" },
   { label: "Fresh Spawn & Yields", href: "/shop" },
-   { label: "Contact Us", href: "/contact" },
+  { label: "Meet the Team", href: "/team" },
+  { label: "Contact Us", href: "/contact" },
 ];
 
 export const LEGAL_LINKS = [

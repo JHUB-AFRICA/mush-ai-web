@@ -2,9 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, Download } from "lucide-react";
+import { ArrowLeft, Download, ExternalLink, MapPin } from "lucide-react";
 import { formatKsh } from "@/lib/format";
+import { CONTACT_INFO } from "@/lib/site";
 import type { AdminOrder } from "@/lib/admin/types";
+
+const JHUB_MAPS_EMBED_URL =
+  "https://maps.google.com/maps?q=JHUB+Africa,+JKUAT,+Juja,+Kenya&z=16&output=embed";
 
 function formatEatTimestamp(iso: string): string {
   try {
@@ -30,7 +34,6 @@ const CIRCLES_PATTERN_URL = `url("data:image/svg+xml,${encodeURIComponent(
   </svg>`,
 )}")`;
 
-
 export default function ReceiptView({ order }: { order: AdminOrder }) {
   const transactionCode =
     order.mpesaReceiptNumber ||
@@ -45,11 +48,11 @@ export default function ReceiptView({ order }: { order: AdminOrder }) {
 
   const fulfilmentLabel =
     order.pickupOption === "jkuat"
-      ? "JKUAT Main Campus, Juja Innovation Farm (Pickup)"
+      ? "JHUB Africa, JKUAT Main Campus, Juja (Pickup)"
       : [order.address, order.town, order.county].filter(Boolean).join(", ");
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-10 sm:px-6 lg:py-16">
+    <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6 lg:py-12">
       {/* Top Utility Actions (hidden when printing) */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link
@@ -75,7 +78,6 @@ export default function ReceiptView({ order }: { order: AdminOrder }) {
         style={{ backgroundImage: CIRCLES_PATTERN_URL }}
         className="relative overflow-hidden rounded-2xl border border-outline-variant/70 bg-[#fffdfb] shadow-[0_12px_40px_rgba(5,45,22,0.08)] print:rounded-none print:border-0 print:shadow-none"
       >
-
         <div className="p-7 sm:p-11">
           {/* Letterhead */}
           <div className="flex flex-col justify-between gap-6 border-b-2 border-primary/15 pb-7 sm:flex-row sm:items-start">
@@ -92,9 +94,16 @@ export default function ReceiptView({ order }: { order: AdminOrder }) {
                   SmartMushroom Ltd.
                 </h1>
                 <p className="mt-1 text-xs leading-relaxed text-on-surface-variant">
-                  Juja, Kiambu County, Kenya
+                  <a
+                    href={CONTACT_INFO.locationMapHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-primary hover:underline"
+                  >
+                    {CONTACT_INFO.locationShort}
+                  </a>
                   <br />
-                  0116900601 · smartmushroom@jhubafrica.com
+                  {CONTACT_INFO.phoneDisplay} · {CONTACT_INFO.email}
                 </p>
               </div>
             </div>
@@ -111,10 +120,11 @@ export default function ReceiptView({ order }: { order: AdminOrder }) {
 
               {/* Authentic Stamp Seal */}
               <span
-                className={`inline-block -rotate-2 rounded-md border-2 px-3 py-0.5 font-headline text-[11px] font-extrabold uppercase tracking-[0.2em] ${isPaid
-                  ? "border-primary/80 text-primary"
-                  : "border-secondary/80 text-secondary"
-                  }`}
+                className={`inline-block -rotate-2 rounded-md border-2 px-3 py-0.5 font-headline text-[11px] font-extrabold uppercase tracking-[0.2em] ${
+                  isPaid
+                    ? "border-primary/80 text-primary"
+                    : "border-secondary/80 text-secondary"
+                }`}
               >
                 {isPaid ? "Paid" : order.status}
               </span>
@@ -160,6 +170,49 @@ export default function ReceiptView({ order }: { order: AdminOrder }) {
                 <dd className="font-medium text-on-surface">M-Pesa</dd>
               </div>
             </dl>
+          </div>
+
+          {/* JHUB Location Mini-Map & Direct Google Maps Link */}
+          <div className="border-b border-dashed border-outline-variant/80 py-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-start gap-2">
+                <MapPin
+                  size={15}
+                  className="mt-0.5 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-outline">
+                    {order.pickupOption === "jkuat"
+                      ? "Pickup Location"
+                      : "SmartMushroom Hub Location"}
+                  </p>
+                  <p className="mt-0.5 text-xs font-medium text-on-surface">
+                    {CONTACT_INFO.locationLabel}
+                  </p>
+                </div>
+              </div>
+
+              <a
+                href={CONTACT_INFO.locationMapHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-primary/25 bg-primary/5 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-on-primary"
+              >
+                <span>Open JHUB in Google Maps</span>
+                <ExternalLink size={12} aria-hidden="true" />
+              </a>
+            </div>
+
+            <div className="mt-3 overflow-hidden rounded-xl border border-outline-variant/60 bg-surface-container-low print:hidden">
+              <iframe
+                title="JHUB Africa, JKUAT location on Google Maps"
+                src={JHUB_MAPS_EMBED_URL}
+                className="h-40 w-full border-0"
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+              />
+            </div>
           </div>
 
           {/* Itemized Ledger */}

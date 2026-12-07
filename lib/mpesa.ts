@@ -114,9 +114,32 @@ export function formatDarajaPhone(rawPhone: string): string {
 }
 
 /**
- * Obtain an OAuth access token from Safaricom Daraja.
+ * In-memory Daraja OAuth token cache so 3-second payment status polling
+ * doesn't hammer `/oauth/v1/generate` and trigger rate limits or 500 errors.
  */
-async function getAccessToken(config: DarajaConfig): Promise<string> {
+let cachedOAuthToken: {
+  cacheKey: string;
+  token: string;
+  expiresAt: number;
+} | null = null;
+
+/**
+ * Obtain an OAuth access token from Safaricom Daraja (cached until ~60s before expiry).
+ */
+async function getAccessToken(
+  config: DarajaConfig,
+  forceRefresh = false,
+): Promise<string> {
+  const cacheKey = `${config.environment}:${config.consumerKey}`;
+  if (
+    !forceRefresh &&
+    cachedOAuthToken &&
+    cachedOAuthToken.cacheKey === cacheKey &&
+    Date.now() < cachedOAuthToken.expiresAt
+  ) {
+    return cachedOAuthToken.token;
+  }
+
   const baseUrl = getBaseUrl(config.environment);
   const auth = Buffer.from(
     `${config.consumerKey}:${config.consumerSecret}`,
@@ -146,10 +169,21 @@ async function getAccessToken(config: DarajaConfig): Promise<string> {
       );
     }
 
-    const data = (await res.json()) as { access_token?: string };
+    const data = (await res.json()) as {
+      access_token?: string;
+      expires_in?: string | number;
+    };
     if (!data.access_token) {
       throw new Error("Daraja OAuth did not return an access_token");
     }
+
+    const expiresInSec = Number(data.expires_in) || 3599;
+    cachedOAuthToken = {
+      cacheKey,
+      token: data.access_token,
+      expiresAt: Date.now() + Math.max(60, expiresInSec - 60) * 1000,
+    };
+
     return data.access_token;
   } finally {
     clearTimeout(timeoutId);
@@ -262,32 +296,41 @@ export async function queryStkPushStatus(
     };
   }
 
-  const token = await getAccessToken(config);
-  const timestamp = getTimestamp();
-  const password = Buffer.from(
-    `${config.shortcode}${config.passkey}${timestamp}`,
-  ).toString("base64");
-  const baseUrl = getBaseUrl(config.environment);
-
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 12000);
 
   try {
-    const res = await fetch(`${baseUrl}/mpesa/stkpushquery/v1/query`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        BusinessShortCode: config.shortcode,
-        Password: password,
-        Timestamp: timestamp,
-        CheckoutRequestID: checkoutRequestId,
-      }),
-      signal: controller.signal,
-      cache: "no-store",
-    });
+    const baseUrl = getBaseUrl(config.environment);
+    const runQuery = async (forceRefresh = false) => {
+      const token = await getAccessToken(config, forceRefresh);
+      const timestamp = getTimestamp();
+      const password = Buffer.from(
+        `${config.shortcode}${config.passkey}${timestamp}`,
+      ).toString("base64");
+
+      return fetch(`${baseUrl}/mpesa/stkpushquery/v1/query`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          BusinessShortCode: config.shortcode,
+          Password: password,
+          Timestamp: timestamp,
+          CheckoutRequestID: checkoutRequestId,
+        }),
+        signal: controller.signal,
+        cache: "no-store",
+      });
+    };
+
+    let res = await runQuery(false);
+    if (res.status === 401) {
+      // Cached token may have been revoked early — refresh once and retry
+      cachedOAuthToken = null;
+      res = await runQuery(true);
+    }
 
     const data = (await res.json().catch(() => ({}))) as {
       ResponseCode?: string;
@@ -297,10 +340,12 @@ export async function queryStkPushStatus(
       errorMessage?: string;
     };
 
-    // Daraja returns errorCode "500.001.1001" while the transaction is still processing
+    // Rate-limit / spike arrest or still-processing response from Daraja
     if (
+      res.status === 429 ||
       data.errorCode === "500.001.1001" ||
-      data.errorMessage?.toLowerCase().includes("being processed")
+      data.errorMessage?.toLowerCase().includes("being processed") ||
+      data.errorMessage?.toLowerCase().includes("spike arrest")
     ) {
       return {
         status: "pending",
