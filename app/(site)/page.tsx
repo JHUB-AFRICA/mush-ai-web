@@ -7,6 +7,7 @@ import Mission from "@/components/home/Mission";
 import WhyFarmers from "@/components/home/WhyFarmers";
 import Faq from "@/components/home/Faq";
 import Cta from "@/components/home/Cta";
+import BackToTop from "@/components/ui/BackToTop";
 
 export default function HomePage() {
   return (
@@ -20,6 +21,7 @@ export default function HomePage() {
       <WhyFarmers />
       <Faq />
       <Cta />
+      <BackToTop />
     </div>
   );
 }

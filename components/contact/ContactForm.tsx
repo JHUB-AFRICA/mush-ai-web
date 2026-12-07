@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { contactFormSchema, extractFieldErrors } from "@/lib/schemas";
 
 const TOPICS = [
@@ -192,14 +193,11 @@ export default function ContactForm() {
                 </option>
               ))}
             </select>
-            <svg
-              aria-hidden
-              viewBox="0 0 20 20"
-              className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-white/75"
-              fill="currentColor"
-            >
-              <path d="M5.5 7.5 10 12l4.5-4.5-1.4-1.4L10 9.2 6.9 6.1z" />
-            </svg>
+            <ChevronDown
+              size={18}
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-white/75"
+            />
           </div>
           {touched.subject && fieldErrors.subject && (
             <p className="mt-1.5 text-xs font-medium text-error-container">

@@ -1,21 +1,60 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { ArrowLeft, Download } from "lucide-react";
 import DiamondBullet from "@/components/ui/DiamondBullet";
+import BackToTop from "@/components/ui/BackToTop";
+import { CONTACT_INFO } from "@/lib/site";
 import type { LegalDoc } from "@/lib/legal/types";
 
-// Turns "**bold**" and "\n" inside a string into React nodes.
+function linkifyFragment(text: string, keyPrefix: string): ReactNode[] {
+  const tokenRegex = /(smartmushroom@jhubafrica\.com|0116900601)/g;
+  return text.split(tokenRegex).map((segment, idx) => {
+    if (segment === CONTACT_INFO.email) {
+      return (
+        <a
+          key={`${keyPrefix}-${idx}`}
+          href={CONTACT_INFO.emailHref}
+          className="font-medium text-primary underline underline-offset-2 hover:text-primary-container"
+        >
+          {segment}
+        </a>
+      );
+    }
+    if (segment === CONTACT_INFO.phoneDisplay) {
+      return (
+        <a
+          key={`${keyPrefix}-${idx}`}
+          href={CONTACT_INFO.phoneHref}
+          className="font-medium text-primary underline underline-offset-2 hover:text-primary-container"
+        >
+          {segment}
+        </a>
+      );
+    }
+    return segment;
+  });
+}
+
+// Turns "**bold**", emails/phones, and "\n" inside a string into React nodes.
 function renderInline(text: string): ReactNode[] {
   return text.split("\n").flatMap((line, lineIndex, lines) => {
     const parts = line.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
       part.startsWith("**") && part.endsWith("**") ? (
-        <strong key={`${lineIndex}-${i}`} className="font-semibold text-on-surface">
-          {part.slice(2, -2)}
+        <strong
+          key={`${lineIndex}-${i}`}
+          className="font-semibold text-on-surface"
+        >
+          {linkifyFragment(part.slice(2, -2), `b-${lineIndex}-${i}`)}
         </strong>
       ) : (
-        part
-      )
+        <span key={`${lineIndex}-${i}`}>
+          {linkifyFragment(part, `t-${lineIndex}-${i}`)}
+        </span>
+      ),
     );
-    return lineIndex < lines.length - 1 ? [...parts, <br key={`br-${lineIndex}`} />] : parts;
+    return lineIndex < lines.length - 1
+      ? [...parts, <br key={`br-${lineIndex}`} />]
+      : parts;
   });
 }
 
@@ -27,35 +66,54 @@ function slugify(text: string) {
 }
 
 export default function LegalDocument({ doc }: { doc: LegalDoc }) {
-  const sections = doc.blocks.filter((b) => b.t === "h2") as { t: "h2"; x: string }[];
+  const sections = doc.blocks.filter((b) => b.t === "h2") as {
+    t: "h2";
+    x: string;
+  }[];
 
   return (
     <main className="w-full bg-surface text-on-surface">
       <div className="mx-auto max-w-3xl px-6 py-16 md:py-24">
-        <Link href="/" className="text-sm font-medium text-primary hover:underline">
-          ← Back to home
-        </Link>
+        {/* Top Action Bar: Back to Home on left, Download Button on far right */}
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-outline-variant/40 pb-5">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-primary transition-colors hover:text-primary-container hover:underline"
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            <span>Back to home</span>
+          </Link>
 
-        <h1 className="mt-6 text-3xl font-bold tracking-tight text-primary md:text-4xl">
+          {doc.downloadHref ? (
+            <a
+              href={doc.downloadHref}
+              download
+              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary-container active:scale-95"
+            >
+              <Download size={16} aria-hidden="true" />
+              <span>{doc.downloadLabel ?? "Download Document"}</span>
+            </a>
+          ) : null}
+        </div>
+
+        <h1 className="mt-8 text-3xl font-bold tracking-tight text-primary md:text-4xl">
           {doc.title}
         </h1>
 
-        <a
-          href={doc.downloadHref}
-          download
-          className="mt-4 inline-block rounded-full bg-surface-container px-4 py-1.5 text-sm font-medium text-primary transition-colors hover:bg-surface-container-high"
-        >
-          Download as Word document
-        </a>
-
         {/* Table of contents */}
-        <nav aria-label="Contents" className="mt-10 rounded-xl bg-surface-container-low p-5">
+        <nav
+          aria-label="Contents"
+          className="mt-8 rounded-xl bg-surface-container-low p-5"
+        >
           <p className="mb-3 text-sm font-semibold text-primary">Contents</p>
           <ul className="grid gap-x-6 gap-y-2 text-sm text-on-surface-variant sm:grid-cols-2">
             {sections.map((s) => (
               <li key={s.x} className="flex items-start gap-2.5">
                 <DiamondBullet className="mt-1 size-3.5 shrink-0 text-primary/75" />
-                <a href={`#${slugify(s.x)}`} className="transition-colors hover:text-on-surface">
+                <a
+                  href={`#${slugify(s.x)}`}
+                  className="transition-colors hover:text-on-surface"
+                >
                   {s.x}
                 </a>
               </li>
@@ -79,13 +137,19 @@ export default function LegalDocument({ doc }: { doc: LegalDoc }) {
                 );
               case "h3":
                 return (
-                  <h3 key={i} className="pt-2 text-lg font-semibold text-on-surface">
+                  <h3
+                    key={i}
+                    className="pt-2 text-lg font-semibold text-on-surface"
+                  >
                     {block.x}
                   </h3>
                 );
               case "ul":
                 return (
-                  <ul key={i} className="list-disc space-y-1.5 pl-6 marker:text-primary">
+                  <ul
+                    key={i}
+                    className="list-disc space-y-1.5 pl-6 marker:text-primary"
+                  >
                     {block.x.map((item) => (
                       <li key={item}>{item}</li>
                     ))}
@@ -97,6 +161,8 @@ export default function LegalDocument({ doc }: { doc: LegalDoc }) {
           })}
         </div>
       </div>
+
+      <BackToTop />
     </main>
   );
 }

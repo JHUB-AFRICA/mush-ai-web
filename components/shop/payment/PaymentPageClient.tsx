@@ -17,8 +17,9 @@ import {
   createPayment,
 } from "@/lib/orders";
 
-const POLL_INTERVAL_MS = 3000;
-const MAX_POLL_ATTEMPTS = 30; // ~90 seconds
+const INITIAL_POLL_DELAY_MS = 6000;
+const POLL_INTERVAL_MS = 4000;
+const MAX_POLL_ATTEMPTS = 25; // ~100 seconds
 
 export default function PaymentPageClient() {
   const router = useRouter();
@@ -46,6 +47,9 @@ export default function PaymentPageClient() {
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pollAttemptsRef = useRef(0);
   const cancelledPollRef = useRef(false);
+  const pollOnceRef = useRef<
+    ((orderId: string, continueLoop: boolean) => Promise<void>) | null
+  >(null);
 
   const stopPolling = useCallback(() => {
     cancelledPollRef.current = true;
@@ -127,7 +131,7 @@ export default function PaymentPageClient() {
             return;
           }
           pollTimerRef.current = setTimeout(() => {
-            void pollOnce(orderId, true);
+            void pollOnceRef.current?.(orderId, true);
           }, POLL_INTERVAL_MS);
         }
       } catch {
@@ -135,7 +139,7 @@ export default function PaymentPageClient() {
           pollAttemptsRef.current += 1;
           if (pollAttemptsRef.current < MAX_POLL_ATTEMPTS) {
             pollTimerRef.current = setTimeout(() => {
-              void pollOnce(orderId, true);
+              void pollOnceRef.current?.(orderId, true);
             }, POLL_INTERVAL_MS);
           }
         }
@@ -143,6 +147,10 @@ export default function PaymentPageClient() {
     },
     [finishSuccessfulPayment, stopPolling],
   );
+
+  useEffect(() => {
+    pollOnceRef.current = pollOnce;
+  }, [pollOnce]);
 
   if (count === 0 && !submitting && !redirectingToReceipt && !paymentModal) {
     return null;
@@ -191,26 +199,33 @@ export default function PaymentPageClient() {
     setMpesaStatusText("Creating your order and sending M-Pesa STK Push…");
 
     try {
-      const order = await createOrder({
-        items: lines.map((line) => ({
-          productId: line.id,
-          quantity: line.qty,
-        })),
-        shipping: { ...shipping, phone: mpesaPhone || shipping.phone },
-      });
+      // Reuse existing pending order on retry/resend to avoid creating duplicate orders
+      let orderId = activeOrderId;
+      let orderTotal = total;
 
-      setActiveOrderId(order.id);
-      setActiveOrderRef(order.reference);
+      if (!orderId) {
+        const order = await createOrder({
+          items: lines.map((line) => ({
+            productId: line.id,
+            quantity: line.qty,
+          })),
+          shipping: { ...shipping, phone: mpesaPhone || shipping.phone },
+        });
+        orderId = order.id;
+        orderTotal = order.total;
+        setActiveOrderId(order.id);
+        setActiveOrderRef(order.reference);
+      }
 
       const payment = await createPayment({
-        orderId: order.id,
+        orderId,
         method: "mpesa",
-        amount: order.total,
+        amount: orderTotal,
         phone: mpesaPhone || shipping.phone,
       });
 
       if (payment.status === "completed") {
-        finishSuccessfulPayment(order.id);
+        finishSuccessfulPayment(orderId);
         return;
       }
 
@@ -223,9 +238,10 @@ export default function PaymentPageClient() {
 
       cancelledPollRef.current = false;
       pollAttemptsRef.current = 0;
+      const targetOrderId = orderId;
       pollTimerRef.current = setTimeout(() => {
-        void pollOnce(order.id, true);
-      }, POLL_INTERVAL_MS);
+        void pollOnce(targetOrderId, true);
+      }, INITIAL_POLL_DELAY_MS);
     } catch (err) {
       stopPolling();
       setSubmitting(false);
@@ -243,6 +259,8 @@ export default function PaymentPageClient() {
     setSubmitting(false);
     setPaymentModal(null);
     setMpesaStage("confirm");
+    setActiveOrderId(null);
+    setActiveOrderRef(undefined);
   };
 
   const breadcrumbItems = [
