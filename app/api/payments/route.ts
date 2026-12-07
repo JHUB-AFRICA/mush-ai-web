@@ -311,9 +311,32 @@ export async function GET(request: Request): Promise<Response> {
 
       // Order is still pending — query Daraja directly if we have a CheckoutRequestID
       if (localOrder.checkoutRequestId) {
-        const queryResult = await queryStkPushStatus(
-          localOrder.checkoutRequestId,
-        );
+        let queryResult;
+        try {
+          queryResult = await queryStkPushStatus(
+            localOrder.checkoutRequestId,
+          );
+        } catch (queryErr) {
+          console.warn(
+            "[payments] Daraja status query error (keeping pending):",
+            (queryErr as Error)?.message,
+          );
+          return ok({
+            payment: {
+              id: localOrder.checkoutRequestId,
+              orderId: localOrder.id,
+              orderReference: localOrder.reference,
+              method: "mpesa",
+              status: "pending",
+              amount: localOrder.total,
+              currency: localOrder.currency || "KES",
+              reference: localOrder.checkoutRequestId,
+              checkoutRequestId: localOrder.checkoutRequestId,
+              resultDesc: "Waiting for M-Pesa confirmation…",
+              createdAt: localOrder.createdAt,
+            },
+          });
+        }
 
         if (queryResult.status === "completed") {
           const paidAt = new Date().toISOString();
@@ -350,7 +373,14 @@ export async function GET(request: Request): Promise<Response> {
           }
 
           if (finalOrder) {
-            await dispatchOrderConfirmation(finalOrder, requestOrigin);
+            try {
+              await dispatchOrderConfirmation(finalOrder, requestOrigin);
+            } catch (notifyErr) {
+              console.warn(
+                "[payments] Confirmation dispatch error:",
+                (notifyErr as Error)?.message,
+              );
+            }
           }
 
           const receiptCode =
@@ -424,35 +454,35 @@ export async function GET(request: Request): Promise<Response> {
     try {
       const row = id
         ? await queryOne<{
-            id: string;
-            order_id: string;
-            method: string;
-            status: string;
-            amount: string | number;
-            currency: string;
-            phone: string | null;
-            reference: string | null;
-            created_at: Date;
-          }>(
-            `SELECT id, order_id, method, status, amount, currency, phone, reference, created_at
+          id: string;
+          order_id: string;
+          method: string;
+          status: string;
+          amount: string | number;
+          currency: string;
+          phone: string | null;
+          reference: string | null;
+          created_at: Date;
+        }>(
+          `SELECT id, order_id, method, status, amount, currency, phone, reference, created_at
              FROM payments WHERE id = $1`,
-            [id],
-          )
+          [id],
+        )
         : await queryOne<{
-            id: string;
-            order_id: string;
-            method: string;
-            status: string;
-            amount: string | number;
-            currency: string;
-            phone: string | null;
-            reference: string | null;
-            created_at: Date;
-          }>(
-            `SELECT id, order_id, method, status, amount, currency, phone, reference, created_at
+          id: string;
+          order_id: string;
+          method: string;
+          status: string;
+          amount: string | number;
+          currency: string;
+          phone: string | null;
+          reference: string | null;
+          created_at: Date;
+        }>(
+          `SELECT id, order_id, method, status, amount, currency, phone, reference, created_at
              FROM payments WHERE order_id = $1 ORDER BY created_at DESC LIMIT 1`,
-            [orderId],
-          );
+          [orderId],
+        );
 
       if (row) {
         return ok({

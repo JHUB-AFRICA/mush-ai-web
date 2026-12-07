@@ -1,6 +1,6 @@
 import { queryOne } from "@/lib/db";
-import { asString, fail, handleError, isEmail, ok, readJson } from "@/lib/api";
-import { verifyEmailServer } from "@/lib/email-verifier";
+import { fail, handleError, ok, readJson } from "@/lib/api";
+import { newsletterSchema } from "@/lib/schemas";
 
 /**
  * POST /api/newsletter — subscribe an email to the newsletter.
@@ -8,16 +8,17 @@ import { verifyEmailServer } from "@/lib/email-verifier";
 export async function POST(request: Request): Promise<Response> {
   try {
     const body = await readJson(request);
-    const email = asString(body.email)?.toLowerCase();
+    const parsed = newsletterSchema.safeParse({
+      email: typeof body.email === "string" ? body.email : "",
+    });
 
-    if (!email) {
-      return fail("A valid email address is required");
+    if (!parsed.success) {
+      return fail(
+        parsed.error.issues[0]?.message ?? "A valid email address is required",
+      );
     }
 
-    const emailCheck = await verifyEmailServer(email);
-    if (!emailCheck.isValid) {
-      return fail(emailCheck.error ?? "A valid email address is required");
-    }
+    const email = parsed.data.email.toLowerCase();
 
     // `ON CONFLICT ... DO UPDATE` keeps this idempotent: subscribing twice
     // is a success, not a duplicate error.

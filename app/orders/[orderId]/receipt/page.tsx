@@ -35,5 +35,9 @@ export default async function OrderReceiptPage({
     notFound();
   }
 
-  return <ReceiptView order={order} />;
+  return (
+    <main className="min-h-screen w-full bg-background">
+      <ReceiptView order={order} />
+    </main>
+  );
 }

@@ -6,15 +6,11 @@ import {
   asString,
   fail,
   handleError,
-  isEmail,
   ok,
   readJson,
 } from "@/lib/api";
-import {
-  validateEmail,
-  validateKenyanPhone,
-} from "@/lib/validation";
-import { verifyEmailServer } from "@/lib/email-verifier";
+import { validateKenyanPhone } from "@/lib/validation";
+import { checkoutShippingSchema } from "@/lib/schemas";
 import { products as catalogueProducts } from "@/lib/products";
 import {
   getStorefrontProducts,
@@ -81,48 +77,43 @@ export async function POST(request: Request): Promise<Response> {
     const items = parseItems(body.items);
 
     const shipping = (body.shipping ?? {}) as Record<string, unknown>;
-    const firstName = asString(shipping.firstName);
-    const lastName = asString(shipping.lastName);
-    const phone = asString(shipping.phone);
-    const email = asString(shipping.email)?.toLowerCase();
-    const county = asString(shipping.county);
-    const town = asString(shipping.town);
-    const address = asString(shipping.address);
-    const pickupOption = asString(shipping.pickupOption) ?? "jkuat";
+    const shippingParsed = checkoutShippingSchema.safeParse({
+      firstName: typeof shipping.firstName === "string" ? shipping.firstName : "",
+      lastName: typeof shipping.lastName === "string" ? shipping.lastName : "",
+      phone: typeof shipping.phone === "string" ? shipping.phone : "",
+      email: typeof shipping.email === "string" ? shipping.email : "",
+      pickupOption:
+        typeof shipping.pickupOption === "string" ? shipping.pickupOption : "jkuat",
+      county: typeof shipping.county === "string" ? shipping.county : "",
+      town: typeof shipping.town === "string" ? shipping.town : "",
+      address: typeof shipping.address === "string" ? shipping.address : "",
+    });
 
-    if (!firstName) throw new ApiError(400, "First name is required");
-    if (!lastName) throw new ApiError(400, "Last name is required");
+    if (!shippingParsed.success) {
+      const firstIssue = shippingParsed.error.issues[0];
+      throw new ApiError(400, firstIssue?.message ?? "Invalid checkout details.");
+    }
 
-    if (!phone) throw new ApiError(400, "Phone number is required");
+    const {
+      firstName,
+      lastName,
+      phone,
+      pickupOption,
+      county,
+      town,
+      address,
+    } = shippingParsed.data;
+    const email = shippingParsed.data.email.toLowerCase();
     const phoneCheck = validateKenyanPhone(phone);
-    if (!phoneCheck.isValid) {
-      throw new ApiError(400, phoneCheck.error ?? "A valid Kenyan phone number is required");
-    }
-
-    if (!email) throw new ApiError(400, "Email address is required");
-    const emailCheck = await verifyEmailServer(email);
-    if (!emailCheck.isValid) {
-      throw new ApiError(400, emailCheck.error ?? "A valid email address is required");
-    }
-
-    if (pickupOption !== "jkuat" && pickupOption !== "delivery") {
-      throw new ApiError(400, "pickupOption must be 'jkuat' or 'delivery'");
-    }
 
     const effectiveCounty =
-      pickupOption === "jkuat" ? (county ?? "Kiambu") : county;
+      pickupOption === "jkuat" ? (county || "Kiambu") : county;
     const effectiveTown =
-      pickupOption === "jkuat" ? (town ?? "Juja") : town;
+      pickupOption === "jkuat" ? (town || "Juja") : town;
     const effectiveAddress =
       pickupOption === "jkuat"
-        ? (address ?? "JKUAT Main Campus, Juja Innovation Farm (Collection Point)")
+        ? (address || "JKUAT Main Campus, Juja Innovation Farm (Collection Point)")
         : address;
-
-    if (pickupOption === "delivery") {
-      if (!effectiveCounty) throw new ApiError(400, "Delivery county is required");
-      if (!effectiveTown) throw new ApiError(400, "Delivery town or area is required");
-      if (!effectiveAddress) throw new ApiError(400, "Delivery street or building address is required");
-    }
 
     const userId = asString(body.userId);
 
@@ -223,6 +214,14 @@ export async function POST(request: Request): Promise<Response> {
         const prod = catMap.get(item.productId);
         if (!prod) {
           throw new ApiError(400, `Unknown product: ${item.productId}`);
+        }
+        if (typeof prod.stock === "number" && item.quantity > prod.stock) {
+          throw new ApiError(
+            400,
+            prod.stock <= 0
+              ? `${prod.name} is currently out of stock.`
+              : `Only ${prod.stock} of ${prod.name} available in stock.`,
+          );
         }
         return {
           productId: item.productId,

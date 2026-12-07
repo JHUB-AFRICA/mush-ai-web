@@ -5,22 +5,27 @@ import Link from "next/link";
 import {
   Truck,
   AlertCircle,
-  CheckCircle2,
-  Loader2,
   MapPin,
   Clock,
   ShieldCheck,
+  Info,
 } from "lucide-react";
 import type { ShippingDetails } from "@/lib/checkout";
-import {
-  validateEmail,
-  validateKenyanPhone,
-  sanitizePhoneInput,
-} from "@/lib/validation";
+import { validateKenyanPhone, sanitizePhoneInput } from "@/lib/validation";
+import { checkoutShippingSchema, extractFieldErrors } from "@/lib/schemas";
 
 interface ShippingFormProps {
   onSubmit: (data: ShippingDetails) => void;
 }
+
+type CheckoutField =
+  | "firstName"
+  | "lastName"
+  | "phone"
+  | "email"
+  | "county"
+  | "town"
+  | "address";
 
 export default function ShippingForm({ onSubmit }: ShippingFormProps) {
   const [formData, setFormData] = useState<ShippingDetails>({
@@ -34,113 +39,48 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
     pickupOption: "jkuat",
   });
 
-  const [errors, setErrors] = useState<{
-    phone?: string;
-    email?: string;
-    county?: string;
-    town?: string;
-    address?: string;
-  }>({});
-
-  const [touched, setTouched] = useState<{
-    phone?: boolean;
-    email?: boolean;
-    county?: boolean;
-    town?: boolean;
-    address?: boolean;
-  }>({});
-
-  const [emailChecking, setEmailChecking] = useState(false);
-  const [emailVerified, setEmailVerified] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const [errors, setErrors] = useState<Partial<Record<CheckoutField, string>>>(
+    {},
+  );
+  const [touched, setTouched] = useState<
+    Partial<Record<CheckoutField, boolean>>
+  >({});
+  const [formBannerError, setFormBannerError] = useState("");
 
   const counties = [
-    "Nairobi", "Kiambu", "Nakuru", "Mombasa", "Kisumu", "Uasin Gishu",
-    "Machakos", "Kajiado", "Meru", "Nyeri", "Other"
+    "Nairobi",
+    "Kiambu",
+    "Nakuru",
+    "Mombasa",
+    "Kisumu",
+    "Uasin Gishu",
+    "Machakos",
+    "Kajiado",
+    "Meru",
+    "Nyeri",
+    "Other",
   ];
 
-  /**
-   * Calls the server endpoint /api/validate-email to perform DNS MX
-   * and disposable domain checks on the email address.
-   */
-  const verifyEmailWithServer = async (emailToVerify: string): Promise<boolean> => {
-    const syntax = validateEmail(emailToVerify);
-    if (!syntax.isValid) {
-      setErrors((prev) => ({ ...prev, email: syntax.error }));
-      setEmailVerified(false);
-      return false;
+  const validateSingleField = (
+    field: CheckoutField,
+    nextData: ShippingDetails,
+  ) => {
+    const parsed = checkoutShippingSchema.safeParse(nextData);
+    if (parsed.success) {
+      setErrors((prev) => ({ ...prev, [field]: undefined }));
+      return;
     }
-
-    setEmailChecking(true);
-    try {
-      const res = await fetch(
-        `/api/validate-email?email=${encodeURIComponent(emailToVerify)}`
-      );
-      const data = await res.json().catch(() => null);
-
-      if (!res.ok || !data?.isValid) {
-        const errorMsg =
-          data?.error ?? "This email domain does not appear to accept emails.";
-        setErrors((prev) => ({ ...prev, email: errorMsg }));
-        setEmailVerified(false);
-        return false;
-      }
-
-      setErrors((prev) => ({ ...prev, email: undefined }));
-      setEmailVerified(true);
-      return true;
-    } catch {
-      // In case of network interruption, allow syntax check to pass gracefully
-      setErrors((prev) => ({ ...prev, email: undefined }));
-      setEmailVerified(true);
-      return true;
-    } finally {
-      setEmailChecking(false);
-    }
+    const allErrors = extractFieldErrors<CheckoutField>(parsed.error);
+    setErrors((prev) => ({ ...prev, [field]: allErrors[field] }));
   };
 
-  const handleBlur = (field: "phone" | "email" | "county" | "town" | "address") => {
+  const handleBlur = (field: CheckoutField) => {
     setTouched((prev) => ({ ...prev, [field]: true }));
-
-    if (field === "email") {
-      const syntax = validateEmail(formData.email);
-      if (syntax.isValid) {
-        verifyEmailWithServer(formData.email);
-      } else {
-        setErrors((prev) => ({ ...prev, email: syntax.error }));
-        setEmailVerified(false);
-      }
-    } else {
-      runValidationFor(field, formData[field]);
-    }
-  };
-
-  const runValidationFor = (
-    field: "phone" | "email" | "county" | "town" | "address",
-    value: string
-  ): boolean => {
-    let err: string | undefined;
-
-    if (field === "email") {
-      const result = validateEmail(value);
-      if (!result.isValid) err = result.error;
-    } else if (field === "phone") {
-      const result = validateKenyanPhone(value);
-      if (!result.isValid) err = result.error;
-    } else if (field === "county" && formData.pickupOption === "delivery") {
-      if (!value.trim()) err = "Please select your delivery county.";
-    } else if (field === "town" && formData.pickupOption === "delivery") {
-      if (!value.trim()) err = "Please enter your town or delivery area.";
-    } else if (field === "address" && formData.pickupOption === "delivery") {
-      if (!value.trim()) err = "Please enter your delivery street or building.";
-    }
-
-    setErrors((prev) => ({ ...prev, [field]: err }));
-    return !err;
+    validateSingleField(field, formData);
   };
 
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
   ) => {
     const { name, value } = e.target;
 
@@ -149,123 +89,186 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
       sanitizedValue = sanitizePhoneInput(value);
     }
 
-    setFormData((prev) => ({ ...prev, [name]: sanitizedValue }));
+    const nextData = {
+      ...formData,
+      [name]: sanitizedValue,
+    } as ShippingDetails;
 
-    if (name === "email") {
-      setEmailVerified(false);
-      if (touched.email) {
-        runValidationFor("email", sanitizedValue);
-      }
-    } else if (name === "phone") {
-      if (touched.phone) {
-        runValidationFor("phone", sanitizedValue);
-      }
+    setFormData(nextData);
+    setFormBannerError("");
+
+    if (name === "pickupOption" && value === "jkuat") {
+      setErrors((prev) => ({
+        ...prev,
+        county: undefined,
+        town: undefined,
+        address: undefined,
+      }));
+      return;
+    }
+
+    const field = name as CheckoutField;
+    if (touched[field]) {
+      validateSingleField(field, nextData);
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setFormBannerError("");
 
+    const isDelivery = formData.pickupOption === "delivery";
     setTouched({
+      firstName: true,
+      lastName: true,
       phone: true,
       email: true,
-      county: formData.pickupOption === "delivery",
-      town: formData.pickupOption === "delivery",
-      address: formData.pickupOption === "delivery",
+      county: isDelivery,
+      town: isDelivery,
+      address: isDelivery,
     });
 
-    const phoneResult = validateKenyanPhone(formData.phone);
-    if (!phoneResult.isValid) {
-      setErrors((prev) => ({ ...prev, phone: phoneResult.error }));
+    const parsed = checkoutShippingSchema.safeParse(formData);
+    if (!parsed.success) {
+      const fieldErrors = extractFieldErrors<CheckoutField>(parsed.error);
+      setErrors(fieldErrors);
+      setFormBannerError(
+        "Please fill in all required fields marked with * before continuing.",
+      );
       return;
     }
 
-    // If delivery is chosen, validate destination fields
-    if (formData.pickupOption === "delivery") {
-      const isCountyValid = runValidationFor("county", formData.county);
-      const isTownValid = runValidationFor("town", formData.town);
-      const isAddressValid = runValidationFor("address", formData.address);
-      if (!isCountyValid || !isTownValid || !isAddressValid) {
-        return;
-      }
-    }
+    setErrors({});
+    const phoneResult = validateKenyanPhone(parsed.data.phone);
 
-    // Always run DNS MX & disposable domain verification before advancing to payment
-    setSubmitting(true);
-    const isEmailValid = await verifyEmailWithServer(formData.email);
-    setSubmitting(false);
-
-    if (!isEmailValid) {
-      return;
-    }
-
-    // For JKUAT pickup, automatically set standard pickup hub info
     const finalPayload: ShippingDetails = {
-      ...formData,
-      phone: phoneResult.normalizedLocal || formData.phone,
-      county:
-        formData.pickupOption === "jkuat"
-          ? "Kiambu"
-          : formData.county,
-      town:
-        formData.pickupOption === "jkuat"
-          ? "Juja"
-          : formData.town,
-      address:
-        formData.pickupOption === "jkuat"
-          ? "JKUAT Main Campus, Juja Innovation Farm (Collection Point)"
-          : formData.address,
+      ...parsed.data,
+      phone: phoneResult.normalizedLocal || parsed.data.phone,
+      county: isDelivery ? parsed.data.county : "Kiambu",
+      town: isDelivery ? parsed.data.town : "Juja",
+      address: isDelivery
+        ? parsed.data.address
+        : "JHUB Africa, JKUAT Main Campus, Juja (Collection Point)",
     };
 
     onSubmit(finalPayload);
   };
 
+  const fieldBorder = (field: CheckoutField) =>
+    touched[field] && errors[field]
+      ? "border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-200"
+      : "border-surface-container-high focus:border-primary focus:ring-1 focus:ring-primary";
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} noValidate className="space-y-6">
+      {/* Required Fields Helper Notice */}
+      <div className="flex items-start gap-2.5 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-xs text-on-surface">
+        <Info size={16} className="mt-0.5 shrink-0 text-primary" />
+        <p className="leading-relaxed">
+          Fields marked with{" "}
+          <span className="font-bold text-red-600" aria-hidden="true">
+            *
+          </span>{" "}
+          <span className="sr-only">an asterisk</span> are required to process
+          your order and send your payment receipt.
+        </p>
+      </div>
+
+      {formBannerError && (
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
+        >
+          <AlertCircle size={15} className="shrink-0" />
+          <span>{formBannerError}</span>
+        </div>
+      )}
+
       {/* 1. Customer Contact Details */}
       <div className="rounded-2xl border border-surface-container-high/80 bg-surface-container-lowest p-5 shadow-sm">
-        <h2 className="font-headline-sm text-base font-bold text-on-surface mb-4 flex items-center gap-2">
-          <Truck size={18} className="text-primary" />
-          Customer Information
-        </h2>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-headline-sm text-base font-bold text-on-surface flex items-center gap-2">
+            <Truck size={18} className="text-primary" />
+            Customer Information
+          </h2>
+          <span className="text-[11px] font-medium text-on-surface-variant">
+            <span className="text-red-600 font-bold">*</span> Required fields
+          </span>
+        </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-medium text-on-surface mb-1">
-              First Name *
+            <label
+              htmlFor="checkout-firstName"
+              className="block text-xs font-medium text-on-surface mb-1"
+            >
+              First Name <span className="text-red-600">*</span>
             </label>
             <input
+              id="checkout-firstName"
               type="text"
               name="firstName"
               value={formData.firstName}
               onChange={handleChange}
+              onBlur={() => handleBlur("firstName")}
               required
+              aria-invalid={Boolean(touched.firstName && errors.firstName)}
               placeholder="e.g. John"
-              className="w-full rounded-xl border border-surface-container-high bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+              className={`w-full rounded-xl border bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none transition-colors ${fieldBorder("firstName")}`}
             />
+            {touched.firstName && errors.firstName ? (
+              <p className="mt-1 text-xs text-red-600 flex items-center gap-1 font-medium">
+                <AlertCircle size={13} />
+                {errors.firstName}
+              </p>
+            ) : (
+              <p className="mt-1 text-[11px] text-on-surface-variant">
+                Required · Enter the recipient&apos;s first name
+              </p>
+            )}
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-on-surface mb-1">
-              Last Name *
+            <label
+              htmlFor="checkout-lastName"
+              className="block text-xs font-medium text-on-surface mb-1"
+            >
+              Last Name <span className="text-red-600">*</span>
             </label>
             <input
+              id="checkout-lastName"
               type="text"
               name="lastName"
               value={formData.lastName}
               onChange={handleChange}
+              onBlur={() => handleBlur("lastName")}
               required
+              aria-invalid={Boolean(touched.lastName && errors.lastName)}
               placeholder="e.g. Doe"
-              className="w-full rounded-xl border border-surface-container-high bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+              className={`w-full rounded-xl border bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none transition-colors ${fieldBorder("lastName")}`}
             />
+            {touched.lastName && errors.lastName ? (
+              <p className="mt-1 text-xs text-red-600 flex items-center gap-1 font-medium">
+                <AlertCircle size={13} />
+                {errors.lastName}
+              </p>
+            ) : (
+              <p className="mt-1 text-[11px] text-on-surface-variant">
+                Required · Enter the recipient&apos;s surname
+              </p>
+            )}
           </div>
 
           {/* Phone Field */}
           <div>
-            <label className="block text-xs font-medium text-on-surface mb-1">
-              Phone Number (M-Pesa) *
+            <label
+              htmlFor="checkout-phone"
+              className="block text-xs font-medium text-on-surface mb-1"
+            >
+              Phone Number (M-Pesa) <span className="text-red-600">*</span>
             </label>
             <input
+              id="checkout-phone"
               type="tel"
               name="phone"
               value={formData.phone}
@@ -273,11 +276,8 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
               onBlur={() => handleBlur("phone")}
               placeholder="e.g. 0712 345 678"
               required
-              className={`w-full rounded-xl border bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none transition-colors ${
-                touched.phone && errors.phone
-                  ? "border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-200"
-                  : "border-surface-container-high focus:border-primary focus:ring-1 focus:ring-primary"
-              }`}
+              aria-invalid={Boolean(touched.phone && errors.phone)}
+              className={`w-full rounded-xl border bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none transition-colors ${fieldBorder("phone")}`}
             />
             {touched.phone && errors.phone ? (
               <p className="mt-1 text-xs text-red-600 flex items-center gap-1 font-medium">
@@ -286,62 +286,39 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
               </p>
             ) : (
               <p className="mt-1 text-[11px] text-on-surface-variant">
-                Used for M-Pesa STK push and order dispatch updates
+                Required · Used for M-Pesa STK push and dispatch updates
               </p>
             )}
           </div>
 
-          {/* Email Field with live DNS validation */}
+          {/* Email Field */}
           <div>
-            <label className="block text-xs font-medium text-on-surface mb-1">
-              Email Address *
+            <label
+              htmlFor="checkout-email"
+              className="block text-xs font-medium text-on-surface mb-1"
+            >
+              Email Address <span className="text-red-600">*</span>
             </label>
-            <div className="relative">
-              <input
-                type="email"
-                name="email"
-                value={formData.email}
-                onChange={handleChange}
-                onBlur={() => handleBlur("email")}
-                placeholder="e.g. johndoe@gmail.com"
-                required
-                className={`w-full rounded-xl border bg-surface-container-lowest px-3 py-2 pr-9 text-sm text-on-surface outline-none transition-colors ${
-                  touched.email && errors.email
-                    ? "border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-200"
-                    : touched.email && emailVerified && !errors.email
-                    ? "border-green-600 focus:border-green-600"
-                    : "border-surface-container-high focus:border-primary focus:ring-1 focus:ring-primary"
-                }`}
-              />
-              {emailChecking && (
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-primary">
-                  <Loader2 size={16} className="animate-spin" />
-                </span>
-              )}
-              {!emailChecking && touched.email && emailVerified && !errors.email && (
-                <CheckCircle2
-                  size={16}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-green-600 pointer-events-none"
-                />
-              )}
-            </div>
-
+            <input
+              id="checkout-email"
+              type="email"
+              name="email"
+              value={formData.email}
+              onChange={handleChange}
+              onBlur={() => handleBlur("email")}
+              placeholder="e.g. johndoe@gmail.com"
+              required
+              aria-invalid={Boolean(touched.email && errors.email)}
+              className={`w-full rounded-xl border bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none transition-colors ${fieldBorder("email")}`}
+            />
             {touched.email && errors.email ? (
               <p className="mt-1 text-xs text-red-600 flex items-center gap-1 font-medium">
                 <AlertCircle size={13} />
                 {errors.email}
               </p>
-            ) : emailChecking ? (
-              <p className="mt-1 text-[11px] text-primary flex items-center gap-1">
-                Verifying email domain validity…
-              </p>
-            ) : touched.email && emailVerified ? (
-              <p className="mt-1 text-[11px] text-green-600 flex items-center gap-1">
-                ✓ Valid email domain
-              </p>
             ) : (
               <p className="mt-1 text-[11px] text-on-surface-variant">
-                Order confirmation and receipt will be sent here
+                Required · Order confirmation and receipt will be sent here
               </p>
             )}
           </div>
@@ -350,9 +327,13 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
 
       {/* 2. Collection Method */}
       <div className="rounded-2xl border border-surface-container-high/80 bg-surface-container-lowest p-5 shadow-sm">
-        <h2 className="font-headline-sm text-base font-bold text-on-surface mb-4">
-          Collection Method
+        <h2 className="font-headline-sm text-base font-bold text-on-surface mb-1">
+          Collection Method <span className="text-red-600">*</span>
         </h2>
+        <p className="mb-4 text-[11px] text-on-surface-variant">
+          Choose free pickup at JHUB Africa (JKUAT) or doorstep delivery.
+        </p>
+
         <div className="space-y-3">
           <label
             className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
@@ -371,7 +352,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
             />
             <div>
               <p className="text-sm font-semibold text-on-surface">
-                Pick up at JKUAT / Juja Innovation Farm
+                Pick up at JHUB Africa, JKUAT
               </p>
               <p className="text-xs text-on-surface-variant mt-0.5">
                 Free collection • Cold chain storage available
@@ -403,7 +384,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
           </label>
         </div>
 
-        {/* Dynamic Section: JKUAT Pickup Info (No redundant inputs required) */}
+        {/* Dynamic Section: JKUAT Pickup Info */}
         {formData.pickupOption === "jkuat" && (
           <div className="mt-4 rounded-xl border border-primary/20 bg-primary/5 p-4 space-y-3 animate-in fade-in duration-200">
             <div className="flex items-start gap-3 text-on-surface">
@@ -411,7 +392,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
               <div>
                 <p className="font-bold text-sm text-on-surface">Collection Point:</p>
                 <p className="text-xs text-on-surface-variant mt-0.5 leading-relaxed">
-                  JKUAT Main Campus, Juja Innovation Farm (Department of Agriculture), Juja, Kiambu County
+                  JHUB Africa, JKUAT Main Campus, Juja, Kiambu County
                 </p>
               </div>
             </div>
@@ -432,28 +413,34 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
           </div>
         )}
 
-        {/* Dynamic Section: Delivery Destination Details (Only when Delivery is chosen) */}
+        {/* Dynamic Section: Delivery Destination Details */}
         {formData.pickupOption === "delivery" && (
           <div className="mt-4 pt-4 border-t border-surface-container-high/60 animate-in fade-in duration-200">
-            <p className="text-xs font-semibold text-on-surface mb-3">
-              Delivery Destination
-            </p>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-on-surface">
+                Delivery Destination
+              </p>
+              <span className="text-[11px] text-on-surface-variant">
+                All delivery fields marked <span className="text-red-600 font-bold">*</span> are required
+              </span>
+            </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-medium text-on-surface mb-1">
-                  County *
+                <label
+                  htmlFor="checkout-county"
+                  className="block text-xs font-medium text-on-surface mb-1"
+                >
+                  County <span className="text-red-600">*</span>
                 </label>
                 <select
+                  id="checkout-county"
                   name="county"
                   value={formData.county}
                   onChange={handleChange}
                   onBlur={() => handleBlur("county")}
                   required
-                  className={`w-full rounded-xl border bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none transition-colors ${
-                    touched.county && errors.county
-                      ? "border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-200"
-                      : "border-surface-container-high focus:border-primary focus:ring-1 focus:ring-primary"
-                  }`}
+                  aria-invalid={Boolean(touched.county && errors.county)}
+                  className={`w-full rounded-xl border bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none transition-colors ${fieldBorder("county")}`}
                 >
                   <option value="">Select County</option>
                   {counties.map((county) => (
@@ -462,19 +449,27 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
                     </option>
                   ))}
                 </select>
-                {touched.county && errors.county && (
+                {touched.county && errors.county ? (
                   <p className="mt-1 text-xs text-red-600 flex items-center gap-1 font-medium">
                     <AlertCircle size={13} />
                     {errors.county}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-[11px] text-on-surface-variant">
+                    Required for delivery routing
                   </p>
                 )}
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-on-surface mb-1">
-                  Town / Area *
+                <label
+                  htmlFor="checkout-town"
+                  className="block text-xs font-medium text-on-surface mb-1"
+                >
+                  Town / Area <span className="text-red-600">*</span>
                 </label>
                 <input
+                  id="checkout-town"
                   type="text"
                   name="town"
                   value={formData.town}
@@ -482,25 +477,30 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
                   onBlur={() => handleBlur("town")}
                   placeholder="e.g. Westlands, Kilimani, Juja, Thika"
                   required
-                  className={`w-full rounded-xl border bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none transition-colors ${
-                    touched.town && errors.town
-                      ? "border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-200"
-                      : "border-surface-container-high focus:border-primary focus:ring-1 focus:ring-primary"
-                  }`}
+                  aria-invalid={Boolean(touched.town && errors.town)}
+                  className={`w-full rounded-xl border bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none transition-colors ${fieldBorder("town")}`}
                 />
-                {touched.town && errors.town && (
+                {touched.town && errors.town ? (
                   <p className="mt-1 text-xs text-red-600 flex items-center gap-1 font-medium">
                     <AlertCircle size={13} />
                     {errors.town}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-[11px] text-on-surface-variant">
+                    Required · Specify your estate, town, or area
                   </p>
                 )}
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-on-surface mb-1">
-                  Street / Building / House Address *
+                <label
+                  htmlFor="checkout-address"
+                  className="block text-xs font-medium text-on-surface mb-1"
+                >
+                  Street / Building / House Address <span className="text-red-600">*</span>
                 </label>
                 <input
+                  id="checkout-address"
                   type="text"
                   name="address"
                   value={formData.address}
@@ -508,16 +508,17 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
                   onBlur={() => handleBlur("address")}
                   placeholder="e.g. Kimathi Way, Eagle Plaza, 2nd Floor, Apt 4B"
                   required
-                  className={`w-full rounded-xl border bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none transition-colors ${
-                    touched.address && errors.address
-                      ? "border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-200"
-                      : "border-surface-container-high focus:border-primary focus:ring-1 focus:ring-primary"
-                  }`}
+                  aria-invalid={Boolean(touched.address && errors.address)}
+                  className={`w-full rounded-xl border bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none transition-colors ${fieldBorder("address")}`}
                 />
-                {touched.address && errors.address && (
+                {touched.address && errors.address ? (
                   <p className="mt-1 text-xs text-red-600 flex items-center gap-1 font-medium">
                     <AlertCircle size={13} />
                     {errors.address}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-[11px] text-on-surface-variant">
+                    Required · Include building name, floor, or nearby landmark
                   </p>
                 )}
               </div>
@@ -540,24 +541,17 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
             className="text-primary font-semibold underline hover:text-primary-container"
           >
             Terms of Service &amp; Return Policy
-          </Link>.
+          </Link>
+          .
         </p>
       </div>
 
       {/* 4. Submit Button */}
       <button
         type="submit"
-        disabled={submitting || emailChecking}
-        className="w-full rounded-xl bg-primary hover:bg-primary-container text-on-primary py-3 text-sm font-bold shadow-md transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
+        className="w-full rounded-xl bg-primary hover:bg-primary-container text-on-primary py-3 text-sm font-bold shadow-md transition-colors flex items-center justify-center gap-2"
       >
-        {submitting ? (
-          <>
-            <Loader2 size={16} className="animate-spin" />
-            <span>Verifying Details…</span>
-          </>
-        ) : (
-          "Continue to Payment"
-        )}
+        Continue to Payment
       </button>
     </form>
   );
