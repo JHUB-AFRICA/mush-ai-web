@@ -216,7 +216,7 @@ export default function MessagesView({ data }: { data: AdminView }) {
               description="No messages match the current filter."
             />
           ) : (
-            <div className="max-h-[660px] divide-y divide-outline-variant/50 overflow-y-auto">
+            <div className="max-h-165 divide-y divide-outline-variant/50 overflow-y-auto">
               {messages.map((message) => {
                 const active = message.id === selectedId;
                 const hasReplies = (message.replies?.length ?? 0) > 0;
