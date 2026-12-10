@@ -8,10 +8,8 @@ import {
   ArrowUpRight,
   CheckCircle2,
   ChevronRight,
-  Clock3,
   Info,
   MessageSquare,
-  Package,
 } from "lucide-react";
 import { formatKsh, formatNumber } from "@/lib/format";
 import { relativeDate } from "@/lib/admin/format";
@@ -50,6 +48,16 @@ export default function DashboardView({ data }: { data: AdminView }) {
   const recentOrders = [...data.orders]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, 6);
+
+  const productsById = new Map(data.products.map((product) => [product.id, product]));
+
+  const pendingOrdersList = [...data.orders]
+    .filter((order) => order.status === "pending")
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  const unreadMessagesList = [...data.messages]
+    .filter((message) => message.status === "unread")
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   const deliveryOrders = data.orders.filter(
     (o) => o.pickupOption === "delivery" && o.status !== "failed" && o.status !== "cancelled",
@@ -274,12 +282,12 @@ export default function DashboardView({ data }: { data: AdminView }) {
                 Overview
               </span>
               {attentionCount === 0 ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-fixed px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-on-primary-fixed">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
                   <CheckCircle2 size={13} strokeWidth={2.3} />
                   All clear
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary/12 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider tabular-nums text-secondary">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider tabular-nums text-secondary">
                   <AlertCircle size={13} strokeWidth={2.3} />
                   {formatNumber(attentionCount)}{" "}
                   {attentionCount === 1 ? "item" : "items"} waiting
@@ -348,104 +356,129 @@ export default function DashboardView({ data }: { data: AdminView }) {
             <p>Everything is well stocked, payments are settled, and your inbox is caught up.</p>
           </div>
         ) : (
-          <div className="divide-y divide-outline-variant/40">
-            {metrics.pending > 0 && (
+          <div className="max-h-[420px] min-h-[260px] divide-y divide-outline-variant/40 overflow-y-auto">
+            {metrics.lowStock.map((product) => (
               <Link
-                href="/admin/orders"
+                key={`stock-${product.id}`}
+                href={`/admin/products?product=${encodeURIComponent(product.id)}`}
                 className="group flex cursor-pointer items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface-container-low/60"
               >
                 <div className="flex min-w-0 items-center gap-3.5">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                    <Clock3 size={18} />
+                  <span className="relative size-12 shrink-0 overflow-hidden rounded-xl bg-surface-container-low ring-1 ring-outline-variant/30 transition-transform duration-200 group-hover:scale-105">
+                    <Image
+                      src={product.image || "/images/shop/pumice-grow-kit.jpg"}
+                      alt={product.imageAlt || product.name}
+                      fill
+                      sizes="48px"
+                      className="object-cover"
+                    />
                   </span>
                   <div className="min-w-0">
-                    <p className="font-semibold text-sm text-on-surface group-hover:text-primary transition-colors">
-                      {formatNumber(metrics.pending)} {metrics.pending === 1 ? "order" : "orders"} awaiting payment confirmation
-                    </p>
-                    <p className="text-xs text-outline">
-                      Check M-Pesa status or follow up with customers before dispatch
-                    </p>
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <span className="inline-flex items-center rounded-md bg-primary px-2.5 py-0.5 text-label-sm font-semibold tabular-nums text-on-primary">
-                    {formatNumber(metrics.pending)} pending
-                  </span>
-                  <ChevronRight
-                    size={16}
-                    className="text-outline transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
-                  />
-                </div>
-              </Link>
-            )}
-
-            {metrics.unreadMessages > 0 && (
-              <Link
-                href="/admin/messages"
-                className="group flex cursor-pointer items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface-container-low/60"
-              >
-                <div className="flex min-w-0 items-center gap-3.5">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                    <MessageSquare size={18} />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="font-semibold text-sm text-on-surface group-hover:text-primary transition-colors">
-                      {formatNumber(metrics.unreadMessages)} unread contact {metrics.unreadMessages === 1 ? "message" : "messages"}
-                    </p>
-                    <p className="text-xs text-outline">
-                      Customer questions waiting for a response in your inbox
-                    </p>
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <span className="inline-flex items-center rounded-md bg-primary-container px-2.5 py-0.5 text-label-sm font-semibold tabular-nums text-on-primary">
-                    {formatNumber(metrics.unreadMessages)} unread
-                  </span>
-                  <ChevronRight
-                    size={16}
-                    className="text-outline transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
-                  />
-                </div>
-              </Link>
-            )}
-
-            {metrics.lowStock.slice(0, 5).map((product) => (
-              <button
-                key={product.id}
-                type="button"
-                onClick={() => setViewingProduct(product)}
-                className="group flex w-full cursor-pointer items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-surface-container-low/60"
-              >
-                <div className="flex min-w-0 items-center gap-3.5">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary/10 text-secondary">
-                    <Package size={18} />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-sm text-on-surface group-hover:text-primary transition-colors">
+                    <p className="truncate font-semibold text-sm text-on-surface transition-colors group-hover:text-primary">
                       {product.name}
                     </p>
                     <p className="text-xs text-outline">
-                      SKU {product.sku} · Below low-stock threshold ({formatNumber(data.settings.lowStockThreshold)} units)
+                      SKU {product.sku} · Low-stock threshold ({formatNumber(data.settings.lowStockThreshold)} units)
                     </p>
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <span
-                    className={`inline-flex items-center rounded-md px-2.5 py-0.5 text-label-sm font-semibold tabular-nums ${
-                      product.stock === 0
-                        ? "bg-error text-on-error"
-                        : "bg-secondary text-on-secondary"
+                    className={`whitespace-nowrap text-label-sm font-semibold tabular-nums ${
+                      product.stock === 0 ? "text-error" : "text-secondary"
                     }`}
                   >
-                    {product.stock === 0 ? "Out of stock" : `${formatNumber(product.stock)} left`}
+                    {product.stock === 0
+                      ? "Out of stock"
+                      : `${formatNumber(product.stock)} left`}
                   </span>
                   <ChevronRight
                     size={16}
                     className="text-outline transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
                   />
                 </div>
-              </button>
+              </Link>
             ))}
+
+            {unreadMessagesList.map((message) => (
+              <Link
+                key={`msg-${message.id}`}
+                href={`/admin/messages?message=${encodeURIComponent(message.id)}`}
+                className="group flex cursor-pointer items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface-container-low/60"
+              >
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                    <MessageSquare size={18} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-sm text-on-surface transition-colors group-hover:text-primary">
+                      {message.name} · {message.subject}
+                    </p>
+                    <p className="truncate text-xs text-outline">
+                      Unread inquiry · {relativeDate(message.createdAt, liveNow ?? undefined)}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="whitespace-nowrap text-label-sm font-semibold text-secondary">
+                    Unread
+                  </span>
+                  <ChevronRight
+                    size={16}
+                    className="text-outline transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                  />
+                </div>
+              </Link>
+            ))}
+
+            {pendingOrdersList.map((order) => {
+              const primaryItem = order.items[0];
+              const matchedProduct = primaryItem
+                ? productsById.get(primaryItem.productId)
+                : undefined;
+              const extraItems = Math.max(0, order.items.length - 1);
+              const itemSummary = primaryItem
+                ? `${primaryItem.name}${extraItems > 0 ? ` +${extraItems} more` : ""}`
+                : "Storefront order";
+
+              return (
+                <Link
+                  key={`order-${order.id}`}
+                  href={`/admin/orders?order=${encodeURIComponent(order.id)}`}
+                  className="group flex cursor-pointer items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface-container-low/60"
+                >
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <span className="relative size-12 shrink-0 overflow-hidden rounded-xl bg-surface-container-low ring-1 ring-outline-variant/30 transition-transform duration-200 group-hover:scale-105">
+                      <Image
+                        src={matchedProduct?.image || "/images/shop/pumice-grow-kit.jpg"}
+                        alt={matchedProduct?.imageAlt || itemSummary}
+                        fill
+                        sizes="48px"
+                        className="object-cover"
+                      />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-sm text-on-surface transition-colors group-hover:text-primary">
+                        {order.reference} · {itemSummary}
+                      </p>
+                      <p className="truncate text-xs text-outline">
+                        {order.customerName} · {formatKsh(order.total)} ·{" "}
+                        {relativeDate(order.createdAt, liveNow ?? undefined)}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="whitespace-nowrap text-label-sm font-semibold text-secondary">
+                      Pending
+                    </span>
+                    <ChevronRight
+                      size={16}
+                      className="text-outline transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                    />
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         )}
       </Card>
@@ -580,7 +613,10 @@ export default function DashboardView({ data }: { data: AdminView }) {
                     className="transition-colors duration-150 hover:bg-surface-container-low/50"
                   >
                     <td className="whitespace-nowrap px-6 py-4 font-semibold text-primary">
-                      <Link href="/admin/orders" className="hover:underline">
+                      <Link
+                        href={`/admin/orders?order=${encodeURIComponent(order.id)}`}
+                        className="hover:underline"
+                      >
                         {order.reference}
                       </Link>
                     </td>
@@ -591,13 +627,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
                       </p>
                     </td>
                     <td className="px-6 py-4">
-                      {order.status === "pending" ? (
-                        <span className="text-label-sm font-semibold capitalize text-secondary">
-                          {order.status}
-                        </span>
-                      ) : (
-                        <Pill tone={statusTone[order.status]}>{order.status}</Pill>
-                      )}
+                      <Pill tone={statusTone[order.status]}>{order.status}</Pill>
                     </td>
                     <td className="whitespace-nowrap px-6 py-4 text-right font-semibold tabular-nums text-on-surface">
                       {formatNumber(order.total)}

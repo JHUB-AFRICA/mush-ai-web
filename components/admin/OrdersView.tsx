@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Search, ShoppingBag } from "lucide-react";
+import { MoreHorizontal, Search, ShoppingBag } from "lucide-react";
 import { formatKsh, formatNumber } from "@/lib/format";
 import { formatDateTime, relativeDate } from "@/lib/admin/format";
 import type { AdminView, OrderStatus } from "@/lib/admin/types";
@@ -45,11 +45,12 @@ export default function OrdersView({ data }: { data: AdminView }) {
   const [updating, startUpdating] = useTransition();
   const liveNow = useLiveNow(30_000);
 
-  // Sync deep-link filters from Dashboard summary cards (?status=, ?fulfilment=)
+  // Sync deep-link filters & direct order inspection from Dashboard (?status=, ?fulfilment=, ?order=)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const statusParam = params.get("status");
     const fulfilmentParam = params.get("fulfilment");
+    const orderParam = params.get("order");
     queueMicrotask(() => {
       if (
         statusParam === "pending" ||
@@ -66,8 +67,11 @@ export default function OrdersView({ data }: { data: AdminView }) {
       ) {
         setFulfilmentTab(fulfilmentParam);
       }
+      if (orderParam && data.orders.some((o) => o.id === orderParam)) {
+        setSelectedId(orderParam);
+      }
     });
-  }, []);
+  }, [data.orders]);
 
   const orders = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -289,13 +293,13 @@ export default function OrdersView({ data }: { data: AdminView }) {
                     <td className="whitespace-nowrap px-6 py-4 text-center align-middle">
                       {order.pickupOption === "jkuat" ? (
                         <Tooltip content="Pick up at JKUAT Mushroom Lab">
-                          <span className="inline-flex items-center justify-center whitespace-nowrap rounded-full bg-secondary-fixed/50 px-3 py-1 text-center text-xs font-semibold text-secondary">
+                          <span className="whitespace-nowrap text-xs font-semibold text-secondary">
                             Lab Pickup
                           </span>
                         </Tooltip>
                       ) : (
                         <Tooltip content={`Delivery to ${order.town}, ${order.county}`}>
-                          <span className="inline-flex items-center justify-center whitespace-nowrap rounded-full bg-surface-container-high px-3 py-1 text-center text-xs font-semibold text-on-surface">
+                          <span className="whitespace-nowrap text-xs font-semibold text-on-surface-variant">
                             {order.town ? `Delivery (${order.town})` : "Delivery"}
                           </span>
                         </Tooltip>
@@ -313,15 +317,9 @@ export default function OrdersView({ data }: { data: AdminView }) {
                       </p>
                     </td>
                     <td className="whitespace-nowrap px-6 py-4 text-center align-middle">
-                      {order.status === "pending" ? (
-                        <span className="text-label-sm font-semibold capitalize text-secondary">
-                          {order.status}
-                        </span>
-                      ) : (
-                        <Pill tone={statusTone[order.status]} className="justify-center">
-                          {order.status}
-                        </Pill>
-                      )}
+                      <Pill tone={statusTone[order.status]} className="justify-center">
+                        {order.status}
+                      </Pill>
                     </td>
                     <td className="whitespace-nowrap px-6 py-4 text-right font-semibold tabular-nums text-on-surface">
                       {formatNumber(order.total)}
@@ -330,10 +328,11 @@ export default function OrdersView({ data }: { data: AdminView }) {
                       <Tooltip content="View order details & status">
                         <button
                           type="button"
+                          aria-label={`View details for order ${order.reference}`}
                           onClick={() => setSelectedId(order.id)}
-                          className="cursor-pointer rounded-full bg-surface-container-low px-3.5 py-1.5 text-xs font-semibold text-primary transition-all duration-150 hover:bg-primary hover:text-on-primary hover:shadow-xs"
+                          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-primary"
                         >
-                          Details
+                          <MoreHorizontal size={18} />
                         </button>
                       </Tooltip>
                     </td>

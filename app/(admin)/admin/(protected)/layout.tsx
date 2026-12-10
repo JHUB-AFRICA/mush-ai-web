@@ -31,7 +31,7 @@ export default async function ProtectedAdminLayout({
         category: "order" as const,
         title: `Pending order ${order.reference}`,
         description: `${order.customerName} · ${formatKsh(order.total)} awaiting payment`,
-        href: "/admin/orders",
+        href: `/admin/orders?order=${encodeURIComponent(order.id)}`,
         timestamp: order.createdAt,
         meta: { reference: order.reference },
       })),
@@ -44,7 +44,7 @@ export default async function ProtectedAdminLayout({
         category: "message" as const,
         title: `Message from ${message.name}`,
         description: message.subject,
-        href: "/admin/messages",
+        href: `/admin/messages?message=${encodeURIComponent(message.id)}`,
         timestamp: message.createdAt,
       })),
     ...store.products
