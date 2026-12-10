@@ -4,8 +4,8 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import {
-  AlertTriangle,
   Ban,
+  Eye,
   FolderPlus,
   ImageIcon,
   Link2,
@@ -18,7 +18,7 @@ import {
   UploadCloud,
   X,
 } from "lucide-react";
-import { formatKsh } from "@/lib/format";
+import { formatNumber } from "@/lib/format";
 import { relativeDate } from "@/lib/admin/format";
 import type {
   AdminProduct,
@@ -29,6 +29,7 @@ import type {
 import { useAdminToast } from "./AdminToast";
 import {
   Button,
+  ConfirmDialog,
   EmptyState,
   FilterCard,
   Input,
@@ -36,9 +37,12 @@ import {
   Modal,
   PageHeader,
   Pill,
+  RowActionsMenu,
   Select,
   Tooltip,
 } from "./ui";
+import ProductDetailsModal from "./ProductDetailsModal";
+import { useLiveNow } from "./useLiveNow";
 
 const DEFAULT_CATEGORIES = [
   "Fresh Mushrooms",
@@ -72,12 +76,16 @@ export default function ProductsView({ data }: { data: AdminView }) {
   >("all");
   const [sortAsc, setSortAsc] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [customCategories, setCustomCategories] = useState<string[]>([]);
+  const [outOfStockCandidate, setOutOfStockCandidate] =
+    useState<AdminProduct | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<AdminProduct | null>(
     null,
   );
   const [updating, startUpdating] = useTransition();
+  const liveNow = useLiveNow(30_000);
 
   const categories = useMemo(() => {
     const fromData = data.products.map((p) => p.category);
@@ -110,6 +118,8 @@ export default function ProductsView({ data }: { data: AdminView }) {
 
   const selected =
     data.products.find((product) => product.id === selectedId) ?? null;
+  const viewing =
+    data.products.find((product) => product.id === viewingId) ?? null;
 
   function registerCategory(newCat: string) {
     const clean = newCat.trim();
@@ -119,7 +129,7 @@ export default function ProductsView({ data }: { data: AdminView }) {
     );
   }
 
-  function markOutOfStock(product: AdminProduct) {
+  function confirmMarkOutOfStock(product: AdminProduct) {
     startUpdating(async () => {
       const response = await fetch(`/api/admin/products/${product.id}`, {
         method: "PATCH",
@@ -133,7 +143,25 @@ export default function ProductsView({ data }: { data: AdminView }) {
         toast.error(body?.error ?? "Could not update stock.");
         return;
       }
+      setOutOfStockCandidate(null);
       toast.success(`"${product.name}" marked as Out of Stock.`);
+      router.refresh();
+    });
+  }
+
+  function quickRestock(product: AdminProduct) {
+    startUpdating(async () => {
+      const nextStock = product.stock + 10;
+      const response = await fetch(`/api/admin/products/${product.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stock: nextStock }),
+      });
+      if (!response.ok) {
+        toast.error("Could not restock product.");
+        return;
+      }
+      toast.success(`Restocked "${product.name}" to ${formatNumber(nextStock)} units.`);
       router.refresh();
     });
   }
@@ -152,6 +180,7 @@ export default function ProductsView({ data }: { data: AdminView }) {
       }
       setDeleteCandidate(null);
       if (selectedId === product.id) setSelectedId(null);
+      if (viewingId === product.id) setViewingId(null);
       toast.success(`"${product.name}" was removed from the store.`);
       router.refresh();
     });
@@ -252,16 +281,16 @@ export default function ProductsView({ data }: { data: AdminView }) {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[980px] text-left text-sm">
+            <table className="w-full text-left text-sm">
               <thead className="bg-surface-container-low text-label-sm font-semibold uppercase tracking-wider text-outline">
                 <tr>
-                  <th className="px-6 py-4">PRODUCT</th>
-                  <th className="px-6 py-4">CATEGORY</th>
-                  <th className="px-6 py-4">PRICE</th>
-                  <th className="px-6 py-4">STOCK</th>
-                  <th className="px-6 py-4">STATUS</th>
-                  <th className="px-6 py-4">UPDATED</th>
-                  <th className="px-6 py-4 text-right">ACTIONS</th>
+                  <th className="px-5 py-4">PRODUCT</th>
+                  <th className="hidden px-4 py-4 md:table-cell">CATEGORY</th>
+                  <th className="px-4 py-4 text-right">PRICE (KSh)</th>
+                  <th className="px-4 py-4">STOCK</th>
+                  <th className="hidden px-4 py-4 sm:table-cell">STATUS</th>
+                  <th className="hidden px-4 py-4 xl:table-cell">UPDATED</th>
+                  <th className="px-5 py-4 text-right">ACTIONS</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant/30">
@@ -271,11 +300,20 @@ export default function ProductsView({ data }: { data: AdminView }) {
                   return (
                     <tr
                       key={product.id}
-                      className="group transition-all duration-150 hover:bg-surface-container-low/50"
+                      onClick={() => setViewingId(product.id)}
+                      className="group cursor-pointer transition-all duration-150 hover:bg-surface-container-low/50"
                     >
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3.5">
-                          <span className="relative size-12 shrink-0 overflow-hidden rounded-xl bg-surface-container-low shadow-2xs">
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setViewingId(product.id);
+                            }}
+                            aria-label={`View ${product.name} details`}
+                            className="relative size-11 shrink-0 cursor-pointer overflow-hidden rounded-xl bg-surface-container-low shadow-2xs ring-1 ring-outline-variant/30"
+                          >
                             <Image
                               src={
                                 product.image ||
@@ -283,15 +321,15 @@ export default function ProductsView({ data }: { data: AdminView }) {
                               }
                               alt={product.imageAlt || product.name}
                               fill
-                              sizes="48px"
+                              sizes="44px"
                               className="object-cover transition-transform duration-200 group-hover:scale-105"
                             />
-                          </span>
+                          </button>
                           <div className="min-w-0">
-                            <p className="truncate font-semibold text-on-surface">
+                            <p className="truncate font-semibold text-on-surface transition-colors group-hover:text-primary group-hover:underline">
                               {product.name}
                             </p>
-                            <p className="text-xs text-outline">
+                            <p className="truncate text-xs text-outline">
                               <span className="font-mono">{product.sku}</span>
                               {product.unit ? ` · ${product.unit}` : ""}
                             </p>
@@ -299,17 +337,17 @@ export default function ProductsView({ data }: { data: AdminView }) {
                         </div>
                       </td>
 
-                      <td className="px-6 py-4">
+                      <td className="hidden px-4 py-3.5 md:table-cell">
                         <span className="inline-block whitespace-nowrap rounded-md bg-surface-container-low px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
                           {product.category}
                         </span>
                       </td>
 
-                      <td className="whitespace-nowrap px-6 py-4 font-semibold text-on-surface">
-                        {formatKsh(product.price)}
+                      <td className="whitespace-nowrap px-4 py-3.5 text-right font-semibold tabular-nums text-on-surface">
+                        {formatNumber(product.price)}
                       </td>
 
-                      <td className="px-6 py-4">
+                      <td className="whitespace-nowrap px-4 py-3.5">
                         {isOutOfStock ? (
                           <Pill tone="danger">Out of Stock</Pill>
                         ) : (
@@ -320,12 +358,12 @@ export default function ProductsView({ data }: { data: AdminView }) {
                                 : "forest"
                             }
                           >
-                            {product.stock} Units
+                            {formatNumber(product.stock)} Units
                           </Pill>
                         )}
                       </td>
 
-                      <td className="px-6 py-4">
+                      <td className="hidden whitespace-nowrap px-4 py-3.5 sm:table-cell">
                         <Pill
                           tone={
                             product.status === "active" ? "forest" : "neutral"
@@ -335,49 +373,55 @@ export default function ProductsView({ data }: { data: AdminView }) {
                         </Pill>
                       </td>
 
-                      <td className="whitespace-nowrap px-6 py-4 text-xs text-outline">
-                        {relativeDate(product.createdAt)}
+                      <td className="hidden whitespace-nowrap px-4 py-3.5 text-xs text-outline xl:table-cell">
+                        {relativeDate(product.createdAt, liveNow ?? undefined)}
                       </td>
 
-                      <td className="px-6 py-4 text-right">
-                        <div className="flex items-center justify-end gap-2 text-on-surface-variant">
-                          {!isOutOfStock ? (
-                            <Tooltip content="Mark out of stock">
-                              <button
-                                type="button"
-                                aria-label="Mark out of stock"
-                                disabled={updating}
-                                onClick={() => markOutOfStock(product)}
-                                className="grid size-8 cursor-pointer place-items-center rounded-full bg-surface-container-low text-tertiary transition-all hover:scale-105 hover:bg-tertiary-fixed hover:text-tertiary"
-                              >
-                                <Ban size={14} />
-                              </button>
-                            </Tooltip>
-                          ) : null}
-
-                          <Tooltip content="Edit product">
-                            <button
-                              type="button"
-                              aria-label="Edit product"
-                              onClick={() => setSelectedId(product.id)}
-                              className="grid size-8 cursor-pointer place-items-center rounded-full bg-surface-container-low text-on-surface transition-all hover:scale-105 hover:bg-surface-container"
-                            >
-                              <Pencil size={14} />
-                            </button>
-                          </Tooltip>
-
-                          <Tooltip content="Delete product">
-                            <button
-                              type="button"
-                              aria-label="Delete product"
-                              disabled={updating}
-                              onClick={() => setDeleteCandidate(product)}
-                              className="grid size-8 cursor-pointer place-items-center rounded-full bg-surface-container-low text-outline transition-all hover:scale-105 hover:bg-error-container hover:text-error"
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </Tooltip>
-                        </div>
+                      <td
+                        className="px-5 py-3.5 text-right"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <RowActionsMenu
+                          label={`Actions for ${product.name}`}
+                          items={[
+                            {
+                              label: "View details",
+                              icon: Eye,
+                              onClick: () => setViewingId(product.id),
+                            },
+                            {
+                              label: "Edit product",
+                              icon: Pencil,
+                              onClick: () => setSelectedId(product.id),
+                            },
+                            ...(!isOutOfStock
+                              ? [
+                                  {
+                                    label: "Mark out of stock",
+                                    icon: Ban,
+                                    tone: "warning" as const,
+                                    disabled: updating,
+                                    onClick: () =>
+                                      setOutOfStockCandidate(product),
+                                  },
+                                ]
+                              : [
+                                  {
+                                    label: "Restock (+10 units)",
+                                    icon: Plus,
+                                    disabled: updating,
+                                    onClick: () => quickRestock(product),
+                                  },
+                                ]),
+                            {
+                              label: "Delete product",
+                              icon: Trash2,
+                              tone: "danger" as const,
+                              disabled: updating,
+                              onClick: () => setDeleteCandidate(product),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   );
@@ -430,50 +474,76 @@ export default function ProductsView({ data }: { data: AdminView }) {
         />
       ) : null}
 
+      {/* View Product Details Modal */}
+      <ProductDetailsModal
+        product={viewing}
+        lowStockThreshold={data.settings.lowStockThreshold}
+        onClose={() => setViewingId(null)}
+        onEdit={(product) => {
+          setViewingId(null);
+          setSelectedId(product.id);
+        }}
+        onMarkOutOfStock={(product) => {
+          setViewingId(null);
+          setOutOfStockCandidate(product);
+        }}
+        onDelete={(product) => {
+          setViewingId(null);
+          setDeleteCandidate(product);
+        }}
+        busy={updating}
+      />
+
+      {/* Mark Out of Stock Confirmation */}
+      <ConfirmDialog
+        open={Boolean(outOfStockCandidate)}
+        onClose={() => setOutOfStockCandidate(null)}
+        onConfirm={() => {
+          if (outOfStockCandidate) confirmMarkOutOfStock(outOfStockCandidate);
+        }}
+        tone="warning"
+        title="Mark Product Out of Stock"
+        description={
+          outOfStockCandidate ? (
+            <>
+              Set stock for{" "}
+              <strong className="text-on-surface">
+                &quot;{outOfStockCandidate.name}&quot;
+              </strong>{" "}
+              to <strong className="text-on-surface">0 units</strong>? Customers
+              will not be able to add this item to their cart until you restock
+              it.
+            </>
+          ) : null
+        }
+        confirmLabel={updating ? "Updating…" : "Yes, Mark Out of Stock"}
+        busy={updating}
+      />
+
       {/* Delete Confirmation */}
-      <Modal
+      <ConfirmDialog
         open={Boolean(deleteCandidate)}
         onClose={() => setDeleteCandidate(null)}
+        onConfirm={() => {
+          if (deleteCandidate) confirmDelete(deleteCandidate);
+        }}
+        tone="danger"
         title="Confirm Removal"
-        width="max-w-md"
-      >
-        {deleteCandidate ? (
-          <div className="space-y-4">
-            <div className="flex items-start gap-3 rounded-lg border border-error/20 bg-error-container/40 p-4 text-on-surface">
-              <AlertTriangle className="mt-0.5 size-5 shrink-0 text-error" />
-              <div className="text-body-sm">
-                <p className="font-semibold text-on-surface">
-                  Are you sure you want to remove &quot;{deleteCandidate.name}
-                  &quot;?
-                </p>
-                <p className="mt-1 text-on-surface-variant">
-                  This action cannot be undone. The item will be permanently
-                  removed from the catalogue and live store.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 border-t border-outline-variant/60 pt-4">
-              <Button
-                variant="ghost"
-                onClick={() => setDeleteCandidate(null)}
-                disabled={updating}
-                className="cursor-pointer"
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="danger"
-                disabled={updating}
-                onClick={() => confirmDelete(deleteCandidate)}
-                className="cursor-pointer"
-              >
-                {updating ? "Removing…" : "Yes, Remove Item"}
-              </Button>
-            </div>
-          </div>
-        ) : null}
-      </Modal>
+        description={
+          deleteCandidate ? (
+            <>
+              Are you sure you want to permanently remove{" "}
+              <strong className="text-on-surface">
+                &quot;{deleteCandidate.name}&quot;
+              </strong>
+              ? This action cannot be undone and will remove the item from the
+              catalogue and live store.
+            </>
+          ) : null
+        }
+        confirmLabel={updating ? "Removing…" : "Yes, Remove Item"}
+        busy={updating}
+      />
     </>
   );
 }

@@ -174,9 +174,14 @@ export type AdminView = Omit<AdminStore, "admin" | "invitedAdmins" | "newsletter
 
 export type AdminNotification = {
   id: string;
+  targetId: string;
   category: "order" | "message" | "stock" | "cart";
   title: string;
   description: string;
   href: string;
   timestamp: string;
+  meta?: {
+    stock?: number;
+    reference?: string;
+  };
 };
