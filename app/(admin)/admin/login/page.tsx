@@ -2,9 +2,30 @@ import { redirect } from "next/navigation";
 import AdminLoginForm from "@/components/admin/AdminLoginForm";
 import { getAdminSession } from "@/lib/admin/auth";
 
-export default async function AdminLoginPage() {
+export const dynamic = "force-dynamic";
+
+function sanitizeNextPath(raw: string | string[] | undefined): string {
+  const candidate = Array.isArray(raw) ? raw[0] : raw;
+  if (
+    typeof candidate === "string" &&
+    candidate.startsWith("/admin") &&
+    !candidate.startsWith("//") &&
+    !candidate.startsWith("/admin/login")
+  ) {
+    return candidate;
+  }
+  return "/admin";
+}
+
+export default async function AdminLoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const nextPath = sanitizeNextPath(params.next);
   const session = await getAdminSession();
-  if (session) redirect("/admin");
+  if (session) redirect(nextPath);
 
   const isDev = process.env.NODE_ENV !== "production";
   return (
@@ -13,6 +34,7 @@ export default async function AdminLoginPage() {
       demoPassword={
         isDev ? (process.env.ADMIN_PASSWORD ?? "Smartmushroom123!") : undefined
       }
+      nextPath={nextPath}
     />
   );
 }

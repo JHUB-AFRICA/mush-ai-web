@@ -1,36 +1,17 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { hashPassword, verifyPassword } from "./password";
+import {
+  ADMIN_SESSION_COOKIE,
+  signAdminSessionToken,
+  verifyAdminSessionToken,
+} from "./session-token";
 import { mutateStore, readStore } from "./store";
 import type { AdminRole } from "./types";
-
-const COOKIE_NAME = "smartmush_admin_session";
-const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
-const SESSION_PAYLOAD = "admin";
 
 export type AdminSession = {
   email: string;
   role: AdminRole;
 };
-
-function sessionSecret(): string {
-  const secret = process.env.ADMIN_SESSION_SECRET;
-  if (secret) return secret;
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("ADMIN_SESSION_SECRET must be set in production");
-  }
-  return "smartmushroom-local-admin-session-secret-change-me";
-}
-
-function sign(value: string): string {
-  return createHmac("sha256", sessionSecret()).update(value).digest("base64url");
-}
-
-function safeEqual(a: string, b: string): boolean {
-  const left = Buffer.from(a);
-  const right = Buffer.from(b);
-  return left.length === right.length && timingSafeEqual(left, right);
-}
 
 /**
  * Verifies login credentials against the primary owner admin AND invited admins.
@@ -65,75 +46,52 @@ export async function createAdminSession(identity?: AdminSession): Promise<void>
     email: store.admin.email,
     role: "owner",
   };
-  const expiresAt = Date.now() + SESSION_MAX_AGE * 1000;
-  const payload = Buffer.from(
-    JSON.stringify({
-      sub: SESSION_PAYLOAD,
-      email: target.email,
-      role: target.role,
-      exp: expiresAt,
-    }),
-  ).toString("base64url");
-  const token = `${payload}.${sign(payload)}`;
+  const token = signAdminSessionToken(target);
 
   const cookieStore = await cookies();
-  cookieStore.set(COOKIE_NAME, token, {
+  // Browser session cookie (no maxAge) so closing the browser ends the admin session;
+  // server-side token expiry enforces an 8-hour ceiling regardless.
+  cookieStore.set(ADMIN_SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: SESSION_MAX_AGE,
   });
 }
 
 export async function getAdminSession(): Promise<AdminSession | null> {
-  const token = (await cookies()).get(COOKIE_NAME)?.value;
-  if (!token) return null;
-
-  const [payload, signature] = token.split(".");
-  if (!payload || !signature || !safeEqual(signature, sign(payload))) {
-    return null;
-  }
-
-  let parsed: {
-    sub?: string;
-    email?: string;
-    role?: AdminRole;
-    exp?: number;
-  };
-
-  try {
-    parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-    if (
-      parsed.sub !== SESSION_PAYLOAD ||
-      !parsed.exp ||
-      parsed.exp < Date.now()
-    ) {
-      return null;
-    }
-  } catch {
-    return null;
-  }
+  const token = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value;
+  const parsed = verifyAdminSessionToken(token);
+  if (!parsed) return null;
 
   const store = await readStore();
 
   // Invited admin session: verify they still exist (immediate revocation on removal)
   if (parsed.role === "invited") {
-    const email = parsed.email?.toLowerCase();
     const stillActive = (store.invitedAdmins ?? []).find(
-      (entry) => entry.email.toLowerCase() === email,
+      (entry) => entry.email.toLowerCase() === parsed.email,
     );
     if (!stillActive) return null;
     return { email: stillActive.email, role: "invited" };
   }
 
-  // Primary owner admin (also backward-compatible with older cookies lacking `role`)
+  // Primary owner admin: require strict email match with current owner account
+  if (parsed.email !== store.admin.email.toLowerCase()) {
+    return null;
+  }
+
   return { email: store.admin.email, role: "owner" };
 }
 
 export async function clearAdminSession(): Promise<void> {
   const cookieStore = await cookies();
-  cookieStore.delete(COOKIE_NAME);
+  cookieStore.set(ADMIN_SESSION_COOKIE, "", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
 }
 
 export async function updateAdminCredentials(input: {

@@ -337,8 +337,7 @@ export default function AdminShell({
     startSigningOut(async () => {
       await fetch("/api/admin/auth/logout", { method: "POST" });
       toast.info("Signed out of the admin console.");
-      router.push("/admin/login");
-      router.refresh();
+      window.location.replace("/admin/login");
     });
   }
 
@@ -534,16 +533,9 @@ export default function AdminShell({
                 {notificationsOpen ? (
                   <div className="absolute right-0 z-30 mt-2.5 w-[calc(100vw-2rem)] max-w-sm overflow-hidden rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-[0_12px_40px_rgba(5,45,22,0.12)] sm:w-[410px]">
                     <div className="flex items-center justify-between border-b border-outline-variant/40 px-4 py-3.5">
-                      <div className="flex items-center gap-2">
-                        <p className="font-headline text-sm font-bold text-on-surface">
-                          Notifications
-                        </p>
-                        {unreadNotificationCount > 0 ? (
-                          <span className="rounded-full bg-primary-fixed px-2 py-0.5 text-[11px] font-bold tabular-nums text-on-primary-fixed">
-                            {capBadgeCount(unreadNotificationCount, MAX_SIDEBAR_BADGE)} new
-                          </span>
-                        ) : null}
-                      </div>
+                      <p className="font-headline text-sm font-bold text-on-surface">
+                        Notifications
+                      </p>
                       {unreadNotificationCount > 0 ? (
                         <button
                           type="button"
@@ -735,21 +727,6 @@ export default function AdminShell({
                           );
                         })
                       )}
-                    </div>
-
-                    <div className="flex items-center justify-between border-t border-outline-variant/40 bg-surface-container-low/40 px-4 py-2.5 text-xs">
-                      <span className="text-[11px] text-outline">
-                        {filteredNotifications.length > MAX_VISIBLE_NOTIFICATIONS
-                          ? `Showing latest ${MAX_VISIBLE_NOTIFICATIONS} of ${filteredNotifications.length}`
-                          : `${filteredNotifications.length} item${filteredNotifications.length === 1 ? "" : "s"}`}
-                      </span>
-                      <Link
-                        href="/admin"
-                        onClick={() => setNotificationsOpen(false)}
-                        className="font-semibold text-primary hover:underline"
-                      >
-                        Dashboard overview
-                      </Link>
                     </div>
                   </div>
                 ) : null}

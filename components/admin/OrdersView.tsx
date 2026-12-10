@@ -313,9 +313,15 @@ export default function OrdersView({ data }: { data: AdminView }) {
                       </p>
                     </td>
                     <td className="whitespace-nowrap px-6 py-4 text-center align-middle">
-                      <Pill tone={statusTone[order.status]} className="justify-center">
-                        {order.status}
-                      </Pill>
+                      {order.status === "pending" ? (
+                        <span className="text-label-sm font-semibold capitalize text-secondary">
+                          {order.status}
+                        </span>
+                      ) : (
+                        <Pill tone={statusTone[order.status]} className="justify-center">
+                          {order.status}
+                        </Pill>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-6 py-4 text-right font-semibold tabular-nums text-on-surface">
                       {formatNumber(order.total)}
