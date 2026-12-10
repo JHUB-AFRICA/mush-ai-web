@@ -13,10 +13,12 @@ import CustomSelect, { type SelectOption } from "@/components/ui/CustomSelect";
 export function Tooltip({
   content,
   side = "top",
+  className = "inline-flex items-center",
   children,
 }: {
   content?: string | null;
   side?: "top" | "bottom" | "right" | "left";
+  className?: string;
   children: React.ReactNode;
 }) {
   const tooltipId = useId();
@@ -36,25 +38,31 @@ export function Tooltip({
     const gap = 8;
     let placement = side;
 
-    if (placement === "top" && rect.top < 48) {
+    if (placement === "top" && rect.top < 72) {
       placement = "bottom";
     } else if (
       placement === "bottom" &&
-      window.innerHeight - rect.bottom < 48
+      window.innerHeight - rect.bottom < 72
     ) {
       placement = "top";
     }
 
+    const horizontalMargin = 140;
+    const clampedCenterX = Math.min(
+      Math.max(rect.left + rect.width / 2, horizontalMargin),
+      Math.max(horizontalMargin, window.innerWidth - horizontalMargin),
+    );
+
     if (placement === "top") {
       setCoords({
         top: rect.top - gap,
-        left: rect.left + rect.width / 2,
+        left: clampedCenterX,
         placement,
       });
     } else if (placement === "bottom") {
       setCoords({
         top: rect.bottom + gap,
-        left: rect.left + rect.width / 2,
+        left: clampedCenterX,
         placement,
       });
     } else if (placement === "right") {
@@ -136,7 +144,7 @@ export function Tooltip({
         onBlur={hide}
         onMouseDown={hide}
         aria-describedby={open ? tooltipId : undefined}
-        className="inline-flex items-center"
+        className={className}
       >
         {children}
       </span>
@@ -148,7 +156,7 @@ export function Tooltip({
               style={{ top: coords.top, left: coords.left }}
               className={`pointer-events-none fixed z-[110] ${transformClass}`}
             >
-              <div className="relative max-w-[240px] rounded-xl border border-white/10 bg-primary px-3 py-1.5 text-center text-xs font-medium leading-snug text-on-primary shadow-[0_10px_28px_rgba(5,45,22,0.26)]">
+              <div className="relative max-w-[260px] rounded-xl border border-white/10 bg-primary px-3 py-2 text-center text-xs font-medium leading-snug text-on-primary shadow-[0_10px_28px_rgba(5,45,22,0.26)]">
                 <span className="relative z-10">{content}</span>
                 <span
                   aria-hidden="true"

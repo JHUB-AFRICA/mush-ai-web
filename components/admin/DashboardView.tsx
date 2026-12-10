@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock3,
+  Info,
   MessageSquare,
   Package,
 } from "lucide-react";
@@ -16,7 +17,7 @@ import { formatKsh, formatNumber } from "@/lib/format";
 import { relativeDate } from "@/lib/admin/format";
 import { getDashboardMetrics } from "@/lib/admin/metrics";
 import type { AdminProduct, AdminView } from "@/lib/admin/types";
-import { Card, Pill, SectionTitle } from "./ui";
+import { Card, Pill, SectionTitle, Tooltip } from "./ui";
 import ProductDetailsModal from "./ProductDetailsModal";
 import { useLiveNow } from "./useLiveNow";
 
@@ -33,6 +34,7 @@ type SummaryMetric = {
   label: string;
   value: string;
   hint: string;
+  tooltip: string;
   href: string;
   accent?: "primary" | "default";
 };
@@ -73,6 +75,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
     SummaryTab,
     {
       label: string;
+      tooltip: string;
       subtitle: string;
       note: string;
       href: string;
@@ -82,6 +85,8 @@ export default function DashboardView({ data }: { data: AdminView }) {
   > = {
     sales: {
       label: "Sales",
+      tooltip:
+        "Track paid M-Pesa revenue, average order value, pending payments, and total order count.",
       subtitle: "Revenue and checkout performance from paid orders",
       note: "M-Pesa reconciliation is active across all storefront orders",
       href: "/admin/orders",
@@ -91,6 +96,8 @@ export default function DashboardView({ data }: { data: AdminView }) {
           label: "Paid revenue",
           value: formatKsh(metrics.revenue),
           hint: `${formatNumber(metrics.paidOrders)} completed checkouts`,
+          tooltip:
+            "Total KSh collected from orders with confirmed payment. Click to view paid orders.",
           href: "/admin/orders?status=paid",
           accent: "primary",
         },
@@ -98,24 +105,32 @@ export default function DashboardView({ data }: { data: AdminView }) {
           label: "Average order value",
           value: formatKsh(metrics.averageOrder),
           hint: "Across paid orders",
+          tooltip:
+            "Paid revenue divided by the number of completed paid orders. Click to inspect paid orders.",
           href: "/admin/orders?status=paid",
         },
         {
           label: "Awaiting payment",
           value: formatNumber(metrics.pending),
           hint: "Orders pending settlement",
+          tooltip:
+            "Orders initiated at checkout that have not yet completed M-Pesa confirmation. Click to follow up.",
           href: "/admin/orders?status=pending",
         },
         {
           label: "Total orders",
           value: formatNumber(data.orders.length),
           hint: "Recorded in store history",
+          tooltip:
+            "All storefront orders across paid, pending, failed, and cancelled states. Click to view all orders.",
           href: "/admin/orders",
         },
       ],
     },
     fulfilment: {
       label: "Fulfilment",
+      tooltip:
+        "Monitor county delivery routes, JKUAT lab pickups, completed orders, and abandoned checkouts.",
       subtitle: "Live breakdown of deliveries, JKUAT lab pickups, and completed orders",
       note: "JKUAT Mushroom Production Unit dispatch queue",
       href: "/admin/orders",
@@ -125,18 +140,24 @@ export default function DashboardView({ data }: { data: AdminView }) {
           label: "Delivery routes",
           value: formatNumber(deliveryOrders),
           hint: "Scheduled for county delivery",
+          tooltip:
+            "Active orders (excluding failed or cancelled) scheduled for county delivery dispatch.",
           href: "/admin/orders?fulfilment=pending_delivery",
         },
         {
           label: "JKUAT lab pickup",
           value: formatNumber(pickupOrders),
           hint: "Ready for on-site collection",
+          tooltip:
+            "Active orders set for customer collection at JHUB / JKUAT Mushroom Production Unit.",
           href: "/admin/orders?fulfilment=pending_pickup",
         },
         {
           label: "Paid & fulfilled",
           value: formatNumber(metrics.paidOrders),
           hint: "Settled customer orders",
+          tooltip:
+            "Orders with confirmed payment that are ready for or have completed dispatch.",
           href: "/admin/orders?fulfilment=completed",
           accent: "primary",
         },
@@ -144,12 +165,16 @@ export default function DashboardView({ data }: { data: AdminView }) {
           label: "Abandoned carts",
           value: formatNumber(abandonedCarts.length),
           hint: `${formatKsh(recoverableRevenue)} recoverable`,
+          tooltip:
+            "Pending or failed checkouts that can still be followed up to recover lost sales.",
           href: "/admin/abandoned-carts",
         },
       ],
     },
     customers: {
       label: "Customers",
+      tooltip:
+        "Review registered storefront buyers, active newsletter subscribers, recoverable cart value, and unread messages.",
       subtitle: "Buyer base, newsletter reach, and unfinished checkout sessions",
       note: "Includes direct storefront buyers and active newsletter subscribers",
       href: "/admin/customers",
@@ -159,6 +184,8 @@ export default function DashboardView({ data }: { data: AdminView }) {
           label: "Total customers",
           value: formatNumber(data.customers.length),
           hint: "Registered store buyers",
+          tooltip:
+            "Unique customer profiles created from storefront checkouts. Click to browse the customer directory.",
           href: "/admin/customers",
           accent: "primary",
         },
@@ -166,24 +193,32 @@ export default function DashboardView({ data }: { data: AdminView }) {
           label: "Active subscribers",
           value: formatNumber(activeSubscribers),
           hint: `Out of ${formatNumber(data.subscribers.length)} total sign-ups`,
+          tooltip:
+            "Newsletter contacts currently subscribed to receive updates and farm campaigns.",
           href: "/admin/newsletter",
         },
         {
           label: "Recoverable carts",
           value: formatKsh(recoverableRevenue),
           hint: `${formatNumber(abandonedCarts.length)} unfinished checkouts`,
+          tooltip:
+            "Combined KSh value of pending and failed checkouts eligible for customer follow-up.",
           href: "/admin/abandoned-carts",
         },
         {
           label: "Unread inquiries",
           value: formatNumber(metrics.unreadMessages),
           hint: `${formatNumber(data.messages.length)} total inbox threads`,
+          tooltip:
+            "Contact form messages waiting to be read or replied to in the admin inbox.",
           href: "/admin/messages?status=unread",
         },
       ],
     },
     inventory: {
       label: "Inventory",
+      tooltip:
+        "Inspect active shop listings, low-stock alerts, out-of-stock products, and total units sold.",
       subtitle: "Catalogue stock health, active listings, and cumulative units sold",
       note: `Low-stock alert threshold is set to ${formatNumber(data.settings.lowStockThreshold)} units`,
       href: "/admin/products",
@@ -193,6 +228,8 @@ export default function DashboardView({ data }: { data: AdminView }) {
           label: "Active products",
           value: formatNumber(metrics.activeProducts),
           hint: `${formatNumber(data.products.length)} total catalogue items`,
+          tooltip:
+            "Products currently published and visible for purchase on the storefront.",
           href: "/admin/products?status=active",
           accent: "primary",
         },
@@ -200,18 +237,24 @@ export default function DashboardView({ data }: { data: AdminView }) {
           label: "Low-stock items",
           value: formatNumber(metrics.lowStock.length),
           hint: `At or below ${formatNumber(data.settings.lowStockThreshold)} units`,
+          tooltip:
+            `Products with ${formatNumber(data.settings.lowStockThreshold)} or fewer units left in stock that need restocking soon.`,
           href: "/admin/products?status=low_stock",
         },
         {
           label: "Out of stock",
           value: formatNumber(outOfStockCount),
           hint: "Unavailable on storefront",
+          tooltip:
+            "Catalogue items currently at 0 units in stock and blocked from checkout until restocked.",
           href: "/admin/products?status=out_of_stock",
         },
         {
           label: "Units fulfilled",
           value: formatNumber(totalUnitsSold),
           hint: "Total product units sold",
+          tooltip:
+            "Cumulative quantity of individual product units sold across the entire catalogue.",
           href: "/admin/products",
         },
       ],
@@ -417,19 +460,24 @@ export default function DashboardView({ data }: { data: AdminView }) {
             {(Object.keys(summarySections) as SummaryTab[]).map((key) => {
               const active = summaryTab === key;
               return (
-                <button
+                <Tooltip
                   key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setSummaryTab(key)}
-                  className={`cursor-pointer rounded-lg px-3.5 py-2 text-xs font-semibold transition-all duration-150 ${active
-                    ? "bg-primary text-on-primary shadow-xs"
-                    : "text-on-surface-variant hover:bg-surface-container/60 hover:text-on-surface"
-                    }`}
+                  content={summarySections[key].tooltip}
+                  side="top"
                 >
-                  {summarySections[key].label}
-                </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setSummaryTab(key)}
+                    className={`cursor-pointer rounded-lg px-3.5 py-2 text-xs font-semibold transition-all duration-150 ${active
+                      ? "bg-primary text-on-primary shadow-xs"
+                      : "text-on-surface-variant hover:bg-surface-container/60 hover:text-on-surface"
+                      }`}
+                  >
+                    {summarySections[key].label}
+                  </button>
+                </Tooltip>
               );
             })}
           </div>
@@ -438,31 +486,42 @@ export default function DashboardView({ data }: { data: AdminView }) {
         <div className="p-6">
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {activeSummary.items.map((item) => (
-              <Link
+              <Tooltip
                 key={item.label}
-                href={item.href}
-                className="group block rounded-2xl border border-transparent bg-surface-container-low/75 p-5 transition-all duration-150 hover:-translate-y-0.5 hover:border-primary/25 hover:bg-surface-container-low hover:shadow-xs"
+                content={item.tooltip}
+                side="top"
+                className="block h-full"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-outline transition-colors group-hover:text-primary">
-                    {item.label}
-                  </p>
-                  <ArrowUpRight
-                    size={15}
-                    aria-hidden="true"
-                    className="shrink-0 text-outline/60 transition-all duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary"
-                  />
-                </div>
-                <p
-                  className={`mt-2.5 font-headline text-2xl font-bold tracking-tight tabular-nums sm:text-3xl ${item.accent === "primary" ? "text-primary" : "text-on-surface"
-                    }`}
+                <Link
+                  href={item.href}
+                  className="group block h-full rounded-2xl border border-transparent bg-surface-container-low/75 p-5 transition-all duration-150 hover:-translate-y-0.5 hover:border-primary/25 hover:bg-surface-container-low hover:shadow-xs"
                 >
-                  {item.value}
-                </p>
-                <p className="mt-1.5 text-xs font-medium text-on-surface-variant/85">
-                  {item.hint}
-                </p>
-              </Link>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-outline transition-colors group-hover:text-primary">
+                      {item.label}
+                      <Info
+                        size={13}
+                        aria-hidden="true"
+                        className="shrink-0 text-outline/60 transition-colors group-hover:text-primary"
+                      />
+                    </span>
+                    <ArrowUpRight
+                      size={15}
+                      aria-hidden="true"
+                      className="shrink-0 text-outline/60 transition-all duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary"
+                    />
+                  </div>
+                  <p
+                    className={`mt-2.5 font-headline text-2xl font-bold tracking-tight tabular-nums sm:text-3xl ${item.accent === "primary" ? "text-primary" : "text-on-surface"
+                      }`}
+                  >
+                    {item.value}
+                  </p>
+                  <p className="mt-1.5 text-xs font-medium text-on-surface-variant/85">
+                    {item.hint}
+                  </p>
+                </Link>
+              </Tooltip>
             ))}
           </div>
 

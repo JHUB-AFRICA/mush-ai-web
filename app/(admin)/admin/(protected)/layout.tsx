@@ -5,6 +5,8 @@ import { readStore } from "@/lib/admin/store";
 import type { AdminNotification } from "@/lib/admin/types";
 import { formatKsh } from "@/lib/format";
 
+export const dynamic = "force-dynamic";
+
 export default async function ProtectedAdminLayout({
   children,
 }: {

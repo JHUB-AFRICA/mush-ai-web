@@ -337,8 +337,7 @@ export default function AdminShell({
     startSigningOut(async () => {
       await fetch("/api/admin/auth/logout", { method: "POST" });
       toast.info("Signed out of the admin console.");
-      router.push("/admin/login");
-      router.refresh();
+      window.location.replace("/admin/login");
     });
   }
 

@@ -10,9 +10,11 @@ import { Button, Input, Label } from "./ui";
 
 export default function AdminLoginForm({
   demoEmail,
+  nextPath = "/admin",
 }: {
   demoEmail: string;
   demoPassword?: string;
+  nextPath?: string;
 }) {
   const router = useRouter();
   const toast = useAdminToast();
@@ -44,7 +46,7 @@ export default function AdminLoginForm({
         "Welcome back, Admin!",
         `Signed in as ${email.trim().toLowerCase()}.`,
       );
-      router.replace("/admin");
+      router.replace(nextPath);
       router.refresh();
     } catch {
       toast.error("Could not reach the server. Please try again.");
