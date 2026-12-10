@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
 import { AlertTriangle, ArrowDown, ArrowUp, MoreHorizontal, X } from "lucide-react";
+import CustomSelect, { type SelectOption } from "@/components/ui/CustomSelect";
 
 /**
  * Tooltip: Smooth portal-rendered tooltip styled in SmartMushroom's forest palette.
@@ -438,18 +439,81 @@ export function Input({
   );
 }
 
+function extractSelectOptions(children: React.ReactNode): SelectOption[] {
+  const options: SelectOption[] = [];
+  React.Children.forEach(children, (child) => {
+    if (!React.isValidElement(child)) return;
+    if (child.type === React.Fragment) {
+      const fragmentProps = child.props as { children?: React.ReactNode };
+      options.push(...extractSelectOptions(fragmentProps.children));
+      return;
+    }
+    if (child.type === "option") {
+      const optProps = child.props as {
+        value?: string | number;
+        disabled?: boolean;
+        children?: React.ReactNode;
+      };
+      const label =
+        typeof optProps.children === "string" ||
+        typeof optProps.children === "number"
+          ? String(optProps.children)
+          : Array.isArray(optProps.children)
+            ? optProps.children.join("")
+            : String(optProps.value ?? "");
+      options.push({
+        value: String(optProps.value ?? label),
+        label,
+        disabled: Boolean(optProps.disabled),
+      });
+    }
+  });
+  return options;
+}
+
 export function Select({
   className = "",
   children,
-  ...props
+  value,
+  defaultValue,
+  onChange,
+  onBlur,
+  disabled,
+  id,
+  name,
+  "aria-label": ariaLabel,
 }: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  const options = extractSelectOptions(children);
+  const currentValue = String(value ?? defaultValue ?? options[0]?.value ?? "");
+
   return (
-    <select
-      {...props}
-      className={`h-10 w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-body-sm text-on-surface outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary ${className}`}
-    >
-      {children}
-    </select>
+    <CustomSelect
+      id={id}
+      name={name}
+      value={currentValue}
+      options={options}
+      disabled={disabled}
+      ariaLabel={ariaLabel}
+      className={className}
+      onChange={(nextValue) => {
+        if (!onChange) return;
+        const synthetic = {
+          target: { value: nextValue, name: name ?? "" },
+          currentTarget: { value: nextValue, name: name ?? "" },
+        } as unknown as React.ChangeEvent<HTMLSelectElement>;
+        onChange(synthetic);
+      }}
+      onBlur={
+        onBlur
+          ? () => {
+              const synthetic = {
+                target: { value: currentValue, name: name ?? "" },
+              } as unknown as React.FocusEvent<HTMLSelectElement>;
+              onBlur(synthetic);
+            }
+          : undefined
+      }
+    />
   );
 }
 

@@ -103,6 +103,7 @@ export async function PATCH(
       if (imageAlt !== null) target.imageAlt = imageAlt;
       if (features !== null) target.features = features;
       if (specs !== null) target.specs = specs;
+      target.updatedAt = new Date().toISOString();
       return target;
     });
 

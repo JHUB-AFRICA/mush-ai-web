@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import CustomSelect from "@/components/ui/CustomSelect";
 import { contactFormSchema, extractFieldErrors } from "@/lib/schemas";
 
 const TOPICS = [
@@ -173,34 +173,21 @@ export default function ContactForm() {
           >
             Subject <span className="text-secondary-fixed">*</span>
           </label>
-          <div className="relative">
-            <select
-              id="subject"
-              name="subject"
-              required
-              value={values.subject}
-              onChange={(e) => handleChange("subject", e.target.value)}
-              onBlur={() => handleBlur("subject")}
-              aria-invalid={Boolean(touched.subject && fieldErrors.subject)}
-              className={`${inputClass("subject")} appearance-none pr-10 ${
-                !values.subject ? "text-white/55" : ""
-              }`}
-            >
-              <option value="" disabled className="bg-primary text-white/70">
-                Select a topic
-              </option>
-              {TOPICS.map((topic) => (
-                <option key={topic} value={topic} className="bg-primary text-white">
-                  {topic}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              size={18}
-              aria-hidden="true"
-              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-white/75"
-            />
-          </div>
+          <CustomSelect
+            id="subject"
+            name="subject"
+            variant="glass"
+            value={values.subject}
+            placeholder="Select a topic"
+            invalid={Boolean(touched.subject && fieldErrors.subject)}
+            options={TOPICS.map((topic) => ({ value: topic, label: topic }))}
+            onChange={(nextSubject) => {
+              handleChange("subject", nextSubject);
+              setTouched((prev) => ({ ...prev, subject: true }));
+              validateField("subject", { ...values, subject: nextSubject });
+            }}
+            onBlur={() => handleBlur("subject")}
+          />
           {touched.subject && fieldErrors.subject && (
             <p className="mt-1.5 text-xs font-medium text-error-container">
               {fieldErrors.subject}

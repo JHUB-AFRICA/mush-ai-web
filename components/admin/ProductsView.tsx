@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   Ban,
   Eye,
@@ -72,7 +72,7 @@ export default function ProductsView({ data }: { data: AdminView }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [statusFilter, setStatusFilter] = useState<
-    "all" | ProductStatus | "out_of_stock"
+    "all" | ProductStatus | "out_of_stock" | "low_stock"
   >("all");
   const [sortAsc, setSortAsc] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -86,6 +86,30 @@ export default function ProductsView({ data }: { data: AdminView }) {
   );
   const [updating, startUpdating] = useTransition();
   const liveNow = useLiveNow(30_000);
+
+  // Sync deep-links from Dashboard (?product=<id>, ?edit=<id>, ?status=<status>)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const productParam = params.get("product");
+    const editParam = params.get("edit");
+    const statusParam = params.get("status");
+
+    queueMicrotask(() => {
+      if (productParam && data.products.some((p) => p.id === productParam)) {
+        setViewingId(productParam);
+      } else if (editParam && data.products.some((p) => p.id === editParam)) {
+        setSelectedId(editParam);
+      }
+      if (
+        statusParam === "active" ||
+        statusParam === "draft" ||
+        statusParam === "out_of_stock" ||
+        statusParam === "low_stock"
+      ) {
+        setStatusFilter(statusParam);
+      }
+    });
+  }, [data.products]);
 
   const categories = useMemo(() => {
     const fromData = data.products.map((p) => p.category);
@@ -101,6 +125,9 @@ export default function ProductsView({ data }: { data: AdminView }) {
       .filter((product) => {
         if (statusFilter === "all") return true;
         if (statusFilter === "out_of_stock") return product.stock === 0;
+        if (statusFilter === "low_stock") {
+          return product.stock <= data.settings.lowStockThreshold;
+        }
         return product.status === statusFilter;
       })
       .filter((product) =>
@@ -114,7 +141,7 @@ export default function ProductsView({ data }: { data: AdminView }) {
         const diff = a.name.localeCompare(b.name);
         return sortAsc ? diff : -diff;
       });
-  }, [data.products, query, category, statusFilter, sortAsc]);
+  }, [data.products, data.settings.lowStockThreshold, query, category, statusFilter, sortAsc]);
 
   const selected =
     data.products.find((product) => product.id === selectedId) ?? null;
@@ -254,13 +281,18 @@ export default function ProductsView({ data }: { data: AdminView }) {
               value={statusFilter}
               onChange={(e) =>
                 setStatusFilter(
-                  e.target.value as "all" | ProductStatus | "out_of_stock",
+                  e.target.value as
+                    | "all"
+                    | ProductStatus
+                    | "out_of_stock"
+                    | "low_stock",
                 )
               }
             >
               <option value="all">All statuses</option>
               <option value="active">Active (Live on store)</option>
               <option value="draft">Draft (Hidden)</option>
+              <option value="low_stock">Low Stock</option>
               <option value="out_of_stock">Out of Stock</option>
             </Select>
           </div>
@@ -374,7 +406,10 @@ export default function ProductsView({ data }: { data: AdminView }) {
                       </td>
 
                       <td className="hidden whitespace-nowrap px-4 py-3.5 text-xs text-outline xl:table-cell">
-                        {relativeDate(product.createdAt, liveNow ?? undefined)}
+                        {relativeDate(
+                          product.updatedAt || product.createdAt,
+                          liveNow ?? undefined,
+                        )}
                       </td>
 
                       <td

@@ -4,9 +4,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { Ban, Check, ExternalLink, Package, Pencil, Trash2 } from "lucide-react";
 import { formatKsh, formatNumber } from "@/lib/format";
-import { formatDate } from "@/lib/admin/format";
+import { formatDate, relativeDate } from "@/lib/admin/format";
 import type { AdminProduct } from "@/lib/admin/types";
 import { Button, Modal, Pill } from "./ui";
+import { useLiveNow } from "./useLiveNow";
 
 export default function ProductDetailsModal({
   product,
@@ -25,6 +26,7 @@ export default function ProductDetailsModal({
   onDelete?: (product: AdminProduct) => void;
   busy?: boolean;
 }) {
+  const liveNow = useLiveNow(30_000);
   if (!product) return null;
 
   const isOutOfStock = product.stock === 0;
@@ -101,10 +103,16 @@ export default function ProductDetailsModal({
               </div>
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-outline">
-                  Added
+                  {product.updatedAt ? "Last Updated" : "Added"}
                 </p>
-                <p className="mt-0.5 text-xs font-semibold text-on-surface">
-                  {formatDate(product.createdAt)}
+                <p
+                  title={formatDate(product.updatedAt || product.createdAt)}
+                  className="mt-0.5 text-xs font-semibold text-on-surface"
+                >
+                  {relativeDate(
+                    product.updatedAt || product.createdAt,
+                    liveNow ?? undefined,
+                  )}
                 </p>
               </div>
             </div>
@@ -196,7 +204,7 @@ export default function ProductDetailsModal({
               </Button>
             ) : (
               <Link
-                href={`/admin/products?edit=${encodeURIComponent(product.id)}`}
+                href={`/admin/products?product=${encodeURIComponent(product.id)}`}
                 onClick={onClose}
                 className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-primary px-3 text-label-sm font-semibold text-on-primary transition-colors hover:bg-primary-container"
               >

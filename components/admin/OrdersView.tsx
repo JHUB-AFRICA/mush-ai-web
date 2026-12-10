@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Search, ShoppingBag } from "lucide-react";
 import { formatKsh, formatNumber } from "@/lib/format";
@@ -44,6 +44,30 @@ export default function OrdersView({ data }: { data: AdminView }) {
   } | null>(null);
   const [updating, startUpdating] = useTransition();
   const liveNow = useLiveNow(30_000);
+
+  // Sync deep-link filters from Dashboard summary cards (?status=, ?fulfilment=)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const statusParam = params.get("status");
+    const fulfilmentParam = params.get("fulfilment");
+    queueMicrotask(() => {
+      if (
+        statusParam === "pending" ||
+        statusParam === "paid" ||
+        statusParam === "failed" ||
+        statusParam === "cancelled"
+      ) {
+        setStatus(statusParam);
+      }
+      if (
+        fulfilmentParam === "pending_delivery" ||
+        fulfilmentParam === "pending_pickup" ||
+        fulfilmentParam === "completed"
+      ) {
+        setFulfilmentTab(fulfilmentParam);
+      }
+    });
+  }, []);
 
   const orders = useMemo(() => {
     const needle = query.trim().toLowerCase();

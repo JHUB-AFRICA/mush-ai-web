@@ -57,8 +57,8 @@ export default async function ProtectedAdminLayout({
         description: `${product.name} · ${
           product.stock === 0 ? "0 units left" : `${product.stock} units left`
         }`,
-        href: "/admin/products",
-        timestamp: product.createdAt,
+        href: `/admin/products?product=${encodeURIComponent(product.id)}`,
+        timestamp: product.updatedAt || product.createdAt,
         meta: { stock: product.stock },
       })),
     ...store.orders

@@ -22,6 +22,7 @@ import type {
   InvitedAdminSummary,
 } from "@/lib/admin/types";
 import { useAdminToast } from "./AdminToast";
+import { useLiveNow } from "./useLiveNow";
 import {
   Button,
   Card,
@@ -64,6 +65,7 @@ export default function SettingsView({
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [removeCandidate, setRemoveCandidate] =
     useState<InvitedAdminSummary | null>(null);
+  const liveNow = useLiveNow(30_000);
 
   function saveSettings() {
     startSaving(async () => {
@@ -544,7 +546,7 @@ export default function SettingsView({
                         </span>
                       </p>
                       <p className="text-xs text-outline">
-                        Invited {relativeDate(member.invitedAt)} by{" "}
+                        Invited {relativeDate(member.invitedAt, liveNow ?? undefined)} by{" "}
                         {member.invitedBy}
                       </p>
                     </div>

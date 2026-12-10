@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import {
   AlertTriangle,
   Archive,
@@ -31,6 +31,7 @@ import {
   Select,
   Tooltip,
 } from "./ui";
+import { useLiveNow } from "./useLiveNow";
 
 export default function MessagesView({ data }: { data: AdminView }) {
   const router = useRouter();
@@ -42,6 +43,18 @@ export default function MessagesView({ data }: { data: AdminView }) {
   const [replyText, setReplyText] = useState("");
   const [deleteCandidate, setDeleteCandidate] = useState<AdminMessage | null>(null);
   const [updating, startUpdating] = useTransition();
+  const liveNow = useLiveNow(30_000);
+
+  useEffect(() => {
+    const statusParam = new URLSearchParams(window.location.search).get("status");
+    if (
+      statusParam === "unread" ||
+      statusParam === "read" ||
+      statusParam === "archived"
+    ) {
+      queueMicrotask(() => setFilter(statusParam));
+    }
+  }, []);
 
   const messages = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -50,8 +63,8 @@ export default function MessagesView({ data }: { data: AdminView }) {
       .filter((message) =>
         needle
           ? `${message.name} ${message.email} ${message.subject} ${message.body} ${message.context ?? ""}`
-              .toLowerCase()
-              .includes(needle)
+            .toLowerCase()
+            .includes(needle)
           : true,
       )
       .sort((a, b) => {
@@ -216,7 +229,7 @@ export default function MessagesView({ data }: { data: AdminView }) {
               description="No messages match the current filter."
             />
           ) : (
-            <div className="max-h-165 divide-y divide-outline-variant/50 overflow-y-auto">
+            <div className="max-h-[660px] divide-y divide-outline-variant/50 overflow-y-auto">
               {messages.map((message) => {
                 const active = message.id === selectedId;
                 const hasReplies = (message.replies?.length ?? 0) > 0;
@@ -234,9 +247,8 @@ export default function MessagesView({ data }: { data: AdminView }) {
                         openMessage(message);
                       }
                     }}
-                    className={`group w-full cursor-pointer px-4 py-3.5 text-left transition-colors ${
-                      active ? "bg-primary-fixed/50" : "hover:bg-surface-container-low/60"
-                    }`}
+                    className={`group w-full cursor-pointer px-4 py-3.5 text-left transition-colors ${active ? "bg-primary-fixed/50" : "hover:bg-surface-container-low/60"
+                      }`}
                   >
                     <div className="flex items-start gap-3">
                       <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-container-high text-label-sm font-semibold text-on-surface">
@@ -248,7 +260,7 @@ export default function MessagesView({ data }: { data: AdminView }) {
                             {message.name}
                           </p>
                           <span className="shrink-0 text-label-sm text-outline">
-                            {relativeDate(message.createdAt)}
+                            {relativeDate(message.createdAt, liveNow ?? undefined)}
                           </span>
                         </div>
                         <p className="truncate text-body-sm font-medium text-on-surface-variant">
@@ -320,7 +332,7 @@ export default function MessagesView({ data }: { data: AdminView }) {
                   href={`mailto:${selected.email}?subject=${encodeURIComponent(
                     `Re: ${selected.subject}`,
                   )}`}
-                  className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-outline-variant bg-surface-container-lowest px-3 font-label-md text-label-sm text-on-surface shadow-2xs transition-all hover:bg-surface-container-low active:scale-[0.98]"
+                  className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-surface-container-lowest px-3 font-label-md text-label-sm text-on-surface shadow-2xs transition-all hover:bg-surface-container-low active:scale-[0.98]"
                 >
                   <Reply size={14} />
                   Open in Mail Client
@@ -366,7 +378,7 @@ export default function MessagesView({ data }: { data: AdminView }) {
                   type="button"
                   disabled={updating}
                   onClick={() => setDeleteCandidate(selected)}
-                  className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-error/35 bg-surface-container-lowest px-3 font-label-md text-label-sm text-error shadow-2xs transition-all hover:border-error/60 hover:bg-error-container/40 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-surface-container-lowest px-3 font-label-md text-label-sm text-error shadow-2xs transition-all hover:border-error/60 hover:bg-error-container/40 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Trash2 size={14} />
                   Delete
@@ -421,8 +433,8 @@ export default function MessagesView({ data }: { data: AdminView }) {
                         {selected.source === "email"
                           ? "Inbound Email"
                           : selected.source === "customer_inquiry"
-                          ? "Order Inquiry"
-                          : "Web Contact"}
+                            ? "Order Inquiry"
+                            : "Web Contact"}
                       </span>
                     ) : null}
                   </div>
@@ -430,7 +442,7 @@ export default function MessagesView({ data }: { data: AdminView }) {
               </div>
 
               {selected.context ? (
-                <div className="mt-4 rounded-xl  bg-primary/5 px-4 py-2.5 text-body-sm text-primary">
+                <div className="mt-4 rounded-xl border border-primary/20 bg-primary/5 px-4 py-2.5 text-body-sm text-primary">
                   <strong className="font-semibold">Context:</strong> {selected.context}
                 </div>
               ) : null}

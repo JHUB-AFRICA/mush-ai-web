@@ -11,6 +11,7 @@ import {
   Info,
 } from "lucide-react";
 import type { ShippingDetails } from "@/lib/checkout";
+import CustomSelect from "@/components/ui/CustomSelect";
 import { validateKenyanPhone, sanitizePhoneInput } from "@/lib/validation";
 import { checkoutShippingSchema, extractFieldErrors } from "@/lib/schemas";
 
@@ -432,23 +433,29 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
                 >
                   County <span className="text-red-600">*</span>
                 </label>
-                <select
+                <CustomSelect
                   id="checkout-county"
                   name="county"
                   value={formData.county}
-                  onChange={handleChange}
+                  placeholder="Select County"
+                  invalid={Boolean(touched.county && errors.county)}
+                  options={counties.map((county) => ({
+                    value: county,
+                    label: county,
+                  }))}
+                  onChange={(nextCounty) => {
+                    const nextData: ShippingDetails = {
+                      ...formData,
+                      county: nextCounty,
+                    };
+                    setFormData(nextData);
+                    setFormBannerError("");
+                    setTouched((prev) => ({ ...prev, county: true }));
+                    validateSingleField("county", nextData);
+                  }}
                   onBlur={() => handleBlur("county")}
-                  required
-                  aria-invalid={Boolean(touched.county && errors.county)}
-                  className={`w-full rounded-xl border bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none transition-colors ${fieldBorder("county")}`}
-                >
-                  <option value="">Select County</option>
-                  {counties.map((county) => (
-                    <option key={county} value={county}>
-                      {county}
-                    </option>
-                  ))}
-                </select>
+                  className="h-[38px] text-sm"
+                />
                 {touched.county && errors.county ? (
                   <p className="mt-1 text-xs text-red-600 flex items-center gap-1 font-medium">
                     <AlertCircle size={13} />
