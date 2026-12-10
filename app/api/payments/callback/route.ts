@@ -45,7 +45,7 @@ function parseDarajaTransactionDate(raw: string | null): string {
  *
  * Webhook called by Safaricom Daraja when the customer completes or cancels
  * the M-Pesa STK prompt. Updates both Postgres (if running) and admin-store.json,
- * then dispatches Africa's Talking SMS + receipt email on success.
+ * then dispatches WhatsApp + receipt email on success.
  */
 export async function POST(request: Request): Promise<Response> {
   try {
@@ -154,7 +154,7 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
 
-    // 3. Send Africa's Talking SMS + Email Receipt once confirmed
+    // 3. Send WhatsApp + Email Receipt once confirmed
     if (isSuccess && confirmedOrder) {
       await dispatchOrderConfirmation(confirmedOrder, requestOrigin);
     }

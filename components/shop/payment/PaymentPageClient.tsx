@@ -126,7 +126,7 @@ export default function PaymentPageClient() {
             setSubmitting(false);
             setMpesaStage("failed");
             setMpesaError(
-              "We haven't received confirmation from Safaricom yet. If you already paid, check your SMS/email or click Retry.",
+              "We haven't received confirmation from Safaricom yet. If you already paid, check your WhatsApp/email or click Retry.",
             );
             return;
           }

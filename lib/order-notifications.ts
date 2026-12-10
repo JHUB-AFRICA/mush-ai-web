@@ -1,14 +1,19 @@
-import { formatKsh } from "@/lib/format";
-import { sendAfricasTalkingSms, type SmsDispatchResult } from "./africastalking";
+import {
+  buildOrderReceiptWhatsAppMessage,
+  buildOrderReceiptWhatsAppUrl,
+  sendWhatsAppReceipt,
+  type WhatsAppDispatchResult,
+} from "./whatsapp";
 import { sendOrderReceiptEmail, type EmailDispatchResult } from "./receipt";
 import { mutateStore } from "./admin/store";
 import type { AdminOrder } from "./admin/types";
 
 export interface OrderConfirmationResult {
-  sms: SmsDispatchResult;
+  whatsapp: WhatsAppDispatchResult;
   email: EmailDispatchResult;
   receiptUrl: string;
   downloadUrl: string;
+  whatsappUrl: string | null;
 }
 
 function isLocalhostUrl(url: string): boolean {
@@ -24,12 +29,8 @@ export function resolvePublicAppUrl(requestOrigin?: string): string {
   return "https://smartmushroom.co.ke";
 }
 
-/**
- * Africa's Talking's gateway WAF rejects SMS bodies containing `localhost` or `127.0.0.1`
- * with HTTP 403 Forbidden. Always use a public HTTPS domain inside SMS links.
- */
-function resolveSmsPublicBaseUrl(requestOrigin?: string): string {
-  const dedicated = process.env.SMS_PUBLIC_URL?.trim();
+function resolveWhatsAppPublicBaseUrl(requestOrigin?: string): string {
+  const dedicated = process.env.WHATSAPP_PUBLIC_URL?.trim();
   if (dedicated && !isLocalhostUrl(dedicated)) {
     return dedicated.replace(/\/$/, "");
   }
@@ -44,55 +45,50 @@ function resolveSmsPublicBaseUrl(requestOrigin?: string): string {
 }
 
 /**
- * Idempotently sends order confirmation SMS (Africa's Talking) and
- * receipt email to the customer once payment succeeds.
+ * Idempotently sends the order confirmation receipt via WhatsApp and email
+ * to the customer once payment succeeds.
  */
 export async function dispatchOrderConfirmation(
   order: AdminOrder,
   requestOrigin?: string,
 ): Promise<OrderConfirmationResult> {
   const appBaseUrl = resolvePublicAppUrl(requestOrigin);
-  const smsBaseUrl = resolveSmsPublicBaseUrl(requestOrigin);
+  const whatsappBaseUrl = resolveWhatsAppPublicBaseUrl(requestOrigin);
 
   const receiptUrl = `${appBaseUrl}/orders/${order.id}/receipt`;
   const downloadUrl = `${appBaseUrl}/api/orders/${order.id}/receipt?download=1`;
-  const smsReceiptUrl = `${smsBaseUrl}/orders/${order.id}/receipt`;
+  const whatsappReceiptUrl = `${whatsappBaseUrl}/orders/${order.id}/receipt`;
+
+  const whatsappMessage = buildOrderReceiptWhatsAppMessage(
+    order,
+    whatsappReceiptUrl,
+  );
+  const whatsappUrl = buildOrderReceiptWhatsAppUrl(order.phone, whatsappMessage);
 
   // Prevent duplicate dispatches if both Daraja callback and status polling fire
   if (order.confirmationSentAt) {
     return {
-      sms: { sent: true, status: "Already dispatched" },
+      whatsapp: { sent: true, status: "Already dispatched", whatsappUrl: whatsappUrl ?? undefined },
       email: { sent: true },
       receiptUrl,
       downloadUrl,
+      whatsappUrl,
     };
   }
 
-  const firstName = order.customerName.split(" ")[0] || "Customer";
-  const txCode =
-    order.mpesaReceiptNumber || order.paymentReference || "Confirmed";
-  const itemSummary = order.items
-    .map((i) => `${i.name} x${i.quantity}`)
-    .join(", ");
-
-  const smsMessage =
-    `Hi ${firstName}, your SmartMushroom order ${order.reference} (${itemSummary}) is confirmed! ` +
-    `Paid ${formatKsh(order.total)} (M-Pesa: ${txCode}). ` +
-    `Download receipt: ${smsReceiptUrl}`;
-
-  const [sms, email] = await Promise.all([
-    sendAfricasTalkingSms({ to: order.phone, message: smsMessage }),
+  const [whatsapp, email] = await Promise.all([
+    sendWhatsAppReceipt({ to: order.phone, message: whatsappMessage }),
     sendOrderReceiptEmail(order, { receiptUrl, downloadUrl }),
   ]);
 
-  if (!sms.sent && !sms.skipped) {
+  if (!whatsapp.sent && !whatsapp.skipped) {
     console.error(
-      `[Africa's Talking] SMS failed for order ${order.reference}:`,
-      sms.error || sms.status,
+      `[WhatsApp] Receipt dispatch failed for order ${order.reference}:`,
+      whatsapp.error || whatsapp.status,
     );
-  } else if (sms.sent) {
+  } else if (whatsapp.sent) {
     console.info(
-      `[Africa's Talking] SMS delivered for order ${order.reference} (${sms.messageId ?? "ok"})`,
+      `[WhatsApp] Receipt delivered for order ${order.reference} (${whatsapp.messageId ?? "ok"})`,
     );
   }
 
@@ -104,7 +100,7 @@ export async function dispatchOrderConfirmation(
   }
 
   // Stamp confirmationSentAt once at least one channel succeeded (or both are intentionally skipped)
-  if (sms.sent || email.sent || (sms.skipped && email.skipped)) {
+  if (whatsapp.sent || email.sent || (whatsapp.skipped && email.skipped)) {
     try {
       await mutateStore((store) => {
         const target = store.orders.find((o) => o.id === order.id);
@@ -120,5 +116,5 @@ export async function dispatchOrderConfirmation(
     }
   }
 
-  return { sms, email, receiptUrl, downloadUrl };
+  return { whatsapp, email, receiptUrl, downloadUrl, whatsappUrl };
 }

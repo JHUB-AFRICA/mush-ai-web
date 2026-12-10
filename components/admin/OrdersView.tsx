@@ -1,10 +1,23 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MoreHorizontal, Search, ShoppingBag } from "lucide-react";
+import {
+  Clock3,
+  ExternalLink,
+  MessageCircle,
+  MoreHorizontal,
+  RefreshCw,
+  Search,
+  ShoppingBag,
+} from "lucide-react";
 import { formatKsh, formatNumber } from "@/lib/format";
-import { formatDateTime, relativeDate } from "@/lib/admin/format";
+import { formatDateTime, formatEatClock, relativeDate } from "@/lib/admin/format";
+import {
+  buildOrderReceiptWhatsAppMessage,
+  buildOrderReceiptWhatsAppUrl,
+} from "@/lib/whatsapp";
 import type { AdminView, OrderStatus } from "@/lib/admin/types";
 import { useAdminToast } from "./AdminToast";
 import {
@@ -43,7 +56,31 @@ export default function OrdersView({ data }: { data: AdminView }) {
     nextStatus: OrderStatus;
   } | null>(null);
   const [updating, startUpdating] = useTransition();
-  const liveNow = useLiveNow(30_000);
+  const [syncing, startSyncing] = useTransition();
+  const [appOrigin, setAppOrigin] = useState("https://smartmushroom.co.ke");
+  const liveNow = useLiveNow(15_000);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.location.origin) {
+      queueMicrotask(() => setAppOrigin(window.location.origin));
+    }
+  }, []);
+
+  // Auto-sync live order list & timestamps every 30s while tab is active
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        router.refresh();
+      }
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [router]);
+
+  function handleManualSync() {
+    startSyncing(() => {
+      router.refresh();
+    });
+  }
 
   // Sync deep-link filters & direct order inspection from Dashboard (?status=, ?fulfilment=, ?order=)
   useEffect(() => {
@@ -146,9 +183,30 @@ export default function OrdersView({ data }: { data: AdminView }) {
         title="Orders"
         description="Track orders, verify payment statuses, and manage fulfilment workflows."
         actions={
-          <div className="flex items-center gap-2 text-sm text-outline">
-            <ShoppingBag size={16} className="text-primary" />
-            <span className="font-medium text-on-surface">{data.orders.length} total orders</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <Tooltip content="Live EAT time sync — click to refresh orders now">
+              <button
+                type="button"
+                onClick={handleManualSync}
+                disabled={syncing}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-outline-variant/60 bg-surface-container-lowest px-3.5 py-1.5 text-xs font-semibold text-on-surface-variant shadow-2xs transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-60"
+              >
+                <Clock3 size={14} className="text-primary" />
+                <span className="tabular-nums">
+                  {liveNow ? `${formatEatClock(liveNow)} EAT` : "Live sync"}
+                </span>
+                <RefreshCw
+                  size={13}
+                  className={syncing ? "animate-spin text-primary" : "text-outline"}
+                />
+              </button>
+            </Tooltip>
+            <div className="flex items-center gap-2 text-sm text-outline">
+              <ShoppingBag size={16} className="text-primary" />
+              <span className="font-medium text-on-surface">
+                {formatNumber(data.orders.length)} total orders
+              </span>
+            </div>
           </div>
         }
       />
@@ -305,8 +363,25 @@ export default function OrdersView({ data }: { data: AdminView }) {
                         </Tooltip>
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-6 py-4 text-xs text-outline">
-                      {relativeDate(order.createdAt, liveNow ?? undefined)}
+                    <td className="whitespace-nowrap px-6 py-4 text-xs">
+                      <Tooltip
+                        content={`Placed ${formatDateTime(order.createdAt)}${
+                          order.updatedAt && order.updatedAt !== order.createdAt
+                            ? ` · Updated ${formatDateTime(order.updatedAt)}`
+                            : ""
+                        }`}
+                      >
+                        <div className="leading-snug">
+                          <p className="font-medium text-on-surface-variant">
+                            {relativeDate(order.createdAt, liveNow ?? undefined)}
+                          </p>
+                          {order.updatedAt && order.updatedAt !== order.createdAt ? (
+                            <p className="text-[11px] text-outline">
+                              Updated {relativeDate(order.updatedAt, liveNow ?? undefined)}
+                            </p>
+                          ) : null}
+                        </div>
+                      </Tooltip>
                     </td>
                     <td className="px-6 py-4 text-xs text-on-surface-variant">
                       <p className="font-medium text-on-surface">
@@ -353,12 +428,27 @@ export default function OrdersView({ data }: { data: AdminView }) {
       >
         {selected ? (
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/60 pb-4">
-              <div>
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-outline-variant/60 pb-4">
+              <div className="space-y-1">
                 <p className="text-label-sm text-outline">Placed on</p>
                 <p className="font-label-md font-semibold text-on-surface">
-                  {formatDateTime(selected.createdAt)}
+                  {formatDateTime(selected.createdAt)}{" "}
+                  <span className="font-normal text-outline">
+                    ({relativeDate(selected.createdAt, liveNow ?? undefined)})
+                  </span>
                 </p>
+                {selected.updatedAt && selected.updatedAt !== selected.createdAt ? (
+                  <p className="text-xs text-outline">
+                    Last updated {relativeDate(selected.updatedAt, liveNow ?? undefined)} ·{" "}
+                    {formatDateTime(selected.updatedAt)}
+                  </p>
+                ) : null}
+                {selected.paidAt ? (
+                  <p className="text-xs font-medium text-emerald-700">
+                    Paid {relativeDate(selected.paidAt, liveNow ?? undefined)} ·{" "}
+                    {formatDateTime(selected.paidAt)}
+                  </p>
+                ) : null}
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-body-sm text-on-surface-variant">Change status:</span>
@@ -459,7 +549,41 @@ export default function OrdersView({ data }: { data: AdminView }) {
               </div>
             </div>
 
-            <div className="flex justify-end border-t border-outline-variant/60 pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-outline-variant/60 pt-4">
+              <div className="flex flex-wrap items-center gap-2">
+                {(() => {
+                  const receiptUrl = `${appOrigin}/orders/${selected.id}/receipt`;
+                  const waHref = buildOrderReceiptWhatsAppUrl(
+                    selected.phone,
+                    buildOrderReceiptWhatsAppMessage(selected, receiptUrl),
+                  );
+                  return waHref ? (
+                    <a
+                      href={waHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() =>
+                        toast.info(
+                          `Opened WhatsApp receipt for ${selected.customerName}.`,
+                        )
+                      }
+                      className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-on-primary shadow-xs transition-colors hover:bg-primary-container"
+                    >
+                      <MessageCircle size={15} />
+                      Send receipt on WhatsApp
+                    </a>
+                  ) : null;
+                })()}
+                <Link
+                  href={`/orders/${selected.id}/receipt`}
+                  target="_blank"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-low"
+                >
+                  View receipt
+                  <ExternalLink size={13} />
+                </Link>
+              </div>
+
               <Button variant="secondary" onClick={() => setSelectedId(null)}>
                 Close
               </Button>

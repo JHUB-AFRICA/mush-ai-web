@@ -208,7 +208,7 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
 
-    // If immediately completed (simulation mode), send SMS & Email confirmation now
+    // If immediately completed (simulation mode), send WhatsApp & Email receipt now
     if (initialStatus === "completed" && updatedOrder) {
       void dispatchOrderConfirmation(updatedOrder, requestOrigin);
     }
