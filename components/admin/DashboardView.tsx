@@ -279,7 +279,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
                   All clear
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary-fixed px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider tabular-nums text-on-secondary-fixed">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary/12 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider tabular-nums text-secondary">
                   <AlertCircle size={13} strokeWidth={2.3} />
                   {formatNumber(attentionCount)}{" "}
                   {attentionCount === 1 ? "item" : "items"} waiting
@@ -355,7 +355,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
                 className="group flex cursor-pointer items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface-container-low/60"
               >
                 <div className="flex min-w-0 items-center gap-3.5">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-tertiary-fixed/70 text-tertiary">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
                     <Clock3 size={18} />
                   </span>
                   <div className="min-w-0">
@@ -368,7 +368,9 @@ export default function DashboardView({ data }: { data: AdminView }) {
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <Pill tone="warning">{formatNumber(metrics.pending)} pending</Pill>
+                  <span className="inline-flex items-center rounded-md bg-primary px-2.5 py-0.5 text-label-sm font-semibold tabular-nums text-on-primary">
+                    {formatNumber(metrics.pending)} pending
+                  </span>
                   <ChevronRight
                     size={16}
                     className="text-outline transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
@@ -383,7 +385,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
                 className="group flex cursor-pointer items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface-container-low/60"
               >
                 <div className="flex min-w-0 items-center gap-3.5">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-container-high text-on-surface">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
                     <MessageSquare size={18} />
                   </span>
                   <div className="min-w-0">
@@ -396,7 +398,9 @@ export default function DashboardView({ data }: { data: AdminView }) {
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <Pill tone="neutral">{formatNumber(metrics.unreadMessages)} unread</Pill>
+                  <span className="inline-flex items-center rounded-md bg-primary-container px-2.5 py-0.5 text-label-sm font-semibold tabular-nums text-on-primary">
+                    {formatNumber(metrics.unreadMessages)} unread
+                  </span>
                   <ChevronRight
                     size={16}
                     className="text-outline transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
@@ -413,7 +417,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
                 className="group flex w-full cursor-pointer items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-surface-container-low/60"
               >
                 <div className="flex min-w-0 items-center gap-3.5">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary-fixed/70 text-secondary">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary/10 text-secondary">
                     <Package size={18} />
                   </span>
                   <div className="min-w-0">
@@ -426,9 +430,15 @@ export default function DashboardView({ data }: { data: AdminView }) {
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <Pill tone={product.stock === 0 ? "danger" : "ember"}>
+                  <span
+                    className={`inline-flex items-center rounded-md px-2.5 py-0.5 text-label-sm font-semibold tabular-nums ${
+                      product.stock === 0
+                        ? "bg-error text-on-error"
+                        : "bg-secondary text-on-secondary"
+                    }`}
+                  >
                     {product.stock === 0 ? "Out of stock" : `${formatNumber(product.stock)} left`}
-                  </Pill>
+                  </span>
                   <ChevronRight
                     size={16}
                     className="text-outline transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
@@ -581,7 +591,13 @@ export default function DashboardView({ data }: { data: AdminView }) {
                       </p>
                     </td>
                     <td className="px-6 py-4">
-                      <Pill tone={statusTone[order.status]}>{order.status}</Pill>
+                      {order.status === "pending" ? (
+                        <span className="text-label-sm font-semibold capitalize text-secondary">
+                          {order.status}
+                        </span>
+                      ) : (
+                        <Pill tone={statusTone[order.status]}>{order.status}</Pill>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-6 py-4 text-right font-semibold tabular-nums text-on-surface">
                       {formatNumber(order.total)}
