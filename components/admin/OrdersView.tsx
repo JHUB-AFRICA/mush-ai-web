@@ -229,7 +229,7 @@ export default function OrdersView({ data }: { data: AdminView }) {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[880px] text-left text-sm">
-              <thead className="bg-surface-container-low text-xs font-semibold uppercase tracking-wider text-outline">
+              <thead className="bg-surface-container-low text-label-sm font-semibold uppercase tracking-wider text-outline">
                 <tr>
                   <th className="px-6 py-4">ORDER</th>
                   <th className="px-6 py-4">CUSTOMER</th>
@@ -370,7 +370,7 @@ export default function OrdersView({ data }: { data: AdminView }) {
               </p>
               <div className="overflow-hidden rounded-lg border border-outline-variant/60">
                 <table className="w-full text-left text-body-sm">
-                  <thead className="border-b border-outline-variant/60 bg-surface-container-low text-label-sm font-semibold uppercase text-outline">
+                  <thead className="border-b border-outline-variant/60 bg-surface-container-low text-label-sm font-semibold uppercase tracking-wider text-outline">
                     <tr>
                       <th className="px-4 py-2">Item</th>
                       <th className="px-4 py-2 text-center">Qty</th>

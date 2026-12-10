@@ -10,7 +10,7 @@ import {
   Search,
   ShoppingCartMinus,
 } from "lucide-react";
-import { formatKsh } from "@/lib/format";
+import { formatKsh, formatNumber } from "@/lib/format";
 import { formatDateTime, relativeDate } from "@/lib/admin/format";
 import type { AdminOrder, AdminView } from "@/lib/admin/types";
 import { useAdminToast } from "./AdminToast";
@@ -51,7 +51,7 @@ export default function AbandonedCartsView({ data }: { data: AdminView }) {
       <div className="grid gap-5 sm:grid-cols-3 mb-6">
         <StatCard
           label="Unfinished checkouts"
-          value={String(abandonedCarts.length)}
+          value={formatNumber(abandonedCarts.length)}
           hint="Customers awaiting recovery"
           icon={ShoppingCartMinus}
           tone="warning"
@@ -98,7 +98,7 @@ export default function AbandonedCartsView({ data }: { data: AdminView }) {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-surface-container-low text-xs font-semibold uppercase tracking-wider text-outline">
+              <thead className="bg-surface-container-low text-label-sm font-semibold uppercase tracking-wider text-outline">
                 <tr>
                   <th className="px-6 py-4">Reference</th>
                   <th className="px-6 py-4">Customer</th>

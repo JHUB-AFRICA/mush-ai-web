@@ -43,9 +43,11 @@ const CONTACT_DETAILS: ContactDetail[] = [
 export default function ContactInfo() {
   return (
     <div>
-      <h2 className="text-2xl font-bold">Contact Information</h2>
+      <h2 className="font-headline text-headline-md font-bold tracking-tight text-white">
+        Contact Information
+      </h2>
 
-      <p className="mt-3 max-w-md leading-7 text-white/80">
+      <p className="mt-3 max-w-md font-body text-body-sm leading-relaxed text-white/80 sm:text-body-md">
         Reach out to the SmartMushroom team for product inquiries, order
         assistance, and general support.
       </p>

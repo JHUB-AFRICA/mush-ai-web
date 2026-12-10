@@ -3,6 +3,7 @@
 :root {
   --font-outfit: "Outfit";
   --font-jakarta: "Plus Jakarta Sans";
+  --font-jetbrains: "JetBrains Mono";
 }
 
 @theme inline {
@@ -35,35 +36,45 @@
   --spacing-space-xs: 0.25rem; --spacing-space-sm: 0.5rem; --spacing-space-md: 1rem;
   --spacing-space-lg: 1.5rem; --spacing-space-xl: 2.5rem;
 
-  /* ---- Font families (next/font variables set in layout.tsx) ---- */
-  --font-headline: var(--font-outfit), sans-serif;
-  --font-body: var(--font-jakarta), sans-serif;
-  --font-headline-xl: var(--font-outfit), sans-serif;
-  --font-headline-xl-mobile: var(--font-outfit), sans-serif;
-  --font-headline-lg: var(--font-outfit), sans-serif;
-  --font-headline-lg-mobile: var(--font-outfit), sans-serif;
-  --font-headline-md: var(--font-outfit), sans-serif;
-  --font-headline-sm: var(--font-outfit), sans-serif;
-  --font-body-lg: var(--font-jakarta), sans-serif;
-  --font-body-md: var(--font-jakarta), sans-serif;
-  --font-body-sm: var(--font-jakarta), sans-serif;
-  --font-label-lg: var(--font-jakarta), sans-serif;
-  --font-label-md: var(--font-jakarta), sans-serif;
-  --font-label-sm: var(--font-jakarta), sans-serif;
+  /* ---- Unified Font Families ---- */
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-headline: var(--font-outfit), system-ui, sans-serif;
+  --font-body: var(--font-jakarta), system-ui, sans-serif;
+  --font-headline-xl: var(--font-outfit), system-ui, sans-serif;
+  --font-headline-xl-mobile: var(--font-outfit), system-ui, sans-serif;
+  --font-headline-lg: var(--font-outfit), system-ui, sans-serif;
+  --font-headline-lg-mobile: var(--font-outfit), system-ui, sans-serif;
+  --font-headline-md: var(--font-outfit), system-ui, sans-serif;
+  --font-headline-sm: var(--font-outfit), system-ui, sans-serif;
+  --font-body-lg: var(--font-jakarta), system-ui, sans-serif;
+  --font-body-md: var(--font-jakarta), system-ui, sans-serif;
+  --font-body-sm: var(--font-jakarta), system-ui, sans-serif;
+  --font-label-lg: var(--font-jakarta), system-ui, sans-serif;
+  --font-label-md: var(--font-jakarta), system-ui, sans-serif;
+  --font-label-sm: var(--font-jakarta), system-ui, sans-serif;
 
-  /* ---- Type scale ---- */
+  /* ---- Unified Letter Spacing Scale ---- */
+  --tracking-tighter: -0.025em;
+  --tracking-tight: -0.015em;
+  --tracking-normal: 0em;
+  --tracking-wide: 0.02em;
+  --tracking-wider: 0.05em;
+  --tracking-widest: 0.08em;
+
+  /* ---- Unified Type Scale (bold, prominent headings + crisp readable body) ---- */
   --text-headline-xl: 48px; --text-headline-xl--line-height: 56px; --text-headline-xl--letter-spacing: -0.02em; --text-headline-xl--font-weight: 700;
-  --text-headline-xl-mobile: 32px; --text-headline-xl-mobile--line-height: 40px; --text-headline-xl-mobile--letter-spacing: -0.01em; --text-headline-xl-mobile--font-weight: 700;
-  --text-headline-lg: 36px; --text-headline-lg--line-height: 44px; --text-headline-lg--letter-spacing: -0.015em; --text-headline-lg--font-weight: 600;
-  --text-headline-lg-mobile: 26px; --text-headline-lg-mobile--line-height: 34px; --text-headline-lg-mobile--letter-spacing: -0.01em; --text-headline-lg-mobile--font-weight: 600;
-  --text-headline-md: 24px; --text-headline-md--line-height: 32px; --text-headline-md--font-weight: 600;
-  --text-headline-sm: 20px; --text-headline-sm--line-height: 28px; --text-headline-sm--font-weight: 600;
-  --text-body-lg: 18px; --text-body-lg--line-height: 28px; --text-body-lg--font-weight: 400;
-  --text-body-md: 16px; --text-body-md--line-height: 24px; --text-body-md--font-weight: 400;
-  --text-body-sm: 14px; --text-body-sm--line-height: 20px; --text-body-sm--font-weight: 400;
-  --text-label-lg: 15px; --text-label-lg--line-height: 22px; --text-label-lg--letter-spacing: 0.01em; --text-label-lg--font-weight: 600;
-  --text-label-md: 13px; --text-label-md--line-height: 18px; --text-label-md--letter-spacing: 0.02em; --text-label-md--font-weight: 600;
-  --text-label-sm: 11px; --text-label-sm--line-height: 16px; --text-label-sm--letter-spacing: 0.04em; --text-label-sm--font-weight: 700;
+  --text-headline-xl-mobile: 32px; --text-headline-xl-mobile--line-height: 40px; --text-headline-xl-mobile--letter-spacing: -0.015em; --text-headline-xl-mobile--font-weight: 700;
+  --text-headline-lg: 36px; --text-headline-lg--line-height: 44px; --text-headline-lg--letter-spacing: -0.015em; --text-headline-lg--font-weight: 700;
+  --text-headline-lg-mobile: 26px; --text-headline-lg-mobile--line-height: 34px; --text-headline-lg-mobile--letter-spacing: -0.015em; --text-headline-lg-mobile--font-weight: 700;
+  --text-headline-md: 24px; --text-headline-md--line-height: 32px; --text-headline-md--letter-spacing: -0.01em; --text-headline-md--font-weight: 700;
+  --text-headline-sm: 20px; --text-headline-sm--line-height: 28px; --text-headline-sm--letter-spacing: -0.01em; --text-headline-sm--font-weight: 700;
+  --text-body-lg: 18px; --text-body-lg--line-height: 28px; --text-body-lg--letter-spacing: 0em; --text-body-lg--font-weight: 400;
+  --text-body-md: 16px; --text-body-md--line-height: 24px; --text-body-md--letter-spacing: 0em; --text-body-md--font-weight: 400;
+  --text-body-sm: 14px; --text-body-sm--line-height: 21px; --text-body-sm--letter-spacing: 0em; --text-body-sm--font-weight: 400;
+  --text-label-lg: 15px; --text-label-lg--line-height: 22px; --text-label-lg--letter-spacing: 0.005em; --text-label-lg--font-weight: 600;
+  --text-label-md: 13px; --text-label-md--line-height: 18px; --text-label-md--letter-spacing: 0.01em; --text-label-md--font-weight: 600;
+  --text-label-sm: 11px; --text-label-sm--line-height: 16px; --text-label-sm--letter-spacing: 0.04em; --text-label-sm--font-weight: 600;
 
   /* ---- Partner carousel ---- */
   --animate-marquee: marquee 35s linear infinite;
@@ -73,8 +84,45 @@
   }
 }
 
-html, body { margin: 0; padding: 0; }
-body { overscroll-behavior: none; background: var(--color-background); }
+@layer base {
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans);
+    letter-spacing: 0em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    overscroll-behavior: none;
+    background: var(--color-background);
+    line-height: 1.6;
+  }
+
+  /* Uniform heading font & spacing across storefront, legal, receipt, and admin */
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-headline);
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+
+  p {
+    letter-spacing: 0em;
+    line-height: 1.65;
+  }
+
+  button, input, select, textarea {
+    font-family: inherit;
+    letter-spacing: inherit;
+  }
+
+  th, td {
+    font-variant-numeric: tabular-nums;
+  }
+}
 
 /* Custom sleek scrollbar for self-contained FAQ scroll areas */
 .faq-scroll-area {

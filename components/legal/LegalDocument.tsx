@@ -96,7 +96,7 @@ export default function LegalDocument({ doc }: { doc: LegalDoc }) {
           ) : null}
         </div>
 
-        <h1 className="mt-8 text-3xl font-bold tracking-tight text-primary md:text-4xl">
+        <h1 className="mt-8 font-headline text-headline-lg-mobile font-bold tracking-tight text-primary md:text-headline-lg">
           {doc.title}
         </h1>
 
@@ -122,7 +122,7 @@ export default function LegalDocument({ doc }: { doc: LegalDoc }) {
         </nav>
 
         {/* Body */}
-        <div className="mt-10 space-y-4 text-base leading-7 text-on-surface-variant">
+        <div className="mt-10 space-y-4 font-body text-body-md leading-relaxed text-on-surface-variant">
           {doc.blocks.map((block, i) => {
             switch (block.t) {
               case "h2":
@@ -130,7 +130,7 @@ export default function LegalDocument({ doc }: { doc: LegalDoc }) {
                   <h2
                     key={i}
                     id={slugify(block.x)}
-                    className="scroll-mt-24 pt-6 text-xl font-bold text-primary md:text-2xl"
+                    className="scroll-mt-24 pt-6 font-headline text-headline-sm font-bold tracking-tight text-primary md:text-headline-md"
                   >
                     {block.x}
                   </h2>
@@ -139,7 +139,7 @@ export default function LegalDocument({ doc }: { doc: LegalDoc }) {
                 return (
                   <h3
                     key={i}
-                    className="pt-2 text-lg font-semibold text-on-surface"
+                    className="pt-2 font-headline text-lg font-semibold tracking-tight text-on-surface"
                   >
                     {block.x}
                   </h3>

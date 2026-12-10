@@ -12,7 +12,7 @@ import {
   MessageSquare,
   Package,
 } from "lucide-react";
-import { formatKsh } from "@/lib/format";
+import { formatKsh, formatNumber } from "@/lib/format";
 import { relativeDate } from "@/lib/admin/format";
 import { getDashboardMetrics } from "@/lib/admin/metrics";
 import type { AdminView } from "@/lib/admin/types";
@@ -62,21 +62,6 @@ export default function DashboardView({ data }: { data: AdminView }) {
   const attentionCount =
     metrics.pending + metrics.lowStock.length + metrics.unreadMessages;
 
-  const attentionParts: string[] = [];
-  if (metrics.pending > 0) {
-    attentionParts.push(`${metrics.pending} pending ${metrics.pending === 1 ? "order" : "orders"}`);
-  }
-  if (metrics.lowStock.length > 0) {
-    attentionParts.push(
-      `${metrics.lowStock.length} low-stock ${metrics.lowStock.length === 1 ? "item" : "items"}`,
-    );
-  }
-  if (metrics.unreadMessages > 0) {
-    attentionParts.push(
-      `${metrics.unreadMessages} unread ${metrics.unreadMessages === 1 ? "message" : "messages"}`,
-    );
-  }
-
   const summarySections: Record<
     SummaryTab,
     {
@@ -98,7 +83,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
         {
           label: "Paid revenue",
           value: formatKsh(metrics.revenue),
-          hint: `${metrics.paidOrders} completed checkouts`,
+          hint: `${formatNumber(metrics.paidOrders)} completed checkouts`,
           accent: "primary",
         },
         {
@@ -108,12 +93,12 @@ export default function DashboardView({ data }: { data: AdminView }) {
         },
         {
           label: "Awaiting payment",
-          value: String(metrics.pending),
+          value: formatNumber(metrics.pending),
           hint: "Orders pending settlement",
         },
         {
           label: "Total orders",
-          value: String(data.orders.length),
+          value: formatNumber(data.orders.length),
           hint: "Recorded in store history",
         },
       ],
@@ -127,23 +112,23 @@ export default function DashboardView({ data }: { data: AdminView }) {
       items: [
         {
           label: "Delivery routes",
-          value: String(deliveryOrders),
+          value: formatNumber(deliveryOrders),
           hint: "Scheduled for county delivery",
         },
         {
           label: "JKUAT lab pickup",
-          value: String(pickupOrders),
+          value: formatNumber(pickupOrders),
           hint: "Ready for on-site collection",
         },
         {
           label: "Paid & fulfilled",
-          value: String(metrics.paidOrders),
+          value: formatNumber(metrics.paidOrders),
           hint: "Settled customer orders",
           accent: "primary",
         },
         {
           label: "Abandoned carts",
-          value: String(abandonedCarts.length),
+          value: formatNumber(abandonedCarts.length),
           hint: `${formatKsh(recoverableRevenue)} recoverable`,
         },
       ],
@@ -157,53 +142,53 @@ export default function DashboardView({ data }: { data: AdminView }) {
       items: [
         {
           label: "Total customers",
-          value: String(data.customers.length),
+          value: formatNumber(data.customers.length),
           hint: "Registered store buyers",
           accent: "primary",
         },
         {
           label: "Active subscribers",
-          value: String(activeSubscribers),
-          hint: `Out of ${data.subscribers.length} total sign-ups`,
+          value: formatNumber(activeSubscribers),
+          hint: `Out of ${formatNumber(data.subscribers.length)} total sign-ups`,
         },
         {
           label: "Recoverable carts",
           value: formatKsh(recoverableRevenue),
-          hint: `${abandonedCarts.length} unfinished checkouts`,
+          hint: `${formatNumber(abandonedCarts.length)} unfinished checkouts`,
         },
         {
           label: "Unread inquiries",
-          value: String(metrics.unreadMessages),
-          hint: `${data.messages.length} total inbox threads`,
+          value: formatNumber(metrics.unreadMessages),
+          hint: `${formatNumber(data.messages.length)} total inbox threads`,
         },
       ],
     },
     inventory: {
       label: "Inventory",
       subtitle: "Catalogue stock health, active listings, and cumulative units sold",
-      note: `Low-stock alert threshold is set to ${data.settings.lowStockThreshold} units`,
+      note: `Low-stock alert threshold is set to ${formatNumber(data.settings.lowStockThreshold)} units`,
       href: "/admin/products",
       linkLabel: "Manage catalogue",
       items: [
         {
           label: "Active products",
-          value: String(metrics.activeProducts),
-          hint: `${data.products.length} total catalogue items`,
+          value: formatNumber(metrics.activeProducts),
+          hint: `${formatNumber(data.products.length)} total catalogue items`,
           accent: "primary",
         },
         {
           label: "Low-stock items",
-          value: String(metrics.lowStock.length),
-          hint: `At or below ${data.settings.lowStockThreshold} units`,
+          value: formatNumber(metrics.lowStock.length),
+          hint: `At or below ${formatNumber(data.settings.lowStockThreshold)} units`,
         },
         {
           label: "Out of stock",
-          value: String(outOfStockCount),
+          value: formatNumber(outOfStockCount),
           hint: "Unavailable on storefront",
         },
         {
           label: "Units fulfilled",
-          value: String(totalUnitsSold),
+          value: formatNumber(totalUnitsSold),
           hint: "Total product units sold",
         },
       ],
@@ -215,11 +200,11 @@ export default function DashboardView({ data }: { data: AdminView }) {
   return (
     <div className="space-y-6">
       {/* 1. Welcome Admin Section */}
-      <Card className="p-6 sm:p-8">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+      <Card className="overflow-hidden p-6 sm:p-8">
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="text-xs font-bold uppercase tracking-[0.16em] text-outline">
+              <span className="text-label-sm font-semibold uppercase tracking-widest text-outline">
                 Overview
               </span>
               {attentionCount === 0 ? (
@@ -228,37 +213,44 @@ export default function DashboardView({ data }: { data: AdminView }) {
                   All clear
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary-fixed px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-on-secondary-fixed">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary-fixed px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider tabular-nums text-on-secondary-fixed">
                   <AlertCircle size={13} strokeWidth={2.3} />
-                  {attentionCount} {attentionCount === 1 ? "item" : "items"} waiting
+                  {formatNumber(attentionCount)}{" "}
+                  {attentionCount === 1 ? "item" : "items"} waiting
                 </span>
               )}
             </div>
 
             <h1 className="mt-2.5 font-headline text-headline-lg font-bold tracking-tight text-on-surface sm:text-headline-xl">
-              Welcome back, Admin
+              Welcome back, Administrator
             </h1>
 
-            <p className="mt-2 max-w-2xl text-body-md text-on-surface-variant">
-              {attentionCount === 0
-                ? "Nothing is waiting on you right now. Orders, inventory and customer inquiries are all clear — review orders or view your customers anytime."
-                : `You have ${attentionParts.join(", ")} waiting for attention. Review orders or view your customers to keep the store running smoothly.`}
-            </p>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <Link
+                href="/admin/orders"
+                className="inline-flex h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary shadow-2xs transition-all duration-150 hover:bg-primary/90 active:scale-[0.98]"
+              >
+                Review orders
+              </Link>
+              <Link
+                href="/admin/customers"
+                className="inline-flex h-11 cursor-pointer items-center justify-center rounded-xl border border-outline-variant/80 bg-surface-container-lowest px-5 text-sm font-semibold text-on-surface transition-all duration-150 hover:bg-surface-container-low active:scale-[0.98]"
+              >
+                View customers
+              </Link>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <Link
-              href="/admin/orders"
-              className="inline-flex h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary shadow-2xs transition-all duration-150 hover:bg-primary/90 active:scale-[0.98]"
-            >
-              Review orders
-            </Link>
-            <Link
-              href="/admin/customers"
-              className="inline-flex h-11 cursor-pointer items-center justify-center rounded-xl border border-outline-variant/80 bg-surface-container-lowest px-5 text-sm font-semibold text-on-surface transition-all duration-150 hover:bg-surface-container-low active:scale-[0.98]"
-            >
-              View customers
-            </Link>
+          {/* Botanical Mushroom Illustration */}
+          <div className="relative mx-auto h-36 w-52 shrink-0 sm:mx-0 sm:h-40 sm:w-56 lg:h-44 lg:w-64">
+            <Image
+              src="/images/admin/welcome-mushrooms.jpg"
+              alt="Botanical mushroom illustration"
+              fill
+              priority
+              sizes="(min-width: 1024px) 256px, 224px"
+              className="scale-115 object-contain object-center mix-blend-multiply"
+            />
           </div>
         </div>
       </Card>
@@ -302,7 +294,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
                   </span>
                   <div className="min-w-0">
                     <p className="font-semibold text-sm text-on-surface group-hover:text-primary transition-colors">
-                      {metrics.pending} {metrics.pending === 1 ? "order" : "orders"} awaiting payment confirmation
+                      {formatNumber(metrics.pending)} {metrics.pending === 1 ? "order" : "orders"} awaiting payment confirmation
                     </p>
                     <p className="text-xs text-outline">
                       Check M-Pesa status or follow up with customers before dispatch
@@ -310,7 +302,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <Pill tone="warning">{metrics.pending} pending</Pill>
+                  <Pill tone="warning">{formatNumber(metrics.pending)} pending</Pill>
                   <ChevronRight
                     size={16}
                     className="text-outline transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
@@ -330,7 +322,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
                   </span>
                   <div className="min-w-0">
                     <p className="font-semibold text-sm text-on-surface group-hover:text-primary transition-colors">
-                      {metrics.unreadMessages} unread contact {metrics.unreadMessages === 1 ? "message" : "messages"}
+                      {formatNumber(metrics.unreadMessages)} unread contact {metrics.unreadMessages === 1 ? "message" : "messages"}
                     </p>
                     <p className="text-xs text-outline">
                       Customer questions waiting for a response in your inbox
@@ -338,7 +330,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <Pill tone="neutral">{metrics.unreadMessages} unread</Pill>
+                  <Pill tone="neutral">{formatNumber(metrics.unreadMessages)} unread</Pill>
                   <ChevronRight
                     size={16}
                     className="text-outline transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
@@ -362,13 +354,13 @@ export default function DashboardView({ data }: { data: AdminView }) {
                       {product.name}
                     </p>
                     <p className="text-xs text-outline">
-                      SKU {product.sku} · Below low-stock threshold ({data.settings.lowStockThreshold} units)
+                      SKU {product.sku} · Below low-stock threshold ({formatNumber(data.settings.lowStockThreshold)} units)
                     </p>
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <Pill tone={product.stock === 0 ? "danger" : "ember"}>
-                    {product.stock === 0 ? "Out of stock" : `${product.stock} left`}
+                    {product.stock === 0 ? "Out of stock" : `${formatNumber(product.stock)} left`}
                   </Pill>
                   <ChevronRight
                     size={16}
@@ -407,11 +399,10 @@ export default function DashboardView({ data }: { data: AdminView }) {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setSummaryTab(key)}
-                  className={`cursor-pointer rounded-lg px-3.5 py-2 text-xs font-semibold transition-all duration-150 ${
-                    active
-                      ? "bg-primary text-on-primary shadow-xs"
-                      : "text-on-surface-variant hover:bg-surface-container/60 hover:text-on-surface"
-                  }`}
+                  className={`cursor-pointer rounded-lg px-3.5 py-2 text-xs font-semibold transition-all duration-150 ${active
+                    ? "bg-primary text-on-primary shadow-xs"
+                    : "text-on-surface-variant hover:bg-surface-container/60 hover:text-on-surface"
+                    }`}
                 >
                   {summarySections[key].label}
                 </button>
@@ -431,9 +422,8 @@ export default function DashboardView({ data }: { data: AdminView }) {
                   {item.label}
                 </p>
                 <p
-                  className={`mt-2.5 font-headline text-2xl font-bold tracking-tight sm:text-3xl ${
-                    item.accent === "primary" ? "text-primary" : "text-on-surface"
-                  }`}
+                  className={`mt-2.5 font-headline text-2xl font-bold tracking-tight tabular-nums sm:text-3xl ${item.accent === "primary" ? "text-primary" : "text-on-surface"
+                    }`}
                 >
                   {item.value}
                 </p>
@@ -445,7 +435,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
           </div>
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant/35 pt-4 text-xs text-on-surface-variant">
-           
+            <span>{activeSummary.note}</span>
             <Link
               href={activeSummary.href}
               className="inline-flex cursor-pointer items-center gap-1 font-semibold text-primary hover:underline"
@@ -474,7 +464,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
           />
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-surface-container-low text-xs font-semibold uppercase tracking-wider text-outline">
+              <thead className="bg-surface-container-low text-label-sm font-semibold uppercase tracking-wider text-outline">
                 <tr>
                   <th className="px-6 py-3.5">Order</th>
                   <th className="px-6 py-3.5">Customer</th>
@@ -542,8 +532,8 @@ export default function DashboardView({ data }: { data: AdminView }) {
                   <p className="truncate font-semibold text-sm text-on-surface">{product.name}</p>
                   <p className="text-xs text-outline">{formatKsh(product.price)}</p>
                 </div>
-                <span className="whitespace-nowrap text-xs font-bold text-on-surface">
-                  {product.sales} sold
+                <span className="whitespace-nowrap text-xs font-bold tabular-nums text-on-surface">
+                  {formatNumber(product.sales)} sold
                 </span>
               </div>
             ))}

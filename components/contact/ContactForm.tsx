@@ -110,9 +110,11 @@ export default function ContactForm() {
 
   return (
     <div className="rounded-2xl border border-white/20 bg-white/10 p-6 text-white shadow-2xl backdrop-blur-md md:p-8">
-      <h2 className="text-2xl font-bold text-white">Send Us a Message</h2>
+      <h2 className="font-headline text-headline-md font-bold tracking-tight text-white">
+        Send Us a Message
+      </h2>
 
-      <p className="mt-2 text-sm leading-6 text-white/80">
+      <p className="mt-2 font-body text-body-sm leading-relaxed text-white/80">
         Fill in the form below and tell us how we can help. All fields marked{" "}
         <span className="font-bold text-secondary-fixed">*</span> are required.
       </p>
