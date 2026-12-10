@@ -12,6 +12,7 @@ import {
   Modal,
   PageHeader,
   Pill,
+  Select,
   StatCard,
 } from "./ui";
 
@@ -104,20 +105,15 @@ export default function CustomersView({ data }: { data: AdminView }) {
             </div>
 
             <div>
-              <div className="relative">
-                <select
-                  value={sort}
-                  onChange={(e) => setSort(e.target.value as "spent" | "orders" | "name")}
-                  className="h-10 w-full appearance-none rounded-xl border border-outline-variant bg-surface-container-lowest px-3 pr-8 text-body-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                >
-                  <option value="spent">Sort by Highest Spend</option>
-                  <option value="orders">Sort by Total Orders</option>
-                  <option value="name">Sort Alphabetically</option>
-                </select>
-                <div className="pointer-events-none absolute right-3 top-3.5 text-outline">
-                  ▾
-                </div>
-              </div>
+              <Select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as "spent" | "orders" | "name")}
+                aria-label="Sort customers"
+              >
+                <option value="spent">Sort by Highest Spend</option>
+                <option value="orders">Sort by Total Orders</option>
+                <option value="name">Sort Alphabetically</option>
+              </Select>
               <p className="mt-1 text-label-sm text-outline">
                 Prioritize high-value commercial accounts or order volume.
               </p>

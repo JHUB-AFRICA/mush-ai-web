@@ -33,6 +33,7 @@ type SummaryMetric = {
   label: string;
   value: string;
   hint: string;
+  href: string;
   accent?: "primary" | "default";
 };
 
@@ -90,22 +91,26 @@ export default function DashboardView({ data }: { data: AdminView }) {
           label: "Paid revenue",
           value: formatKsh(metrics.revenue),
           hint: `${formatNumber(metrics.paidOrders)} completed checkouts`,
+          href: "/admin/orders?status=paid",
           accent: "primary",
         },
         {
           label: "Average order value",
           value: formatKsh(metrics.averageOrder),
           hint: "Across paid orders",
+          href: "/admin/orders?status=paid",
         },
         {
           label: "Awaiting payment",
           value: formatNumber(metrics.pending),
           hint: "Orders pending settlement",
+          href: "/admin/orders?status=pending",
         },
         {
           label: "Total orders",
           value: formatNumber(data.orders.length),
           hint: "Recorded in store history",
+          href: "/admin/orders",
         },
       ],
     },
@@ -120,22 +125,26 @@ export default function DashboardView({ data }: { data: AdminView }) {
           label: "Delivery routes",
           value: formatNumber(deliveryOrders),
           hint: "Scheduled for county delivery",
+          href: "/admin/orders?fulfilment=pending_delivery",
         },
         {
           label: "JKUAT lab pickup",
           value: formatNumber(pickupOrders),
           hint: "Ready for on-site collection",
+          href: "/admin/orders?fulfilment=pending_pickup",
         },
         {
           label: "Paid & fulfilled",
           value: formatNumber(metrics.paidOrders),
           hint: "Settled customer orders",
+          href: "/admin/orders?fulfilment=completed",
           accent: "primary",
         },
         {
           label: "Abandoned carts",
           value: formatNumber(abandonedCarts.length),
           hint: `${formatKsh(recoverableRevenue)} recoverable`,
+          href: "/admin/abandoned-carts",
         },
       ],
     },
@@ -150,22 +159,26 @@ export default function DashboardView({ data }: { data: AdminView }) {
           label: "Total customers",
           value: formatNumber(data.customers.length),
           hint: "Registered store buyers",
+          href: "/admin/customers",
           accent: "primary",
         },
         {
           label: "Active subscribers",
           value: formatNumber(activeSubscribers),
           hint: `Out of ${formatNumber(data.subscribers.length)} total sign-ups`,
+          href: "/admin/newsletter",
         },
         {
           label: "Recoverable carts",
           value: formatKsh(recoverableRevenue),
           hint: `${formatNumber(abandonedCarts.length)} unfinished checkouts`,
+          href: "/admin/abandoned-carts",
         },
         {
           label: "Unread inquiries",
           value: formatNumber(metrics.unreadMessages),
           hint: `${formatNumber(data.messages.length)} total inbox threads`,
+          href: "/admin/messages?status=unread",
         },
       ],
     },
@@ -180,22 +193,26 @@ export default function DashboardView({ data }: { data: AdminView }) {
           label: "Active products",
           value: formatNumber(metrics.activeProducts),
           hint: `${formatNumber(data.products.length)} total catalogue items`,
+          href: "/admin/products?status=active",
           accent: "primary",
         },
         {
           label: "Low-stock items",
           value: formatNumber(metrics.lowStock.length),
           hint: `At or below ${formatNumber(data.settings.lowStockThreshold)} units`,
+          href: "/admin/products?status=low_stock",
         },
         {
           label: "Out of stock",
           value: formatNumber(outOfStockCount),
           hint: "Unavailable on storefront",
+          href: "/admin/products?status=out_of_stock",
         },
         {
           label: "Units fulfilled",
           value: formatNumber(totalUnitsSold),
           hint: "Total product units sold",
+          href: "/admin/products",
         },
       ],
     },
@@ -421,13 +438,21 @@ export default function DashboardView({ data }: { data: AdminView }) {
         <div className="p-6">
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {activeSummary.items.map((item) => (
-              <div
+              <Link
                 key={item.label}
-                className="rounded-2xl bg-surface-container-low/75 p-5 transition-colors duration-150 hover:bg-surface-container-low"
+                href={item.href}
+                className="group block rounded-2xl border border-transparent bg-surface-container-low/75 p-5 transition-all duration-150 hover:-translate-y-0.5 hover:border-primary/25 hover:bg-surface-container-low hover:shadow-xs"
               >
-                <p className="text-xs font-semibold uppercase tracking-wider text-outline">
-                  {item.label}
-                </p>
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-outline transition-colors group-hover:text-primary">
+                    {item.label}
+                  </p>
+                  <ArrowUpRight
+                    size={15}
+                    aria-hidden="true"
+                    className="shrink-0 text-outline/60 transition-all duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary"
+                  />
+                </div>
                 <p
                   className={`mt-2.5 font-headline text-2xl font-bold tracking-tight tabular-nums sm:text-3xl ${item.accent === "primary" ? "text-primary" : "text-on-surface"
                     }`}
@@ -437,7 +462,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
                 <p className="mt-1.5 text-xs font-medium text-on-surface-variant/85">
                   {item.hint}
                 </p>
-              </div>
+              </Link>
             ))}
           </div>
 

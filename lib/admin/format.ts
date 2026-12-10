@@ -46,14 +46,17 @@ export function formatEatClock(nowMs: number): string {
 export function relativeDate(iso: string, nowMs?: number): string {
   const referenceNow = nowMs ?? Date.now();
   const diff = referenceNow - new Date(iso).getTime();
-  if (diff < 0) return "Just now";
+  if (!Number.isFinite(diff) || diff < 0) return "Just now";
   const minutes = Math.floor(diff / 60_000);
   if (minutes < 1) return "Just now";
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes === 1) return "1 minute ago";
+  if (minutes < 60) return `${minutes} minutes ago`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours === 1) return "1 hour ago";
+  if (hours < 24) return `${hours} hours ago`;
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d ago`;
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days} days ago`;
   return formatDate(iso);
 }
 

@@ -44,6 +44,7 @@ import {
   StatCard,
   Tooltip,
 } from "./ui";
+import { useLiveNow } from "./useLiveNow";
 
 type ComposerMode = "compose" | "upload";
 type AudienceMode = "active" | "selected" | "test";
@@ -77,6 +78,7 @@ export default function NewsletterView({ data }: { data: AdminView }) {
   const [deleteTargets, setDeleteTargets] = useState<string[]>([]);
   const [deleteCampaignCandidate, setDeleteCampaignCandidate] =
     useState<AdminNewsletterCampaign | null>(null);
+  const liveNow = useLiveNow(30_000);
   const [composerOpen, setComposerOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [subscriberSearch, setSubscriberSearch] = useState("");
@@ -1121,7 +1123,7 @@ export default function NewsletterView({ data }: { data: AdminView }) {
                         </Pill>
                       </td>
                       <td className="whitespace-nowrap px-5 py-3.5 text-on-surface-variant">
-                        {relativeDate(entry.createdAt)}
+                        {relativeDate(entry.createdAt, liveNow ?? undefined)}
                       </td>
                       <td
                         className="px-5 py-3.5 text-right"

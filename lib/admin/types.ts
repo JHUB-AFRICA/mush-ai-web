@@ -61,6 +61,7 @@ export type AdminProduct = {
   specs?: AdminProductSpec[];
   sales: number;
   createdAt: string;
+  updatedAt?: string;
 };
 
 export type AdminCustomer = {

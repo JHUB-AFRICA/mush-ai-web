@@ -112,6 +112,7 @@ export async function POST(request: Request): Promise<Response> {
         specs,
         sales: 0,
         createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       };
 
       store.products.unshift(newProduct);

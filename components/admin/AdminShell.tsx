@@ -8,7 +8,6 @@ import {
   Bell,
   Check,
   ChevronDown,
-  Clock,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -18,7 +17,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
-  RefreshCw,
   Settings,
   ShoppingBag,
   ShoppingCartMinus,
@@ -27,7 +25,7 @@ import {
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { capBadgeCount, formatEatClock, relativeDate } from "@/lib/admin/format";
+import { capBadgeCount, relativeDate } from "@/lib/admin/format";
 import type { AdminNotification } from "@/lib/admin/types";
 import { useAdminToast } from "./AdminToast";
 import { ConfirmDialog, Tooltip } from "./ui";
@@ -118,7 +116,6 @@ export default function AdminShell({
   const [busyNotifId, setBusyNotifId] = useState<string | null>(null);
   const [cancelOrderNotif, setCancelOrderNotif] =
     useState<AdminNotification | null>(null);
-  const [syncing, setSyncing] = useState(false);
   const [signingOut, startSigningOut] = useTransition();
   const liveNow = useLiveNow(30_000);
 
@@ -182,15 +179,6 @@ export default function AdminShell({
   function markAllAsRead() {
     setReadIds(activeNotifications.map((item) => item.id));
     toast.success("All notifications marked as read.");
-  }
-
-  function syncNow() {
-    setSyncing(true);
-    router.refresh();
-    window.setTimeout(() => {
-      setSyncing(false);
-      toast.info("Store time and notifications synced.");
-    }, 450);
   }
 
   async function handleOrderNotificationAction(
@@ -514,26 +502,6 @@ export default function AdminShell({
               ref={headerActionsRef}
               className="flex items-center gap-2.5 sm:gap-3"
             >
-              {/* Live EAT Time Sync Pill */}
-              <Tooltip content="East Africa Time (auto-synced) · Click to refresh data" side="bottom">
-                <button
-                  type="button"
-                  onClick={syncNow}
-                  aria-label="Sync time and refresh dashboard data"
-                  className="hidden cursor-pointer items-center gap-2 rounded-full border border-outline-variant/40 bg-surface-container-low px-3 py-1.5 text-xs font-medium text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface sm:inline-flex"
-                >
-                  <span className="size-2 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.65)]" />
-                  <Clock size={13} className="text-primary" />
-                  <span className="tabular-nums font-semibold text-on-surface">
-                    {liveNow ? `${formatEatClock(liveNow)} EAT` : "EAT Sync"}
-                  </span>
-                  <RefreshCw
-                    size={12}
-                    className={`text-outline ${syncing ? "animate-spin text-primary" : ""}`}
-                  />
-                </button>
-              </Tooltip>
-
               {/* Notifications Bell Dropdown */}
               <div className="relative shrink-0">
                 <Tooltip
