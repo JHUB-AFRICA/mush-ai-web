@@ -81,7 +81,7 @@ export default function AdminLoginForm({
           </div>
         </div>
         <div className="relative z-10 max-w-lg p-10 text-on-primary">
-          <p className="mb-3 text-label-sm uppercase tracking-[0.2em] text-primary-fixed-dim">
+          <p className="mb-3 text-label-sm uppercase tracking-widest text-primary-fixed-dim">
             Store operations
           </p>
           <h1 className="font-headline text-headline-xl leading-[1.1]">

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Eye, Search, Users } from "lucide-react";
-import { formatKsh } from "@/lib/format";
+import { formatKsh, formatNumber } from "@/lib/format";
 import { formatDate, initials } from "@/lib/admin/format";
 import type { AdminView } from "@/lib/admin/types";
 import {
@@ -52,7 +52,7 @@ export default function CustomersView({ data }: { data: AdminView }) {
         actions={
           <div className="flex items-center gap-2 rounded-xl bg-surface-container-low px-3 py-2 text-body-sm text-on-surface-variant">
             <Users size={16} />
-            {data.customers.length} registered customers
+            {formatNumber(data.customers.length)} registered customers
           </div>
         }
       />
@@ -60,13 +60,13 @@ export default function CustomersView({ data }: { data: AdminView }) {
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard
           label="Total customers"
-          value={String(data.customers.length)}
+          value={formatNumber(data.customers.length)}
           hint="Registered active accounts"
           icon={Users}
         />
         <StatCard
           label="Repeat buyers"
-          value={String(repeatBuyers)}
+          value={formatNumber(repeatBuyers)}
           hint="Placed more than 1 order"
           icon={Users}
           tone="ember"

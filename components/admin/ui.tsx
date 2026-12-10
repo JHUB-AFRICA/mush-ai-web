@@ -181,11 +181,11 @@ export function PageHeader({
     <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div>
         {eyebrow ? (
-          <p className="mb-1 text-label-sm uppercase tracking-[0.18em] text-outline">
+          <p className="mb-1 text-label-sm uppercase tracking-widest text-outline">
             {eyebrow}
           </p>
         ) : null}
-        <h1 className="font-headline text-headline-xl font-bold tracking-tight text-on-surface">
+        <h1 className="font-headline text-headline-lg font-bold tracking-tight text-on-surface sm:text-headline-xl">
           {title}
         </h1>
         {description ? (
@@ -348,8 +348,8 @@ export function StatCard({
     <Card className="p-5 sm:p-6 transition-all hover:shadow-[0_6px_28px_rgba(5,45,22,0.07)]">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold uppercase tracking-wider text-outline">{label}</p>
-          <p className="mt-2 font-headline text-2xl sm:text-3xl font-bold tracking-tight text-on-surface">
+          <p className="text-label-sm font-semibold uppercase tracking-wider text-outline">{label}</p>
+          <p className="mt-2 font-headline text-2xl sm:text-3xl font-bold tracking-tight tabular-nums text-on-surface">
             {value}
           </p>
           {hint ? (

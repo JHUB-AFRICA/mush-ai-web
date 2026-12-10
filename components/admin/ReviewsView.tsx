@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, MessageSquare, Search, Star, Trash2 } from "lucide-react";
+import { formatNumber } from "@/lib/format";
 import { useAdminToast } from "./AdminToast";
 import { Card, EmptyState, FilterCard, Input, PageHeader, Pill, StatCard, Tooltip } from "./ui";
 
@@ -109,14 +110,14 @@ export default function ReviewsView() {
         />
         <StatCard
           label="Total Reviews"
-          value={String(reviews.length)}
+          value={formatNumber(reviews.length)}
           hint="Published across storefront"
           icon={MessageSquare}
           tone="forest"
         />
         <StatCard
           label="Awaiting Approval"
-          value={String(reviews.filter((r) => r.status === "pending").length)}
+          value={formatNumber(reviews.filter((r) => r.status === "pending").length)}
           hint="Pending store publish"
           icon={Check}
           tone="warning"

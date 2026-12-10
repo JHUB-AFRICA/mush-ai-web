@@ -282,9 +282,9 @@ export default function AdminShell({
                 <Link
                   href={item.href}
                   onClick={() => setMenuOpen(false)}
-                  className={`group flex min-h-12 w-full items-center gap-4 rounded-2xl px-4 py-3 text-base font-medium transition-all duration-200 ${
+                  className={`group flex min-h-11 w-full items-center gap-3.5 rounded-2xl px-4 py-2.5 text-sm font-medium transition-all duration-200 ${
                     active
-                      ? "bg-primary text-on-primary font-semibold shadow-xs scale-[1.02]"
+                      ? "bg-primary text-on-primary font-semibold shadow-xs"
                       : "text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
                   } ${sidebarCollapsed ? "justify-center px-2" : ""}`}
                 >
@@ -298,7 +298,7 @@ export default function AdminShell({
                     }`}
                   />
                   {!sidebarCollapsed && (
-                    <span className="flex-1 truncate tracking-tight">
+                    <span className="flex-1 truncate">
                       {item.label}
                     </span>
                   )}

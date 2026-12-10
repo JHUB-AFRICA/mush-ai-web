@@ -110,7 +110,7 @@ export default function ReceiptView({ order }: { order: AdminOrder }) {
 
             <div className="flex items-start justify-between gap-4 sm:flex-col sm:items-end">
               <div className="sm:text-right">
-                <p className="font-headline text-xs font-bold uppercase tracking-[0.2em] text-outline">
+                <p className="font-headline text-label-sm font-bold uppercase tracking-widest text-outline">
                   Payment Receipt
                 </p>
                 <p className="mt-0.5 font-mono text-base font-bold text-on-surface">
@@ -120,7 +120,7 @@ export default function ReceiptView({ order }: { order: AdminOrder }) {
 
               {/* Authentic Stamp Seal */}
               <span
-                className={`inline-block -rotate-2 rounded-md border-2 px-3 py-0.5 font-headline text-[11px] font-extrabold uppercase tracking-[0.2em] ${
+                className={`inline-block -rotate-2 rounded-md border-2 px-3 py-0.5 font-headline text-label-sm font-extrabold uppercase tracking-widest ${
                   isPaid
                     ? "border-primary/80 text-primary"
                     : "border-secondary/80 text-secondary"
@@ -134,7 +134,7 @@ export default function ReceiptView({ order }: { order: AdminOrder }) {
           {/* Customer & Transaction Metadata */}
           <div className="grid gap-8 border-b border-dashed border-outline-variant/80 py-7 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-outline">
+              <p className="text-label-sm font-bold uppercase tracking-wider text-outline">
                 Received From
               </p>
               <p className="font-headline text-base font-semibold text-on-surface">
@@ -182,7 +182,7 @@ export default function ReceiptView({ order }: { order: AdminOrder }) {
                   aria-hidden="true"
                 />
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-outline">
+                  <p className="text-label-sm font-bold uppercase tracking-wider text-outline">
                     {order.pickupOption === "jkuat"
                       ? "Pickup Location"
                       : "SmartMushroom Hub Location"}
@@ -219,7 +219,7 @@ export default function ReceiptView({ order }: { order: AdminOrder }) {
           <div className="py-7">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-on-surface/15 text-[11px] font-bold uppercase tracking-[0.12em] text-outline">
+                <tr className="border-b border-on-surface/15 text-label-sm font-bold uppercase tracking-wider text-outline">
                   <th className="pb-3 pr-4">Item</th>
                   <th className="px-3 pb-3 text-center">Qty</th>
                   <th className="px-3 pb-3 text-right">Rate</th>

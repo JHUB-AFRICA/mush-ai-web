@@ -13,13 +13,15 @@ const SOCIALS = [
 export default function ContactSocials() {
   return (
     <section className="border-t border-white/15 px-6 py-14 text-center md:py-16">
-      <h2 className="text-2xl font-bold md:text-3xl">Get Featured and Tag Us On...</h2>
+      <h2 className="font-headline text-headline-lg-mobile font-bold tracking-tight text-white md:text-headline-lg">
+        Get Featured and Tag Us On...
+      </h2>
 
-      <p className="mt-2 text-sm font-semibold text-primary-fixed-dim md:text-base">
-        See how our community brings it to life..
+      <p className="mt-2 font-body text-body-sm font-semibold text-primary-fixed-dim md:text-body-md">
+        See how our community brings it to life.
       </p>
 
-      <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-white/80 md:text-base">
+      <p className="mx-auto mt-4 max-w-xl font-body text-body-sm leading-relaxed text-white/80 md:text-body-md">
         Share your farm stories, mushroom trends and news with us. Tag us in your posts and we may feature
         you on our live feeds.
       </p>

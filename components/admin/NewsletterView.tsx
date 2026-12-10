@@ -20,6 +20,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { formatNumber } from "@/lib/format";
 import { formatDateTime, relativeDate } from "@/lib/admin/format";
 import type {
   AdminNewsletterCampaign,
@@ -730,28 +731,28 @@ export default function NewsletterView({ data }: { data: AdminView }) {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Total subscribers"
-          value={String(data.subscribers.length)}
+          value={formatNumber(data.subscribers.length)}
           hint="All registered newsletter subscribers"
           icon={Mail}
         />
         <StatCard
           label="Active subscribers"
-          value={String(active)}
+          value={formatNumber(active)}
           hint="Eligible for newsletter dispatches"
           icon={Users}
           tone="forest"
         />
         <StatCard
           label="Saved drafts"
-          value={String(drafts.length)}
+          value={formatNumber(drafts.length)}
           hint="Ready to review or send"
           icon={FileText}
           tone="warning"
         />
         <StatCard
           label="Sent newsletters"
-          value={String(sentCampaigns.length)}
-          hint={`${unsubscribed} unsubscribed subscriber(s)`}
+          value={formatNumber(sentCampaigns.length)}
+          hint={`${formatNumber(unsubscribed)} unsubscribed subscriber(s)`}
           icon={Send}
           tone="ember"
         />
@@ -1249,7 +1250,7 @@ export default function NewsletterView({ data }: { data: AdminView }) {
             ) : (
               <div className="overflow-hidden rounded-2xl border border-outline-variant/60 bg-white shadow-xs">
                 <div className="bg-primary px-6 py-5 text-on-primary">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary-fixed">
+                  <p className="text-label-sm font-semibold uppercase tracking-widest text-primary-fixed">
                     {data.settings.storeName} Newsletter
                   </p>
                   <h3 className="mt-1 font-headline text-xl font-bold">
@@ -1421,7 +1422,7 @@ export default function NewsletterView({ data }: { data: AdminView }) {
               ) : (
                 <div className="overflow-hidden rounded-2xl border border-outline-variant/60 bg-white shadow-xs">
                   <div className="bg-primary px-6 py-5 text-on-primary">
-                    <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary-fixed">
+                    <p className="text-label-sm font-semibold uppercase tracking-widest text-primary-fixed">
                       {data.settings.storeName} Newsletter
                     </p>
                     <h3 className="mt-1 font-headline text-xl font-bold">
