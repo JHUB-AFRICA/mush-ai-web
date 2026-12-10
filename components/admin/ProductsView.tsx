@@ -370,7 +370,7 @@ export default function ProductsView({ data }: { data: AdminView }) {
                       </td>
 
                       <td className="hidden px-4 py-3.5 md:table-cell">
-                        <span className="inline-block whitespace-nowrap rounded-md bg-surface-container-low px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                        <span className="whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
                           {product.category}
                         </span>
                       </td>

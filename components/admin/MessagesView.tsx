@@ -46,15 +46,22 @@ export default function MessagesView({ data }: { data: AdminView }) {
   const liveNow = useLiveNow(30_000);
 
   useEffect(() => {
-    const statusParam = new URLSearchParams(window.location.search).get("status");
-    if (
-      statusParam === "unread" ||
-      statusParam === "read" ||
-      statusParam === "archived"
-    ) {
-      queueMicrotask(() => setFilter(statusParam));
-    }
-  }, []);
+    const params = new URLSearchParams(window.location.search);
+    const statusParam = params.get("status");
+    const messageParam = params.get("message");
+    queueMicrotask(() => {
+      if (
+        statusParam === "unread" ||
+        statusParam === "read" ||
+        statusParam === "archived"
+      ) {
+        setFilter(statusParam);
+      }
+      if (messageParam && data.messages.some((m) => m.id === messageParam)) {
+        setSelectedId(messageParam);
+      }
+    });
+  }, [data.messages]);
 
   const messages = useMemo(() => {
     const needle = query.trim().toLowerCase();

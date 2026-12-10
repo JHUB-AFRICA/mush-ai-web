@@ -378,11 +378,11 @@ export function StatCard({
 type Tone = "forest" | "ember" | "neutral" | "warning" | "danger";
 
 const toneClasses: Record<Tone, string> = {
-  forest: "bg-primary-fixed text-on-primary-fixed border border-primary/20",
-  ember: "bg-secondary-fixed text-on-secondary-fixed border border-secondary/20",
-  neutral: "bg-surface-container-high text-on-surface-variant border border-outline-variant/60",
-  warning: "bg-tertiary-fixed text-on-tertiary-fixed border border-tertiary/20",
-  danger: "bg-error-container text-on-error-container border border-error/20",
+  forest: "text-emerald-700",
+  ember: "text-secondary",
+  neutral: "text-on-surface-variant",
+  warning: "text-secondary",
+  danger: "text-error",
 };
 
 export function Pill({
@@ -396,7 +396,7 @@ export function Pill({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-label-sm font-medium capitalize ${toneClasses[tone]} ${className}`}
+      className={`inline-flex items-center gap-1.5 text-label-sm font-semibold capitalize ${toneClasses[tone]} ${className}`}
     >
       {children}
     </span>
