@@ -15,11 +15,13 @@ import { formatDateTime, relativeDate } from "@/lib/admin/format";
 import type { AdminOrder, AdminView } from "@/lib/admin/types";
 import { useAdminToast } from "./AdminToast";
 import { Card, EmptyState, FilterCard, Input, Modal, PageHeader, Pill, StatCard, Tooltip } from "./ui";
+import { useLiveNow } from "./useLiveNow";
 
 export default function AbandonedCartsView({ data }: { data: AdminView }) {
   const toast = useAdminToast();
   const [query, setQuery] = useState("");
   const [selectedCart, setSelectedCart] = useState<AdminOrder | null>(null);
+  const liveNow = useLiveNow(30_000);
 
   // Filter for pending orders that have not converted to paid
   const abandonedCarts = useMemo(() => {
@@ -103,7 +105,7 @@ export default function AbandonedCartsView({ data }: { data: AdminView }) {
                   <th className="px-6 py-4">Reference</th>
                   <th className="px-6 py-4">Customer</th>
                   <th className="px-6 py-4">Items in Cart</th>
-                  <th className="px-6 py-4">Total Value</th>
+                  <th className="px-6 py-4 text-right">Total Value (KSh)</th>
                   <th className="px-6 py-4">Drop-off Time</th>
                   <th className="px-6 py-4 text-right">Action</th>
                 </tr>
@@ -130,11 +132,11 @@ export default function AbandonedCartsView({ data }: { data: AdminView }) {
                       </p>
                       <p className="text-xs text-outline">{cart.items.length} unique item(s)</p>
                     </td>
-                    <td className="px-6 py-4 font-semibold text-primary">
-                      {formatKsh(cart.total)}
+                    <td className="whitespace-nowrap px-6 py-4 text-right font-semibold tabular-nums text-primary">
+                      {formatNumber(cart.total)}
                     </td>
                     <td className="px-6 py-4 text-xs text-on-surface-variant">
-                      <p>{relativeDate(cart.createdAt)}</p>
+                      <p>{relativeDate(cart.createdAt, liveNow ?? undefined)}</p>
                       <p className="text-outline">{formatDateTime(cart.createdAt)}</p>
                     </td>
                     <td className="px-6 py-4 text-right">

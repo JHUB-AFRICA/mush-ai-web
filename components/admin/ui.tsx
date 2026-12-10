@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
-import { ArrowDown, ArrowUp, X } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, MoreHorizontal, X } from "lucide-react";
 
 /**
  * Tooltip: Smooth portal-rendered tooltip styled in SmartMushroom's forest palette.
@@ -578,5 +578,211 @@ export function SectionTitle({
       </div>
       {action}
     </div>
+  );
+}
+
+/**
+ * ConfirmDialog: Reusable confirmation modal for destructive operations across admin views.
+ */
+export function ConfirmDialog({
+  open,
+  onClose,
+  onConfirm,
+  title,
+  description,
+  confirmLabel = "Confirm",
+  cancelLabel = "Cancel",
+  tone = "danger",
+  busy = false,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  title: string;
+  description: React.ReactNode;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  tone?: "danger" | "warning";
+  busy?: boolean;
+}) {
+  if (!open) return null;
+  const isDanger = tone === "danger";
+
+  return (
+    <Modal open={open} onClose={busy ? () => {} : onClose} title={title} width="max-w-md">
+      <div className="space-y-4">
+        <div
+          className={`flex items-start gap-3 rounded-xl border p-4 text-on-surface ${
+            isDanger
+              ? "border-error/20 bg-error-container/40"
+              : "border-tertiary/20 bg-tertiary-fixed/45"
+          }`}
+        >
+          <AlertTriangle
+            className={`mt-0.5 size-5 shrink-0 ${
+              isDanger ? "text-error" : "text-tertiary"
+            }`}
+          />
+          <div className="text-body-sm leading-relaxed text-on-surface-variant">
+            {description}
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-2 border-t border-outline-variant/60 pt-4">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onClose}
+            disabled={busy}
+            className="cursor-pointer"
+          >
+            {cancelLabel}
+          </Button>
+          <Button
+            type="button"
+            variant={isDanger ? "danger" : "primary"}
+            onClick={onConfirm}
+            disabled={busy}
+            className="cursor-pointer"
+          >
+            {confirmLabel}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+export type RowActionItem = {
+  label: string;
+  icon?: LucideIcon;
+  onClick: () => void;
+  tone?: "default" | "warning" | "danger";
+  disabled?: boolean;
+};
+
+/**
+ * RowActionsMenu: Compact portal-rendered "..." dropdown so table rows never
+ * stretch wide or require horizontal scrolling to reach row actions.
+ */
+export function RowActionsMenu({
+  items,
+  label = "Row actions",
+}: {
+  items: RowActionItem[];
+  label?: string;
+}) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [coords, setCoords] = useState<{ top: number; left: number; openUp: boolean } | null>(
+    null,
+  );
+
+  function toggleMenu(event: React.MouseEvent) {
+    event.stopPropagation();
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const estimatedHeight = items.length * 40 + 16;
+    const openUp = window.innerHeight - rect.bottom < estimatedHeight && rect.top > estimatedHeight;
+    setCoords({
+      top: openUp ? rect.top - 6 : rect.bottom + 6,
+      left: rect.right,
+      openUp,
+    });
+    setOpen(true);
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    function handleOutside(event: MouseEvent) {
+      const target = event.target as Node;
+      if (
+        menuRef.current?.contains(target) ||
+        triggerRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setOpen(false);
+    }
+    function handleKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    const handleScroll = () => setOpen(false);
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    window.addEventListener("scroll", handleScroll, true);
+    window.addEventListener("resize", handleScroll);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+      window.removeEventListener("scroll", handleScroll, true);
+      window.removeEventListener("resize", handleScroll);
+    };
+  }, [open]);
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onClick={toggleMenu}
+        className={`inline-grid size-8 cursor-pointer place-items-center rounded-xl border transition-colors ${
+          open
+            ? "border-primary bg-primary text-on-primary"
+            : "border-outline-variant/60 bg-surface-container-low text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
+        }`}
+      >
+        <MoreHorizontal size={16} />
+      </button>
+
+      {open && coords && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              ref={menuRef}
+              role="menu"
+              style={{ top: coords.top, left: coords.left }}
+              className={`fixed z-[105] w-48 -translate-x-full overflow-hidden rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-1.5 shadow-[0_14px_38px_rgba(5,45,22,0.16)] ${
+                coords.openUp ? "-translate-y-full" : ""
+              }`}
+            >
+              {items.map((item) => {
+                const Icon = item.icon;
+                const toneStyle =
+                  item.tone === "danger"
+                    ? "text-error hover:bg-error-container/70"
+                    : item.tone === "warning"
+                      ? "text-tertiary hover:bg-tertiary-fixed/70"
+                      : "text-on-surface hover:bg-surface-container-low";
+                return (
+                  <button
+                    key={item.label}
+                    type="button"
+                    role="menuitem"
+                    disabled={item.disabled}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setOpen(false);
+                      item.onClick();
+                    }}
+                    className={`flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${toneStyle}`}
+                  >
+                    {Icon ? <Icon size={14} className="shrink-0" /> : null}
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
   );
 }

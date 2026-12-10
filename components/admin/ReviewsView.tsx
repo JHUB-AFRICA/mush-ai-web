@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Check, MessageSquare, Search, Star, Trash2 } from "lucide-react";
 import { formatNumber } from "@/lib/format";
 import { useAdminToast } from "./AdminToast";
-import { Card, EmptyState, FilterCard, Input, PageHeader, Pill, StatCard, Tooltip } from "./ui";
+import { Card, ConfirmDialog, EmptyState, FilterCard, Input, PageHeader, Pill, StatCard, Tooltip } from "./ui";
 
 type Review = {
   id: string;
@@ -59,6 +59,7 @@ export default function ReviewsView() {
   const toast = useAdminToast();
   const [reviews, setReviews] = useState<Review[]>(INITIAL_REVIEWS);
   const [query, setQuery] = useState("");
+  const [deleteCandidate, setDeleteCandidate] = useState<Review | null>(null);
 
   const filtered = reviews.filter((r) => {
     const needle = query.toLowerCase();
@@ -184,7 +185,7 @@ export default function ReviewsView() {
                   <button
                     type="button"
                     aria-label="Delete review"
-                    onClick={() => deleteReview(rev.id)}
+                    onClick={() => setDeleteCandidate(rev)}
                     className="cursor-pointer rounded-full p-2 text-outline hover:text-error hover:bg-error-container/30 transition-colors"
                   >
                     <Trash2 size={16} />
@@ -195,6 +196,34 @@ export default function ReviewsView() {
           ))
         )}
       </Card>
+
+      <ConfirmDialog
+        open={Boolean(deleteCandidate)}
+        onClose={() => setDeleteCandidate(null)}
+        onConfirm={() => {
+          if (deleteCandidate) {
+            deleteReview(deleteCandidate.id);
+            setDeleteCandidate(null);
+          }
+        }}
+        title="Delete Customer Review"
+        description={
+          deleteCandidate ? (
+            <>
+              Are you sure you want to permanently delete the review by{" "}
+              <strong className="text-on-surface">
+                {deleteCandidate.customerName}
+              </strong>{" "}
+              for{" "}
+              <strong className="text-on-surface">
+                {deleteCandidate.productName}
+              </strong>
+              ? This action cannot be undone.
+            </>
+          ) : null
+        }
+        confirmLabel="Yes, Delete Review"
+      />
     </>
   );
 }

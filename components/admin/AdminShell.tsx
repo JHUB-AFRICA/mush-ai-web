@@ -8,6 +8,7 @@ import {
   Bell,
   Check,
   ChevronDown,
+  Clock,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -16,6 +17,8 @@ import {
   Package,
   PanelLeftClose,
   PanelLeftOpen,
+  Plus,
+  RefreshCw,
   Settings,
   ShoppingBag,
   ShoppingCartMinus,
@@ -24,12 +27,16 @@ import {
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { relativeDate } from "@/lib/admin/format";
+import { capBadgeCount, formatEatClock, relativeDate } from "@/lib/admin/format";
 import type { AdminNotification } from "@/lib/admin/types";
 import { useAdminToast } from "./AdminToast";
-import { Tooltip } from "./ui";
+import { ConfirmDialog, Tooltip } from "./ui";
+import { useLiveNow } from "./useLiveNow";
 
 const SEEN_NOTIFICATIONS_KEY = "smartmush_admin_toasted_notifs";
+const MAX_NOTIFICATION_BADGE = 9;
+const MAX_SIDEBAR_BADGE = 99;
+const MAX_VISIBLE_NOTIFICATIONS = 10;
 
 type NavItem = {
   label: string;
@@ -107,7 +114,13 @@ export default function AdminShell({
   const [notificationFilter, setNotificationFilter] =
     useState<NotificationFilter>("all");
   const [readIds, setReadIds] = useState<string[]>([]);
+  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
+  const [busyNotifId, setBusyNotifId] = useState<string | null>(null);
+  const [cancelOrderNotif, setCancelOrderNotif] =
+    useState<AdminNotification | null>(null);
+  const [syncing, setSyncing] = useState(false);
   const [signingOut, startSigningOut] = useTransition();
+  const liveNow = useLiveNow(30_000);
 
   const headerActionsRef = useRef<HTMLDivElement>(null);
 
@@ -135,23 +148,130 @@ export default function AdminShell({
     };
   }, []);
 
+  const activeNotifications = useMemo(
+    () => notifications.filter((item) => !dismissedIds.includes(item.id)),
+    [notifications, dismissedIds],
+  );
+
   const unreadNotificationCount = useMemo(
-    () => notifications.filter((item) => !readIds.includes(item.id)).length,
-    [notifications, readIds],
+    () => activeNotifications.filter((item) => !readIds.includes(item.id)).length,
+    [activeNotifications, readIds],
   );
 
   const filteredNotifications = useMemo(() => {
-    if (notificationFilter === "all") return notifications;
-    return notifications.filter((item) => item.category === notificationFilter);
-  }, [notifications, notificationFilter]);
+    if (notificationFilter === "all") return activeNotifications;
+    return activeNotifications.filter(
+      (item) => item.category === notificationFilter,
+    );
+  }, [activeNotifications, notificationFilter]);
+
+  const visibleNotifications = useMemo(
+    () => filteredNotifications.slice(0, MAX_VISIBLE_NOTIFICATIONS),
+    [filteredNotifications],
+  );
 
   function markAsRead(id: string) {
     setReadIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
   }
 
+  function dismissNotification(id: string) {
+    setReadIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    setDismissedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  }
+
   function markAllAsRead() {
-    setReadIds(notifications.map((item) => item.id));
+    setReadIds(activeNotifications.map((item) => item.id));
     toast.success("All notifications marked as read.");
+  }
+
+  function syncNow() {
+    setSyncing(true);
+    router.refresh();
+    window.setTimeout(() => {
+      setSyncing(false);
+      toast.info("Store time and notifications synced.");
+    }, 450);
+  }
+
+  async function handleOrderNotificationAction(
+    notification: AdminNotification,
+    nextStatus: "paid" | "cancelled",
+  ) {
+    setBusyNotifId(notification.id);
+    try {
+      const res = await fetch(
+        `/api/admin/orders/${encodeURIComponent(notification.targetId)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: nextStatus }),
+        },
+      );
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        toast.error(body?.error ?? "Could not update order status.");
+        return;
+      }
+      dismissNotification(notification.id);
+      toast.success(
+        nextStatus === "paid"
+          ? `${notification.meta?.reference ?? "Order"} marked as paid.`
+          : `${notification.meta?.reference ?? "Order"} cancelled.`,
+      );
+      router.refresh();
+    } finally {
+      setBusyNotifId(null);
+      setCancelOrderNotif(null);
+    }
+  }
+
+  async function handleMessageMarkRead(notification: AdminNotification) {
+    setBusyNotifId(notification.id);
+    try {
+      const res = await fetch(
+        `/api/admin/messages/${encodeURIComponent(notification.targetId)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: "read" }),
+        },
+      );
+      if (!res.ok) {
+        toast.error("Could not mark message as read.");
+        return;
+      }
+      dismissNotification(notification.id);
+      toast.success("Message marked as read.");
+      router.refresh();
+    } finally {
+      setBusyNotifId(null);
+    }
+  }
+
+  async function handleQuickRestock(notification: AdminNotification) {
+    setBusyNotifId(notification.id);
+    const nextStock = (notification.meta?.stock ?? 0) + 10;
+    try {
+      const res = await fetch(
+        `/api/admin/products/${encodeURIComponent(notification.targetId)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ stock: nextStock }),
+        },
+      );
+      if (!res.ok) {
+        toast.error("Could not restock product.");
+        return;
+      }
+      dismissNotification(notification.id);
+      toast.success(`Added 10 units (now ${nextStock} in stock).`);
+      router.refresh();
+    } finally {
+      setBusyNotifId(null);
+    }
   }
 
   // Surface unseen system notifications via toast once per session
@@ -224,9 +344,6 @@ export default function AdminShell({
   const items = NAV_ITEMS.map((item) =>
     item.href === "/admin/messages" ? { ...item, badge: unreadMessages } : item,
   );
-
-  const current =
-    items.find((item) => isActivePath(pathname, item.href)) ?? items[0];
 
   async function signOut() {
     startSigningOut(async () => {
@@ -304,13 +421,13 @@ export default function AdminShell({
                   )}
                   {!sidebarCollapsed && showBadge ? (
                     <span
-                      className={`grid min-w-5.5 place-items-center rounded-full px-2 py-0.5 text-xs font-bold ${
+                      className={`grid min-w-5.5 place-items-center rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${
                         active
                           ? "bg-white/20 text-on-primary"
                           : "bg-surface-container-high text-on-surface"
                       }`}
                     >
-                      {item.badge}
+                      {capBadgeCount(item.badge ?? 0, MAX_SIDEBAR_BADGE)}
                     </span>
                   ) : null}
                 </Link>
@@ -397,6 +514,26 @@ export default function AdminShell({
               ref={headerActionsRef}
               className="flex items-center gap-2.5 sm:gap-3"
             >
+              {/* Live EAT Time Sync Pill */}
+              <Tooltip content="East Africa Time (auto-synced) · Click to refresh data" side="bottom">
+                <button
+                  type="button"
+                  onClick={syncNow}
+                  aria-label="Sync time and refresh dashboard data"
+                  className="hidden cursor-pointer items-center gap-2 rounded-full border border-outline-variant/40 bg-surface-container-low px-3 py-1.5 text-xs font-medium text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface sm:inline-flex"
+                >
+                  <span className="size-2 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.65)]" />
+                  <Clock size={13} className="text-primary" />
+                  <span className="tabular-nums font-semibold text-on-surface">
+                    {liveNow ? `${formatEatClock(liveNow)} EAT` : "EAT Sync"}
+                  </span>
+                  <RefreshCw
+                    size={12}
+                    className={`text-outline ${syncing ? "animate-spin text-primary" : ""}`}
+                  />
+                </button>
+              </Tooltip>
+
               {/* Notifications Bell Dropdown */}
               <div className="relative shrink-0">
                 <Tooltip
@@ -419,23 +556,23 @@ export default function AdminShell({
                   >
                     <Bell size={17} />
                     {unreadNotificationCount > 0 ? (
-                      <span className="absolute -right-0.5 -top-0.5 grid min-w-4.5 h-4.5 place-items-center rounded-full bg-secondary px-1 text-[10px] font-bold leading-none text-on-secondary shadow-xs">
-                        {unreadNotificationCount > 9 ? "9+" : unreadNotificationCount}
+                      <span className="absolute -right-0.5 -top-0.5 grid min-w-4.5 h-4.5 place-items-center rounded-full bg-secondary px-1 text-[10px] font-bold leading-none tabular-nums text-on-secondary shadow-xs">
+                        {capBadgeCount(unreadNotificationCount, MAX_NOTIFICATION_BADGE)}
                       </span>
                     ) : null}
                   </button>
                 </Tooltip>
 
                 {notificationsOpen ? (
-                  <div className="absolute right-0 z-30 mt-2.5 w-[calc(100vw-2rem)] max-w-sm overflow-hidden rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-[0_12px_40px_rgba(5,45,22,0.12)] sm:w-96">
+                  <div className="absolute right-0 z-30 mt-2.5 w-[calc(100vw-2rem)] max-w-sm overflow-hidden rounded-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-[0_12px_40px_rgba(5,45,22,0.12)] sm:w-[410px]">
                     <div className="flex items-center justify-between border-b border-outline-variant/40 px-4 py-3.5">
                       <div className="flex items-center gap-2">
                         <p className="font-headline text-sm font-bold text-on-surface">
                           Notifications
                         </p>
                         {unreadNotificationCount > 0 ? (
-                          <span className="rounded-full bg-primary-fixed px-2 py-0.5 text-[11px] font-bold text-on-primary-fixed">
-                            {unreadNotificationCount} new
+                          <span className="rounded-full bg-primary-fixed px-2 py-0.5 text-[11px] font-bold tabular-nums text-on-primary-fixed">
+                            {capBadgeCount(unreadNotificationCount, MAX_SIDEBAR_BADGE)} new
                           </span>
                         ) : null}
                       </div>
@@ -480,9 +617,9 @@ export default function AdminShell({
                       })}
                     </div>
 
-                    {/* Notification List */}
+                    {/* Actionable Notification List (Capped) */}
                     <div className="max-h-96 overflow-y-auto divide-y divide-outline-variant/30">
-                      {filteredNotifications.length === 0 ? (
+                      {visibleNotifications.length === 0 ? (
                         <div className="px-5 py-10 text-center">
                           <span className="mx-auto mb-2.5 grid size-10 place-items-center rounded-full bg-surface-container-low text-outline">
                             <Bell size={18} />
@@ -495,20 +632,16 @@ export default function AdminShell({
                           </p>
                         </div>
                       ) : (
-                        filteredNotifications.map((notification) => {
+                        visibleNotifications.map((notification) => {
                           const meta = NOTIFICATION_META[notification.category];
                           const Icon = meta.icon;
                           const isUnread = !readIds.includes(notification.id);
+                          const isBusy = busyNotifId === notification.id;
 
                           return (
-                            <Link
+                            <div
                               key={notification.id}
-                              href={notification.href}
-                              onClick={() => {
-                                markAsRead(notification.id);
-                                setNotificationsOpen(false);
-                              }}
-                              className={`flex cursor-pointer items-start gap-3 px-4 py-3.5 transition-colors hover:bg-surface-container-low/70 ${
+                              className={`flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-surface-container-low/55 ${
                                 isUnread ? "bg-surface-container-low/30" : ""
                               }`}
                             >
@@ -519,9 +652,16 @@ export default function AdminShell({
                               </span>
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-start justify-between gap-2">
-                                  <p className="truncate text-xs font-semibold text-on-surface">
+                                  <Link
+                                    href={notification.href}
+                                    onClick={() => {
+                                      markAsRead(notification.id);
+                                      setNotificationsOpen(false);
+                                    }}
+                                    className="truncate text-xs font-semibold text-on-surface hover:text-primary hover:underline"
+                                  >
                                     {notification.title}
-                                  </p>
+                                  </Link>
                                   {isUnread ? (
                                     <span
                                       aria-label="Unread"
@@ -533,22 +673,114 @@ export default function AdminShell({
                                   {notification.description}
                                 </p>
                                 <p className="mt-1 text-[11px] text-outline">
-                                  {meta.label} · {relativeDate(notification.timestamp)}
+                                  {meta.label} ·{" "}
+                                  {relativeDate(
+                                    notification.timestamp,
+                                    liveNow ?? undefined,
+                                  )}
                                 </p>
+
+                                {/* Inline Actionable Controls */}
+                                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                  {notification.category === "order" ? (
+                                    <>
+                                      <button
+                                        type="button"
+                                        disabled={isBusy}
+                                        onClick={() =>
+                                          void handleOrderNotificationAction(
+                                            notification,
+                                            "paid",
+                                          )
+                                        }
+                                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-[11px] font-semibold text-on-primary transition-colors hover:bg-primary-container disabled:opacity-50"
+                                      >
+                                        <Check size={11} />
+                                        Mark Paid
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={isBusy}
+                                        onClick={() =>
+                                          setCancelOrderNotif(notification)
+                                        }
+                                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-error/30 bg-error-container/40 px-2.5 py-1 text-[11px] font-semibold text-error transition-colors hover:bg-error-container disabled:opacity-50"
+                                      >
+                                        Cancel
+                                      </button>
+                                    </>
+                                  ) : null}
+
+                                  {notification.category === "message" ? (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() =>
+                                        void handleMessageMarkRead(notification)
+                                      }
+                                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-[11px] font-semibold text-on-primary transition-colors hover:bg-primary-container disabled:opacity-50"
+                                    >
+                                      <Check size={11} />
+                                      Mark Read
+                                    </button>
+                                  ) : null}
+
+                                  {notification.category === "stock" ? (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() =>
+                                        void handleQuickRestock(notification)
+                                      }
+                                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-[11px] font-semibold text-on-primary transition-colors hover:bg-primary-container disabled:opacity-50"
+                                    >
+                                      <Plus size={11} />
+                                      Restock +10
+                                    </button>
+                                  ) : null}
+
+                                  {notification.category === "cart" ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        dismissNotification(notification.id)
+                                      }
+                                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-outline-variant/70 px-2.5 py-1 text-[11px] font-semibold text-on-surface-variant transition-colors hover:bg-surface-container"
+                                    >
+                                      Dismiss
+                                    </button>
+                                  ) : null}
+
+                                  <Link
+                                    href={notification.href}
+                                    onClick={() => {
+                                      markAsRead(notification.id);
+                                      setNotificationsOpen(false);
+                                    }}
+                                    className="inline-flex items-center rounded-lg border border-outline-variant/60 px-2.5 py-1 text-[11px] font-semibold text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
+                                  >
+                                    Open
+                                  </Link>
+                                </div>
                               </div>
-                            </Link>
+                            </div>
                           );
                         })
                       )}
                     </div>
 
-                    <div className="border-t border-outline-variant/40 bg-surface-container-low/40 px-4 py-2.5 text-center">
+                    <div className="flex items-center justify-between border-t border-outline-variant/40 bg-surface-container-low/40 px-4 py-2.5 text-xs">
+                      <span className="text-[11px] text-outline">
+                        {filteredNotifications.length > MAX_VISIBLE_NOTIFICATIONS
+                          ? `Showing latest ${MAX_VISIBLE_NOTIFICATIONS} of ${filteredNotifications.length}`
+                          : `${filteredNotifications.length} item${filteredNotifications.length === 1 ? "" : "s"}`}
+                      </span>
                       <Link
                         href="/admin"
                         onClick={() => setNotificationsOpen(false)}
-                        className="text-xs font-semibold text-primary hover:underline"
+                        className="font-semibold text-primary hover:underline"
                       >
-                        View dashboard overview
+                        Dashboard overview
                       </Link>
                     </div>
                   </div>
@@ -611,6 +843,31 @@ export default function AdminShell({
           <main className="w-full">{children}</main>
         </div>
       </div>
+
+      {/* Confirmation for cancelling an order from Notifications */}
+      <ConfirmDialog
+        open={Boolean(cancelOrderNotif)}
+        onClose={() => setCancelOrderNotif(null)}
+        onConfirm={() => {
+          if (cancelOrderNotif) {
+            void handleOrderNotificationAction(cancelOrderNotif, "cancelled");
+          }
+        }}
+        title="Cancel Pending Order"
+        description={
+          cancelOrderNotif ? (
+            <>
+              Are you sure you want to cancel{" "}
+              <strong className="text-on-surface">
+                {cancelOrderNotif.meta?.reference ?? cancelOrderNotif.title}
+              </strong>
+              ? The order will be marked as cancelled.
+            </>
+          ) : null
+        }
+        confirmLabel={busyNotifId ? "Cancelling…" : "Yes, Cancel Order"}
+        busy={Boolean(busyNotifId)}
+      />
     </div>
   );
 }

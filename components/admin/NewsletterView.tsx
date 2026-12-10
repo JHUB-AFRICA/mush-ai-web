@@ -31,6 +31,7 @@ import { useAdminToast } from "./AdminToast";
 import {
   Button,
   Card,
+  ConfirmDialog,
   EmptyState,
   FilterCard,
   Input,
@@ -74,6 +75,8 @@ export default function NewsletterView({ data }: { data: AdminView }) {
   const [status, setStatus] = useState<"all" | SubscriberStatus>("all");
   const [sortAsc, setSortAsc] = useState(false);
   const [deleteTargets, setDeleteTargets] = useState<string[]>([]);
+  const [deleteCampaignCandidate, setDeleteCampaignCandidate] =
+    useState<AdminNewsletterCampaign | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [subscriberSearch, setSubscriberSearch] = useState("");
@@ -914,7 +917,7 @@ export default function NewsletterView({ data }: { data: AdminView }) {
                         variant="ghost"
                         aria-label={draft ? "Delete draft" : "Delete newsletter"}
                         disabled={updating && deletingCampaignId === item.id}
-                        onClick={() => deleteNewsletterRecord(item)}
+                        onClick={() => setDeleteCampaignCandidate(item)}
                         className="cursor-pointer text-error hover:bg-error-container/40"
                       >
                         <Trash2 size={14} />
@@ -1984,6 +1987,36 @@ export default function NewsletterView({ data }: { data: AdminView }) {
           </div>
         </div>
       </Modal>
+      {/* Delete Newsletter Draft / History Confirmation */}
+      <ConfirmDialog
+        open={Boolean(deleteCampaignCandidate)}
+        onClose={() => setDeleteCampaignCandidate(null)}
+        onConfirm={() => {
+          if (deleteCampaignCandidate) {
+            deleteNewsletterRecord(deleteCampaignCandidate);
+            setDeleteCampaignCandidate(null);
+          }
+        }}
+        title={
+          deleteCampaignCandidate?.status === "draft" ||
+          deleteCampaignCandidate?.deliveryMode === "draft"
+            ? "Delete Newsletter Draft"
+            : "Delete Newsletter Record"
+        }
+        description={
+          deleteCampaignCandidate ? (
+            <>
+              Are you sure you want to permanently delete{" "}
+              <strong className="text-on-surface">
+                &quot;{deleteCampaignCandidate.subject}&quot;
+              </strong>
+              ? This action cannot be undone.
+            </>
+          ) : null
+        }
+        confirmLabel={updating ? "Deleting…" : "Yes, Delete"}
+        busy={updating}
+      />
     </>
   );
 }

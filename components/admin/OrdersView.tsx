@@ -2,13 +2,14 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, Search, ShoppingBag } from "lucide-react";
-import { formatKsh } from "@/lib/format";
+import { Search, ShoppingBag } from "lucide-react";
+import { formatKsh, formatNumber } from "@/lib/format";
 import { formatDateTime, relativeDate } from "@/lib/admin/format";
 import type { AdminView, OrderStatus } from "@/lib/admin/types";
 import { useAdminToast } from "./AdminToast";
 import {
   Button,
+  ConfirmDialog,
   EmptyState,
   FilterCard,
   Input,
@@ -18,6 +19,7 @@ import {
   Select,
   Tooltip,
 } from "./ui";
+import { useLiveNow } from "./useLiveNow";
 
 const statusTone = {
   pending: "warning",
@@ -35,11 +37,17 @@ export default function OrdersView({ data }: { data: AdminView }) {
   const [dateFilter, setDateFilter] = useState<"all" | "today" | "week" | "month">("all");
   const [sortAsc, setSortAsc] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [pendingStatusChange, setPendingStatusChange] = useState<{
+    id: string;
+    reference: string;
+    nextStatus: OrderStatus;
+  } | null>(null);
   const [updating, startUpdating] = useTransition();
+  const liveNow = useLiveNow(30_000);
 
   const orders = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    const now = Date.now();
+    const now = liveNow ?? 0;
     const oneDay = 24 * 60 * 60 * 1000;
     const sevenDays = 7 * oneDay;
     const thirtyDays = 30 * oneDay;
@@ -60,7 +68,7 @@ export default function OrdersView({ data }: { data: AdminView }) {
         return true;
       })
       .filter((order) => {
-        if (dateFilter === "all") return true;
+        if (dateFilter === "all" || now === 0) return true;
         const orderTime = new Date(order.createdAt).getTime();
         const diff = now - orderTime;
         if (dateFilter === "today") return diff <= oneDay;
@@ -81,7 +89,7 @@ export default function OrdersView({ data }: { data: AdminView }) {
         const diff = a.createdAt.localeCompare(b.createdAt);
         return sortAsc ? diff : -diff;
       });
-  }, [data.orders, query, status, fulfilmentTab, dateFilter, sortAsc]);
+  }, [data.orders, query, status, fulfilmentTab, dateFilter, sortAsc, liveNow]);
 
   const selected = data.orders.find((order) => order.id === selectedId) ?? null;
 
@@ -237,7 +245,7 @@ export default function OrdersView({ data }: { data: AdminView }) {
                   <th className="px-6 py-4">PLACED</th>
                   <th className="px-6 py-4">ITEMS</th>
                   <th className="px-6 py-4 text-center">STATUS</th>
-                  <th className="px-6 py-4 text-right">TOTAL</th>
+                  <th className="px-6 py-4 text-right">TOTAL (KSh)</th>
                   <th className="px-6 py-4 text-right">ACTIONS</th>
                 </tr>
               </thead>
@@ -270,14 +278,14 @@ export default function OrdersView({ data }: { data: AdminView }) {
                       )}
                     </td>
                     <td className="whitespace-nowrap px-6 py-4 text-xs text-outline">
-                      {relativeDate(order.createdAt)}
+                      {relativeDate(order.createdAt, liveNow ?? undefined)}
                     </td>
                     <td className="px-6 py-4 text-xs text-on-surface-variant">
                       <p className="font-medium text-on-surface">
                         {order.items.map((i) => i.name).join(", ")}
                       </p>
                       <p className="text-outline">
-                        {order.items.reduce((acc, i) => acc + i.quantity, 0)} unit(s)
+                        {formatNumber(order.items.reduce((acc, i) => acc + i.quantity, 0))} unit(s)
                       </p>
                     </td>
                     <td className="whitespace-nowrap px-6 py-4 text-center align-middle">
@@ -285,8 +293,8 @@ export default function OrdersView({ data }: { data: AdminView }) {
                         {order.status}
                       </Pill>
                     </td>
-                    <td className="whitespace-nowrap px-6 py-4 text-right font-semibold text-on-surface">
-                      {formatKsh(order.total)}
+                    <td className="whitespace-nowrap px-6 py-4 text-right font-semibold tabular-nums text-on-surface">
+                      {formatNumber(order.total)}
                     </td>
                     <td className="px-6 py-4 text-right">
                       <Tooltip content="View order details & status">
@@ -328,7 +336,21 @@ export default function OrdersView({ data }: { data: AdminView }) {
                 <Select
                   value={selected.status}
                   disabled={updating}
-                  onChange={(e) => updateStatus(selected.id, e.target.value as OrderStatus)}
+                  onChange={(e) => {
+                    const nextStatus = e.target.value as OrderStatus;
+                    if (
+                      (nextStatus === "cancelled" || nextStatus === "failed") &&
+                      selected.status !== nextStatus
+                    ) {
+                      setPendingStatusChange({
+                        id: selected.id,
+                        reference: selected.reference,
+                        nextStatus,
+                      });
+                      return;
+                    }
+                    updateStatus(selected.id, nextStatus);
+                  }}
                   className="w-36 h-9 text-label-sm"
                 >
                   <option value="pending">Pending</option>
@@ -374,8 +396,8 @@ export default function OrdersView({ data }: { data: AdminView }) {
                     <tr>
                       <th className="px-4 py-2">Item</th>
                       <th className="px-4 py-2 text-center">Qty</th>
-                      <th className="px-4 py-2 text-right">Unit Price</th>
-                      <th className="px-4 py-2 text-right">Total</th>
+                      <th className="px-4 py-2 text-right">Unit Price (KSh)</th>
+                      <th className="px-4 py-2 text-right">Total (KSh)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-outline-variant/50">
@@ -384,14 +406,14 @@ export default function OrdersView({ data }: { data: AdminView }) {
                         <td className="px-4 py-2.5 font-medium text-on-surface">
                           {item.name}
                         </td>
-                        <td className="px-4 py-2.5 text-center text-on-surface-variant">
-                          {item.quantity}
+                        <td className="px-4 py-2.5 text-center tabular-nums text-on-surface-variant">
+                          {formatNumber(item.quantity)}
                         </td>
-                        <td className="px-4 py-2.5 text-right text-on-surface-variant">
-                          {formatKsh(item.unitPrice)}
+                        <td className="px-4 py-2.5 text-right tabular-nums text-on-surface-variant">
+                          {formatNumber(item.unitPrice)}
                         </td>
-                        <td className="px-4 py-2.5 text-right font-label-md text-on-surface">
-                          {formatKsh(item.lineTotal)}
+                        <td className="px-4 py-2.5 text-right font-label-md tabular-nums text-on-surface">
+                          {formatNumber(item.lineTotal)}
                         </td>
                       </tr>
                     ))}
@@ -416,6 +438,44 @@ export default function OrdersView({ data }: { data: AdminView }) {
           </div>
         ) : null}
       </Modal>
+
+      {/* Confirm Destructive Status Change (Cancelled / Failed) */}
+      <ConfirmDialog
+        open={Boolean(pendingStatusChange)}
+        onClose={() => setPendingStatusChange(null)}
+        onConfirm={() => {
+          if (pendingStatusChange) {
+            updateStatus(pendingStatusChange.id, pendingStatusChange.nextStatus);
+            setPendingStatusChange(null);
+          }
+        }}
+        title={
+          pendingStatusChange?.nextStatus === "cancelled"
+            ? "Cancel Order"
+            : "Mark Order as Failed"
+        }
+        description={
+          pendingStatusChange ? (
+            <>
+              Are you sure you want to mark order{" "}
+              <strong className="text-on-surface">
+                {pendingStatusChange.reference}
+              </strong>{" "}
+              as{" "}
+              <strong className="text-on-surface">
+                {pendingStatusChange.nextStatus}
+              </strong>
+              ? This will remove it from active fulfilment queues.
+            </>
+          ) : null
+        }
+        confirmLabel={
+          pendingStatusChange?.nextStatus === "cancelled"
+            ? "Yes, Cancel Order"
+            : "Yes, Mark Failed"
+        }
+        busy={updating}
+      />
     </>
   );
 }

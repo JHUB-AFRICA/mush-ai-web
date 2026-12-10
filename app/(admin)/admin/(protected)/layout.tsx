@@ -22,20 +22,23 @@ export default async function ProtectedAdminLayout({
     ...store.orders
       .filter((order) => order.status === "pending")
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .slice(0, 5)
+      .slice(0, 6)
       .map((order) => ({
         id: `order-${order.id}`,
+        targetId: order.id,
         category: "order" as const,
         title: `Pending order ${order.reference}`,
         description: `${order.customerName} · ${formatKsh(order.total)} awaiting payment`,
         href: "/admin/orders",
         timestamp: order.createdAt,
+        meta: { reference: order.reference },
       })),
     ...unreadMessagesList
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .slice(0, 5)
+      .slice(0, 6)
       .map((message) => ({
         id: `msg-${message.id}`,
+        targetId: message.id,
         category: "message" as const,
         title: `Message from ${message.name}`,
         description: message.subject,
@@ -45,9 +48,10 @@ export default async function ProtectedAdminLayout({
     ...store.products
       .filter((product) => product.stock <= store.settings.lowStockThreshold)
       .sort((a, b) => a.stock - b.stock)
-      .slice(0, 5)
+      .slice(0, 6)
       .map((product) => ({
         id: `stock-${product.id}`,
+        targetId: product.id,
         category: "stock" as const,
         title: product.stock === 0 ? "Out of stock" : "Low stock alert",
         description: `${product.name} · ${
@@ -55,6 +59,7 @@ export default async function ProtectedAdminLayout({
         }`,
         href: "/admin/products",
         timestamp: product.createdAt,
+        meta: { stock: product.stock },
       })),
     ...store.orders
       .filter((order) => order.status === "failed")
@@ -62,13 +67,17 @@ export default async function ProtectedAdminLayout({
       .slice(0, 4)
       .map((order) => ({
         id: `cart-${order.id}`,
+        targetId: order.id,
         category: "cart" as const,
         title: "Abandoned checkout",
         description: `${order.customerName} · ${formatKsh(order.total)} not completed`,
         href: "/admin/abandoned-carts",
         timestamp: order.updatedAt || order.createdAt,
+        meta: { reference: order.reference },
       })),
-  ].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+  ]
+    .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+    .slice(0, 20);
 
   return (
     <AdminShell

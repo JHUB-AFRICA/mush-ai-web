@@ -15,8 +15,10 @@ import {
 import { formatKsh, formatNumber } from "@/lib/format";
 import { relativeDate } from "@/lib/admin/format";
 import { getDashboardMetrics } from "@/lib/admin/metrics";
-import type { AdminView } from "@/lib/admin/types";
+import type { AdminProduct, AdminView } from "@/lib/admin/types";
 import { Card, Pill, SectionTitle } from "./ui";
+import ProductDetailsModal from "./ProductDetailsModal";
+import { useLiveNow } from "./useLiveNow";
 
 const statusTone = {
   pending: "warning",
@@ -36,6 +38,10 @@ type SummaryMetric = {
 
 export default function DashboardView({ data }: { data: AdminView }) {
   const [summaryTab, setSummaryTab] = useState<SummaryTab>("sales");
+  const [viewingProduct, setViewingProduct] = useState<AdminProduct | null>(
+    null,
+  );
+  const liveNow = useLiveNow(30_000);
   const metrics = getDashboardMetrics(data);
 
   const recentOrders = [...data.orders]
@@ -340,10 +346,11 @@ export default function DashboardView({ data }: { data: AdminView }) {
             )}
 
             {metrics.lowStock.slice(0, 5).map((product) => (
-              <Link
+              <button
                 key={product.id}
-                href="/admin/products"
-                className="group flex cursor-pointer items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface-container-low/60"
+                type="button"
+                onClick={() => setViewingProduct(product)}
+                className="group flex w-full cursor-pointer items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-surface-container-low/60"
               >
                 <div className="flex min-w-0 items-center gap-3.5">
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary-fixed/70 text-secondary">
@@ -367,7 +374,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
                     className="text-outline transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
                   />
                 </div>
-              </Link>
+              </button>
             ))}
           </div>
         )}
@@ -469,7 +476,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
                   <th className="px-6 py-3.5">Order</th>
                   <th className="px-6 py-3.5">Customer</th>
                   <th className="px-6 py-3.5">Status</th>
-                  <th className="px-6 py-3.5 text-right">Total</th>
+                  <th className="px-6 py-3.5 text-right">Total (KSh)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant/35">
@@ -485,13 +492,15 @@ export default function DashboardView({ data }: { data: AdminView }) {
                     </td>
                     <td className="px-6 py-4">
                       <p className="font-semibold text-on-surface">{order.customerName}</p>
-                      <p className="text-xs text-outline">{relativeDate(order.createdAt)}</p>
+                      <p className="text-xs text-outline">
+                        {relativeDate(order.createdAt, liveNow ?? undefined)}
+                      </p>
                     </td>
                     <td className="px-6 py-4">
                       <Pill tone={statusTone[order.status]}>{order.status}</Pill>
                     </td>
-                    <td className="whitespace-nowrap px-6 py-4 text-right font-semibold text-on-surface">
-                      {formatKsh(order.total)}
+                    <td className="whitespace-nowrap px-6 py-4 text-right font-semibold tabular-nums text-on-surface">
+                      {formatNumber(order.total)}
                     </td>
                   </tr>
                 ))}
@@ -515,13 +524,15 @@ export default function DashboardView({ data }: { data: AdminView }) {
           />
           <div className="divide-y divide-outline-variant/35">
             {metrics.topProducts.map((product) => (
-              <div
+              <button
                 key={product.id}
-                className="flex items-center gap-3.5 px-6 py-3.5 transition-colors hover:bg-surface-container-low/50"
+                type="button"
+                onClick={() => setViewingProduct(product)}
+                className="group flex w-full cursor-pointer items-center gap-3.5 px-6 py-3.5 text-left transition-colors hover:bg-surface-container-low/65"
               >
-                <span className="relative size-11 shrink-0 overflow-hidden rounded-xl bg-surface-container-low">
+                <span className="relative size-11 shrink-0 overflow-hidden rounded-xl bg-surface-container-low ring-1 ring-outline-variant/30 transition-transform duration-200 group-hover:scale-105">
                   <Image
-                    src={product.image || "/images/product/pumice-1.jpg"}
+                    src={product.image || "/images/shop/pumice-grow-kit.jpg"}
                     alt={product.imageAlt || product.name}
                     fill
                     sizes="44px"
@@ -529,17 +540,26 @@ export default function DashboardView({ data }: { data: AdminView }) {
                   />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold text-sm text-on-surface">{product.name}</p>
+                  <p className="truncate font-semibold text-sm text-on-surface transition-colors group-hover:text-primary group-hover:underline">
+                    {product.name}
+                  </p>
                   <p className="text-xs text-outline">{formatKsh(product.price)}</p>
                 </div>
                 <span className="whitespace-nowrap text-xs font-bold tabular-nums text-on-surface">
                   {formatNumber(product.sales)} sold
                 </span>
-              </div>
+              </button>
             ))}
           </div>
         </Card>
       </div>
+
+      {/* Product Details Modal */}
+      <ProductDetailsModal
+        product={viewingProduct}
+        lowStockThreshold={data.settings.lowStockThreshold}
+        onClose={() => setViewingProduct(null)}
+      />
     </div>
   );
 }

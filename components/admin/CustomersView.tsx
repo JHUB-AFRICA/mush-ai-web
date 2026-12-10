@@ -143,7 +143,7 @@ export default function CustomersView({ data }: { data: AdminView }) {
                   <th className="px-5 py-3">PHONE</th>
                   <th className="px-5 py-3">LOCATION</th>
                   <th className="px-5 py-3">ORDERS</th>
-                  <th className="px-5 py-3 text-right">TOTAL SPENT</th>
+                  <th className="px-5 py-3 text-right">TOTAL SPENT (KSh)</th>
                   <th className="px-5 py-3 text-right">ACTIONS</th>
                 </tr>
               </thead>
@@ -167,11 +167,12 @@ export default function CustomersView({ data }: { data: AdminView }) {
                     <td className="px-5 py-3.5 text-on-surface-variant">{customer.location}</td>
                     <td className="px-5 py-3.5">
                       <Pill tone={customer.orders > 2 ? "forest" : "neutral"}>
-                        {customer.orders} {customer.orders === 1 ? "order" : "orders"}
+                        {formatNumber(customer.orders)}{" "}
+                        {customer.orders === 1 ? "order" : "orders"}
                       </Pill>
                     </td>
-                    <td className="whitespace-nowrap px-5 py-3.5 text-right font-label-md text-on-surface">
-                      {formatKsh(customer.totalSpent)}
+                    <td className="whitespace-nowrap px-5 py-3.5 text-right font-label-md tabular-nums text-on-surface">
+                      {formatNumber(customer.totalSpent)}
                     </td>
                     <td className="px-5 py-3.5 text-right">
                       <button
