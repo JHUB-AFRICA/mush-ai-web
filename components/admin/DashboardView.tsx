@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import {
-  AlertCircle,
   ArrowUpRight,
   CheckCircle2,
   ChevronRight,
@@ -277,25 +276,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
       <Card className="overflow-hidden p-6 sm:p-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="text-label-sm font-semibold uppercase tracking-widest text-outline">
-                Overview
-              </span>
-              {attentionCount === 0 ? (
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-                  <CheckCircle2 size={13} strokeWidth={2.3} />
-                  All clear
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider tabular-nums text-secondary">
-                  <AlertCircle size={13} strokeWidth={2.3} />
-                  {formatNumber(attentionCount)}{" "}
-                  {attentionCount === 1 ? "item" : "items"} waiting
-                </span>
-              )}
-            </div>
-
-            <h1 className="mt-2.5 font-headline text-headline-lg font-bold tracking-tight text-on-surface sm:text-headline-xl">
+            <h1 className="font-headline text-headline-lg font-bold tracking-tight text-on-surface sm:text-headline-xl">
               Welcome back, Administrator
             </h1>
 
