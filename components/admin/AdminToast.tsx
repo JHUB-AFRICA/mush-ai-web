@@ -195,10 +195,23 @@ function ToastCard({
         </button>
       </div>
 
-      <span
-        aria-hidden="true"
-        className={`absolute inset-x-0 bottom-0 h-0.5 opacity-60 ${style.bar}`}
-      />
+      {item.duration > 0 ? (
+        <span
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-1 overflow-hidden bg-outline-variant/20"
+        >
+          <span
+            className={`block h-full w-full origin-left ${style.bar}`}
+            style={{
+              animationName: "toast-progress",
+              animationDuration: `${item.duration}ms`,
+              animationTimingFunction: "linear",
+              animationFillMode: "forwards",
+              animationPlayState: paused ? "paused" : "running",
+            }}
+          />
+        </span>
+      ) : null}
     </motion.div>
   );
 }
