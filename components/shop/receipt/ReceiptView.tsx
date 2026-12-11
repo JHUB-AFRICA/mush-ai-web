@@ -1,15 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, Download, ExternalLink, MapPin, MessageCircle } from "lucide-react";
+import { ArrowLeft, Download, ExternalLink, MapPin } from "lucide-react";
 import { formatKsh } from "@/lib/format";
 import { CONTACT_INFO } from "@/lib/site";
-import {
-  buildOrderReceiptWhatsAppMessage,
-  buildOrderReceiptWhatsAppUrl,
-} from "@/lib/whatsapp";
 import type { AdminOrder } from "@/lib/admin/types";
 
 const JHUB_MAPS_EMBED_URL =
@@ -50,19 +45,6 @@ export default function ReceiptView({ order }: { order: AdminOrder }) {
   );
   const downloadHref = `/api/orders/${order.id}/receipt?download=1`;
   const isPaid = order.status === "paid";
-  const [origin, setOrigin] = useState("https://smartmushroom.co.ke");
-
-  useEffect(() => {
-    if (typeof window !== "undefined" && window.location.origin) {
-      queueMicrotask(() => setOrigin(window.location.origin));
-    }
-  }, []);
-
-  const publicReceiptUrl = `${origin}/orders/${order.id}/receipt`;
-  const whatsappHref = buildOrderReceiptWhatsAppUrl(
-    order.phone,
-    buildOrderReceiptWhatsAppMessage(order, publicReceiptUrl),
-  );
 
   const fulfilmentLabel =
     order.pickupOption === "jkuat"
@@ -81,28 +63,14 @@ export default function ReceiptView({ order }: { order: AdminOrder }) {
           Back to shop
         </Link>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {whatsappHref ? (
-            <a
-              href={whatsappHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-primary/25 bg-primary/8 px-4 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-on-primary"
-            >
-              <MessageCircle size={14} />
-              Send on WhatsApp
-            </a>
-          ) : null}
-
-          <a
-            href={downloadHref}
-            download
-            className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-on-primary transition-colors hover:bg-primary-container"
-          >
-            <Download size={14} />
-            Download PDF receipt
-          </a>
-        </div>
+        <a
+          href={downloadHref}
+          download
+          className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-on-primary transition-colors hover:bg-primary-container"
+        >
+          <Download size={14} />
+          Download PDF receipt
+        </a>
       </div>
 
       {/* Artisanal Stationery Receipt Sheet with subtle circles pattern */}

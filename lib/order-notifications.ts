@@ -1,6 +1,4 @@
 import {
-  buildOrderReceiptWhatsAppMessage,
-  buildOrderReceiptWhatsAppUrl,
   sendWhatsAppReceipt,
   type WhatsAppDispatchResult,
 } from "./whatsapp";
@@ -13,7 +11,6 @@ export interface OrderConfirmationResult {
   email: EmailDispatchResult;
   receiptUrl: string;
   downloadUrl: string;
-  whatsappUrl: string | null;
 }
 
 function isLocalhostUrl(url: string): boolean {
@@ -29,7 +26,7 @@ export function resolvePublicAppUrl(requestOrigin?: string): string {
   return "https://smartmushroom.co.ke";
 }
 
-function resolveWhatsAppPublicBaseUrl(requestOrigin?: string): string {
+function resolveWhatsAppPublicBaseUrl(requestOrigin?: string): string | null {
   const dedicated = process.env.WHATSAPP_PUBLIC_URL?.trim();
   if (dedicated && !isLocalhostUrl(dedicated)) {
     return dedicated.replace(/\/$/, "");
@@ -41,43 +38,45 @@ function resolveWhatsAppPublicBaseUrl(requestOrigin?: string): string {
   if (requestOrigin && !isLocalhostUrl(requestOrigin)) {
     return requestOrigin.replace(/\/$/, "");
   }
-  return "https://smartmushroom.co.ke";
+  return null;
 }
 
 /**
- * Idempotently sends the order confirmation receipt via WhatsApp and email
- * to the customer once payment succeeds.
+ * Idempotently sends the order confirmation message and PDF receipt via
+ * Meta WhatsApp Cloud API and email once payment succeeds.
  */
 export async function dispatchOrderConfirmation(
   order: AdminOrder,
   requestOrigin?: string,
 ): Promise<OrderConfirmationResult> {
   const appBaseUrl = resolvePublicAppUrl(requestOrigin);
-  const whatsappBaseUrl = resolveWhatsAppPublicBaseUrl(requestOrigin);
+  const publicWhatsAppBase = resolveWhatsAppPublicBaseUrl(requestOrigin);
 
   const receiptUrl = `${appBaseUrl}/orders/${order.id}/receipt`;
   const downloadUrl = `${appBaseUrl}/api/orders/${order.id}/receipt?download=1`;
-  const whatsappReceiptUrl = `${whatsappBaseUrl}/orders/${order.id}/receipt`;
 
-  const whatsappMessage = buildOrderReceiptWhatsAppMessage(
-    order,
-    whatsappReceiptUrl,
-  );
-  const whatsappUrl = buildOrderReceiptWhatsAppUrl(order.phone, whatsappMessage);
+  const whatsappReceiptUrl = `${publicWhatsAppBase ?? "https://smartmushroom.co.ke"}/orders/${order.id}/receipt`;
+  const whatsappPdfUrl = publicWhatsAppBase
+    ? `${publicWhatsAppBase}/api/orders/${order.id}/receipt?download=1`
+    : undefined;
 
   // Prevent duplicate dispatches if both Daraja callback and status polling fire
   if (order.confirmationSentAt) {
     return {
-      whatsapp: { sent: true, status: "Already dispatched", whatsappUrl: whatsappUrl ?? undefined },
+      whatsapp: { sent: true, status: "Already dispatched" },
       email: { sent: true },
       receiptUrl,
       downloadUrl,
-      whatsappUrl,
     };
   }
 
   const [whatsapp, email] = await Promise.all([
-    sendWhatsAppReceipt({ to: order.phone, message: whatsappMessage }),
+    sendWhatsAppReceipt({
+      to: order.phone,
+      order,
+      receiptUrl: whatsappReceiptUrl,
+      pdfUrl: whatsappPdfUrl,
+    }),
     sendOrderReceiptEmail(order, { receiptUrl, downloadUrl }),
   ]);
 
@@ -88,7 +87,7 @@ export async function dispatchOrderConfirmation(
     );
   } else if (whatsapp.sent) {
     console.info(
-      `[WhatsApp] Receipt delivered for order ${order.reference} (${whatsapp.messageId ?? "ok"})`,
+      `[WhatsApp] Receipt delivered for order ${order.reference} (msg=${whatsapp.messageId ?? "ok"}, pdf=${whatsapp.documentSent ? "attached" : "link-only"})`,
     );
   }
 
@@ -116,5 +115,5 @@ export async function dispatchOrderConfirmation(
     }
   }
 
-  return { whatsapp, email, receiptUrl, downloadUrl, whatsappUrl };
+  return { whatsapp, email, receiptUrl, downloadUrl };
 }

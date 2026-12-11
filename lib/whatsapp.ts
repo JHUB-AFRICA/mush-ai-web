@@ -1,10 +1,12 @@
 /**
- * WhatsApp Order Receipt Helper (Meta WhatsApp Cloud API + wa.me direct fallback).
+ * Automatic WhatsApp Order Confirmation & Receipt Dispatcher (Meta WhatsApp Cloud API).
  *
- * When WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID are configured in .env.local,
- * receipts are dispatched automatically via Meta's WhatsApp Cloud API.
- * Direct `https://wa.me/...` links are also generated for instant 1-click sharing from
- * the Receipt page and the Admin Orders console.
+ * Configure WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID in .env.local.
+ * - Sends an automatic payment confirmation message on payment completion.
+ * - Supports approved Utility Templates (via WHATSAPP_TEMPLATE_NAME) for cold outreach
+ *   outside the 24-hour customer-initiated WhatsApp window.
+ * - Automatically attaches the generated PDF receipt as a WhatsApp document message
+ *   whenever a public HTTPS receipt PDF URL is available.
  */
 import { formatKsh } from "@/lib/format";
 import type { AdminOrder } from "./admin/types";
@@ -13,8 +15,9 @@ export interface WhatsAppDispatchResult {
   sent: boolean;
   skipped?: boolean;
   messageId?: string;
+  documentSent?: boolean;
+  documentMessageId?: string;
   status?: string;
-  whatsappUrl?: string;
   error?: string;
 }
 
@@ -56,18 +59,52 @@ export function buildOrderReceiptWhatsAppMessage(
   ].join("\n");
 }
 
-export function buildOrderReceiptWhatsAppUrl(
-  phone: string,
-  message: string,
-): string | null {
-  const recipient = formatWhatsAppPhone(phone);
-  if (!recipient) return null;
-  return `https://wa.me/${recipient}?text=${encodeURIComponent(message)}`;
+async function postWhatsAppGraphMessage(
+  endpoint: string,
+  accessToken: string,
+  payload: Record<string, unknown>,
+): Promise<{
+  ok: boolean;
+  messageId?: string;
+  status?: string;
+  error?: string;
+}> {
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const data = (await response.json().catch(() => null)) as {
+    messages?: Array<{ id?: string; message_status?: string }>;
+    error?: { message?: string };
+  } | null;
+
+  if (!response.ok) {
+    return {
+      ok: false,
+      error:
+        data?.error?.message ||
+        `WhatsApp Cloud API returned HTTP ${response.status}`,
+    };
+  }
+
+  const firstMessage = data?.messages?.[0];
+  return {
+    ok: true,
+    messageId: firstMessage?.id,
+    status: firstMessage?.message_status ?? "accepted",
+  };
 }
 
 export async function sendWhatsAppReceipt(params: {
   to: string;
-  message: string;
+  order: AdminOrder;
+  receiptUrl: string;
+  pdfUrl?: string;
 }): Promise<WhatsAppDispatchResult> {
   const recipient = formatWhatsAppPhone(params.to);
   if (!recipient) {
@@ -77,73 +114,135 @@ export async function sendWhatsAppReceipt(params: {
     };
   }
 
-  const whatsappUrl = `https://wa.me/${recipient}?text=${encodeURIComponent(
-    params.message,
-  )}`;
   const accessToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
   const apiVersion = (process.env.WHATSAPP_API_VERSION || "v21.0").trim();
+  const templateName = process.env.WHATSAPP_TEMPLATE_NAME?.trim();
+  const templateLang = (process.env.WHATSAPP_TEMPLATE_LANG || "en_US").trim();
+
+  const messageText = buildOrderReceiptWhatsAppMessage(
+    params.order,
+    params.receiptUrl,
+  );
 
   if (!accessToken || !phoneNumberId) {
     console.info(
-      `[WhatsApp] Cloud API credentials not configured. Ready WhatsApp receipt link for +${recipient}: ${whatsappUrl}`,
+      `[WhatsApp] Cloud API credentials not configured. Would auto-send to +${recipient}:\n${messageText}`,
     );
     return {
       sent: false,
       skipped: true,
-      whatsappUrl,
       status:
-        "Set WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID in .env.local to auto-dispatch WhatsApp receipts",
+        "Set WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID in .env.local to enable automatic WhatsApp receipts",
     };
   }
 
   const endpoint = `https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`;
 
   try {
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
+    // 1. Send confirmation message (approved Utility Template if configured, otherwise text message)
+    let primaryPayload: Record<string, unknown>;
+    if (templateName) {
+      const firstName = params.order.customerName.split(" ")[0] || "Customer";
+      const txCode =
+        params.order.mpesaReceiptNumber ||
+        params.order.paymentReference ||
+        "Confirmed";
+      const itemSummary = params.order.items
+        .map((item) => `${item.name} x${item.quantity}`)
+        .join(", ");
+
+      primaryPayload = {
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: recipient,
+        type: "template",
+        template: {
+          name: templateName,
+          language: { code: templateLang },
+          ...(templateName !== "hello_world"
+            ? {
+                components: [
+                  {
+                    type: "body",
+                    parameters: [
+                      { type: "text", text: firstName },
+                      { type: "text", text: params.order.reference },
+                      { type: "text", text: itemSummary },
+                      {
+                        type: "text",
+                        text: `${formatKsh(params.order.total)} (M-Pesa: ${txCode})`,
+                      },
+                      { type: "text", text: params.receiptUrl },
+                    ],
+                  },
+                ],
+              }
+            : {}),
+        },
+      };
+    } else {
+      primaryPayload = {
         messaging_product: "whatsapp",
         recipient_type: "individual",
         to: recipient,
         type: "text",
         text: {
           preview_url: true,
-          body: params.message,
+          body: messageText,
         },
-      }),
-    });
-
-    const data = (await response.json().catch(() => null)) as {
-      messages?: Array<{ id?: string; message_status?: string }>;
-      error?: { message?: string };
-    } | null;
-
-    if (!response.ok) {
-      return {
-        sent: false,
-        whatsappUrl,
-        error:
-          data?.error?.message ||
-          `WhatsApp Cloud API returned HTTP ${response.status}`,
       };
     }
 
-    const firstMessage = data?.messages?.[0];
+    const primaryResult = await postWhatsAppGraphMessage(
+      endpoint,
+      accessToken,
+      primaryPayload,
+    );
+
+    if (!primaryResult.ok) {
+      return {
+        sent: false,
+        error: primaryResult.error,
+      };
+    }
+
+    // 2. Automatically send the official PDF receipt document when a public HTTPS PDF URL is available
+    let documentSent = false;
+    let documentMessageId: string | undefined;
+    if (params.pdfUrl) {
+      const docResult = await postWhatsAppGraphMessage(endpoint, accessToken, {
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: recipient,
+        type: "document",
+        document: {
+          link: params.pdfUrl,
+          filename: `SmartMushroom-Receipt-${params.order.reference}.pdf`,
+          caption: `Official SmartMushroom Receipt (${params.order.reference})`,
+        },
+      });
+      if (docResult.ok) {
+        documentSent = true;
+        documentMessageId = docResult.messageId;
+      } else {
+        console.warn(
+          `[WhatsApp] PDF receipt attachment failed for ${params.order.reference}:`,
+          docResult.error,
+        );
+      }
+    }
+
     return {
       sent: true,
-      whatsappUrl,
-      messageId: firstMessage?.id,
-      status: firstMessage?.message_status ?? "accepted",
+      messageId: primaryResult.messageId,
+      documentSent,
+      documentMessageId,
+      status: primaryResult.status,
     };
   } catch (err) {
     return {
       sent: false,
-      whatsappUrl,
       error: (err as Error)?.message || "WhatsApp Cloud API network error",
     };
   }

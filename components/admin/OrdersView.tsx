@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   Clock3,
   ExternalLink,
-  MessageCircle,
   MoreHorizontal,
   RefreshCw,
   Search,
@@ -14,10 +13,6 @@ import {
 } from "lucide-react";
 import { formatKsh, formatNumber } from "@/lib/format";
 import { formatDateTime, formatEatClock, relativeDate } from "@/lib/admin/format";
-import {
-  buildOrderReceiptWhatsAppMessage,
-  buildOrderReceiptWhatsAppUrl,
-} from "@/lib/whatsapp";
 import type { AdminView, OrderStatus } from "@/lib/admin/types";
 import { useAdminToast } from "./AdminToast";
 import {
@@ -57,14 +52,7 @@ export default function OrdersView({ data }: { data: AdminView }) {
   } | null>(null);
   const [updating, startUpdating] = useTransition();
   const [syncing, startSyncing] = useTransition();
-  const [appOrigin, setAppOrigin] = useState("https://smartmushroom.co.ke");
   const liveNow = useLiveNow(15_000);
-
-  useEffect(() => {
-    if (typeof window !== "undefined" && window.location.origin) {
-      queueMicrotask(() => setAppOrigin(window.location.origin));
-    }
-  }, []);
 
   // Auto-sync live order list & timestamps every 30s while tab is active
   useEffect(() => {
@@ -550,39 +538,14 @@ export default function OrdersView({ data }: { data: AdminView }) {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-outline-variant/60 pt-4">
-              <div className="flex flex-wrap items-center gap-2">
-                {(() => {
-                  const receiptUrl = `${appOrigin}/orders/${selected.id}/receipt`;
-                  const waHref = buildOrderReceiptWhatsAppUrl(
-                    selected.phone,
-                    buildOrderReceiptWhatsAppMessage(selected, receiptUrl),
-                  );
-                  return waHref ? (
-                    <a
-                      href={waHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() =>
-                        toast.info(
-                          `Opened WhatsApp receipt for ${selected.customerName}.`,
-                        )
-                      }
-                      className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-on-primary shadow-xs transition-colors hover:bg-primary-container"
-                    >
-                      <MessageCircle size={15} />
-                      Send receipt on WhatsApp
-                    </a>
-                  ) : null;
-                })()}
-                <Link
-                  href={`/orders/${selected.id}/receipt`}
-                  target="_blank"
-                  className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-low"
-                >
-                  View receipt
-                  <ExternalLink size={13} />
-                </Link>
-              </div>
+              <Link
+                href={`/orders/${selected.id}/receipt`}
+                target="_blank"
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-low"
+              >
+                View receipt
+                <ExternalLink size={13} />
+              </Link>
 
               <Button variant="secondary" onClick={() => setSelectedId(null)}>
                 Close
