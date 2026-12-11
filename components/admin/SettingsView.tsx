@@ -557,7 +557,7 @@ export default function SettingsView({
                           type="button"
                           disabled={saving}
                           onClick={() => setRemoveCandidate(member)}
-                          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-error/35 px-3 text-xs font-semibold text-error transition-colors hover:bg-error-container/50 disabled:opacity-50"
+                          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-secondary/35 px-3 text-xs font-semibold text-secondary transition-colors hover:bg-secondary/10 disabled:opacity-50"
                         >
                           <Trash2 size={13} />
                           Remove

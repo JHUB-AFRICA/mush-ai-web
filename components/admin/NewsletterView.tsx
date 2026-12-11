@@ -877,7 +877,7 @@ export default function NewsletterView({ data }: { data: AdminView }) {
                               : `${item.deliveredCount} / ${item.recipientCount} delivered`}
                           </p>
                           {item.failedCount > 0 ? (
-                            <p className="text-error">
+                            <p className="text-secondary">
                               {item.failedCount} failed
                             </p>
                           ) : null}
@@ -920,7 +920,7 @@ export default function NewsletterView({ data }: { data: AdminView }) {
                         aria-label={draft ? "Delete draft" : "Delete newsletter"}
                         disabled={updating && deletingCampaignId === item.id}
                         onClick={() => setDeleteCampaignCandidate(item)}
-                        className="cursor-pointer text-error hover:bg-error-container/40"
+                        className="cursor-pointer text-secondary hover:bg-secondary/10"
                       >
                         <Trash2 size={14} />
                       </Button>
@@ -1039,7 +1039,7 @@ export default function NewsletterView({ data }: { data: AdminView }) {
               type="button"
               disabled={updating}
               onClick={() => setDeleteTargets(validSelectedIds)}
-              className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-error/35 bg-surface-container-lowest px-3 font-label-md text-label-sm text-error shadow-2xs transition-all hover:border-error/60 hover:bg-error-container/40 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-secondary/35 bg-surface-container-lowest px-3 font-label-md text-label-sm text-secondary shadow-2xs transition-all hover:border-secondary/60 hover:bg-secondary/10 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Trash2 size={14} />
               Delete ({validSelectedIds.length})
@@ -1155,7 +1155,7 @@ export default function NewsletterView({ data }: { data: AdminView }) {
                               aria-label={`Delete ${entry.email}`}
                               disabled={updating}
                               onClick={() => setDeleteTargets([entry.id])}
-                              className="cursor-pointer text-error hover:bg-error-container/40"
+                              className="cursor-pointer text-secondary hover:bg-secondary/10"
                             >
                               <Trash2 size={14} />
                             </Button>
@@ -1557,7 +1557,7 @@ export default function NewsletterView({ data }: { data: AdminView }) {
                                 setUploadedTextPreview(null);
                                 setSavedDraftFileName(null);
                               }}
-                              className="grid size-8 cursor-pointer place-items-center rounded-lg text-outline hover:bg-error-container/40 hover:text-error"
+                              className="grid size-8 cursor-pointer place-items-center rounded-lg text-outline hover:bg-secondary/10 hover:text-secondary"
                             >
                               <X size={15} />
                             </button>
@@ -1656,7 +1656,7 @@ export default function NewsletterView({ data }: { data: AdminView }) {
                             setUploadedFile(null);
                             setSavedDraftFileName(null);
                           }}
-                          className="cursor-pointer font-semibold text-error hover:underline"
+                          className="cursor-pointer font-semibold text-secondary hover:underline"
                         >
                           Remove
                         </button>
@@ -1823,7 +1823,7 @@ export default function NewsletterView({ data }: { data: AdminView }) {
                               <button
                                 type="button"
                                 onClick={clearSelection}
-                                className="cursor-pointer font-medium text-outline hover:text-error"
+                                className="cursor-pointer font-medium text-outline hover:text-secondary"
                               >
                                 Clear
                               </button>

@@ -11,15 +11,19 @@ import {
   FilterCard,
   Modal,
   PageHeader,
+  Pagination,
   Pill,
   Select,
   StatCard,
 } from "./ui";
 
+const CUSTOMERS_PAGE_SIZE = 10;
+
 export default function CustomersView({ data }: { data: AdminView }) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"spent" | "orders" | "name">("spent");
   const [sortAsc, setSortAsc] = useState(false);
+  const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const customers = useMemo(() => {
@@ -40,6 +44,13 @@ export default function CustomersView({ data }: { data: AdminView }) {
         return sortAsc ? -diff : diff;
       });
   }, [data.customers, query, sort, sortAsc]);
+
+  const totalPages = Math.max(1, Math.ceil(customers.length / CUSTOMERS_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedCustomers = customers.slice(
+    (safePage - 1) * CUSTOMERS_PAGE_SIZE,
+    safePage * CUSTOMERS_PAGE_SIZE,
+  );
 
   const selected = data.customers.find((customer) => customer.id === selectedId) ?? null;
   const totalSpent = data.customers.reduce((sum, customer) => sum + customer.totalSpent, 0);
@@ -144,7 +155,7 @@ export default function CustomersView({ data }: { data: AdminView }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant/50">
-                {customers.map((customer) => (
+                {pagedCustomers.map((customer) => (
                   <tr key={customer.id} className="transition-colors hover:bg-surface-container-low/60">
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-3">
@@ -174,7 +185,7 @@ export default function CustomersView({ data }: { data: AdminView }) {
                       <button
                         type="button"
                         onClick={() => setSelectedId(customer.id)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-outline-variant bg-surface-container-lowest px-3 py-1.5 text-label-sm font-medium text-on-surface hover:bg-surface-container-low"
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-label-sm font-semibold text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-primary"
                       >
                         <Eye size={14} />
                         View
@@ -186,6 +197,13 @@ export default function CustomersView({ data }: { data: AdminView }) {
             </table>
           </div>
         )}
+        <Pagination
+          page={safePage}
+          pageSize={CUSTOMERS_PAGE_SIZE}
+          totalItems={customers.length}
+          onPageChange={setPage}
+          itemLabel="customers"
+        />
       </div>
 
       {/* Customer Modal */}

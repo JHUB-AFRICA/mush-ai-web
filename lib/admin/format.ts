@@ -30,11 +30,12 @@ export function formatDateTime(iso: string): string {
   }
 }
 
-export function formatEatClock(nowMs: number): string {
+export function formatEatClock(nowMs: number, withSeconds = false): string {
   try {
     return new Intl.DateTimeFormat("en-KE", {
       hour: "2-digit",
       minute: "2-digit",
+      ...(withSeconds ? { second: "2-digit" } : {}),
       hour12: true,
       timeZone: EAT_TIMEZONE,
     }).format(new Date(nowMs));
