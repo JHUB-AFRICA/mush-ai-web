@@ -186,7 +186,7 @@ export default function ReviewsView() {
                     type="button"
                     aria-label="Delete review"
                     onClick={() => setDeleteCandidate(rev)}
-                    className="cursor-pointer rounded-full p-2 text-outline hover:text-error hover:bg-error-container/30 transition-colors"
+                    className="cursor-pointer rounded-full p-2 text-outline hover:text-secondary hover:bg-secondary/10 transition-colors"
                   >
                     <Trash2 size={16} />
                   </button>

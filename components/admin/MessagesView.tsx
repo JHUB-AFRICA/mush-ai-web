@@ -385,7 +385,7 @@ export default function MessagesView({ data }: { data: AdminView }) {
                   type="button"
                   disabled={updating}
                   onClick={() => setDeleteCandidate(selected)}
-                  className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-surface-container-lowest px-3 font-label-md text-label-sm text-error shadow-2xs transition-all hover:border-error/60 hover:bg-error-container/40 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-surface-container-lowest px-3 font-label-md text-label-sm text-secondary shadow-2xs transition-all hover:bg-secondary/10 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Trash2 size={14} />
                   Delete
@@ -532,8 +532,8 @@ export default function MessagesView({ data }: { data: AdminView }) {
       >
         {deleteCandidate ? (
           <div className="space-y-4">
-            <div className="flex items-start gap-3 rounded-lg border border-error/20 bg-error-container/40 p-4 text-on-surface">
-              <AlertTriangle className="mt-0.5 size-5 shrink-0 text-error" />
+            <div className="flex items-start gap-3 rounded-lg border border-secondary/25 bg-secondary-fixed/40 p-4 text-on-surface">
+              <AlertTriangle className="mt-0.5 size-5 shrink-0 text-secondary" />
               <div className="text-body-sm">
                 <p className="font-semibold text-on-surface">
                   Delete message &quot;{deleteCandidate.subject}&quot;?

@@ -3,7 +3,16 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
-import { AlertTriangle, ArrowDown, ArrowUp, MoreHorizontal, X } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  ChevronLeft,
+  ChevronRight,
+  MoreHorizontal,
+  X,
+} from "lucide-react";
+import { formatNumber } from "@/lib/format";
 import CustomSelect, { type SelectOption } from "@/components/ui/CustomSelect";
 
 /**
@@ -382,7 +391,7 @@ const toneClasses: Record<Tone, string> = {
   ember: "text-secondary",
   neutral: "text-on-surface-variant",
   warning: "text-secondary",
-  danger: "text-error",
+  danger: "text-on-secondary-fixed-variant",
 };
 
 export function Pill({
@@ -419,7 +428,7 @@ export function Button({
     secondary:
       "border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low shadow-2xs active:scale-[0.98]",
     ghost: "text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface",
-    danger: "bg-error text-on-error hover:brightness-110 shadow-2xs",
+    danger: "bg-secondary text-on-secondary hover:bg-on-secondary-fixed-variant shadow-2xs active:scale-[0.98]",
   };
   const sizes = {
     sm: "h-8 px-3 text-label-sm",
@@ -686,13 +695,13 @@ export function ConfirmDialog({
         <div
           className={`flex items-start gap-3 rounded-xl border p-4 text-on-surface ${
             isDanger
-              ? "border-error/20 bg-error-container/40"
+              ? "border-secondary/25 bg-secondary-fixed/40"
               : "border-tertiary/20 bg-tertiary-fixed/45"
           }`}
         >
           <AlertTriangle
             className={`mt-0.5 size-5 shrink-0 ${
-              isDanger ? "text-error" : "text-tertiary"
+              isDanger ? "text-secondary" : "text-tertiary"
             }`}
           />
           <div className="text-body-sm leading-relaxed text-on-surface-variant">
@@ -806,10 +815,10 @@ export function RowActionsMenu({
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={toggleMenu}
-        className={`inline-grid size-8 cursor-pointer place-items-center rounded-xl border transition-colors ${
+        className={`inline-grid size-8 cursor-pointer place-items-center rounded-lg transition-colors ${
           open
-            ? "border-primary bg-primary text-on-primary"
-            : "border-outline-variant/60 bg-surface-container-low text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
+            ? "bg-primary text-on-primary"
+            : "text-on-surface-variant hover:bg-surface-container-low hover:text-primary"
         }`}
       >
         <MoreHorizontal size={16} />
@@ -829,7 +838,7 @@ export function RowActionsMenu({
                 const Icon = item.icon;
                 const toneStyle =
                   item.tone === "danger"
-                    ? "text-error hover:bg-error-container/70"
+                    ? "text-secondary hover:bg-secondary/10"
                     : item.tone === "warning"
                       ? "text-tertiary hover:bg-tertiary-fixed/70"
                       : "text-on-surface hover:bg-surface-container-low";
@@ -856,5 +865,110 @@ export function RowActionsMenu({
           )
         : null}
     </>
+  );
+}
+
+/**
+ * Pagination: Clean, responsive pagination footer for admin tables & dashboard cards.
+ */
+export function Pagination({
+  page,
+  pageSize,
+  totalItems,
+  onPageChange,
+  itemLabel = "items",
+}: {
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  onPageChange: (nextPage: number) => void;
+  itemLabel?: string;
+}) {
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  if (totalItems === 0 || totalPages <= 1) return null;
+
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const start = (safePage - 1) * pageSize + 1;
+  const end = Math.min(totalItems, safePage * pageSize);
+
+  const pageNumbers: Array<number | "ellipsis"> = [];
+  if (totalPages <= 5) {
+    for (let i = 1; i <= totalPages; i += 1) pageNumbers.push(i);
+  } else {
+    pageNumbers.push(1);
+    if (safePage > 3) pageNumbers.push("ellipsis");
+    const windowStart = Math.max(2, safePage - 1);
+    const windowEnd = Math.min(totalPages - 1, safePage + 1);
+    for (let i = windowStart; i <= windowEnd; i += 1) pageNumbers.push(i);
+    if (safePage < totalPages - 2) pageNumbers.push("ellipsis");
+    pageNumbers.push(totalPages);
+  }
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant/40 bg-surface-container-low/35 px-5 py-3.5 text-xs">
+      <p className="tabular-nums text-outline">
+        Showing{" "}
+        <span className="font-semibold text-on-surface">
+          {formatNumber(start)}–{formatNumber(end)}
+        </span>{" "}
+        of{" "}
+        <span className="font-semibold text-on-surface">
+          {formatNumber(totalItems)}
+        </span>{" "}
+        {itemLabel}
+      </p>
+
+      <nav
+        aria-label="Pagination"
+        className="flex items-center gap-1"
+      >
+        <button
+          type="button"
+          aria-label="Previous page"
+          disabled={safePage <= 1}
+          onClick={() => onPageChange(safePage - 1)}
+          className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-on-surface-variant transition-colors hover:bg-surface-container hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <ChevronLeft size={14} />
+          <span className="hidden sm:inline">Prev</span>
+        </button>
+
+        {pageNumbers.map((entry, idx) =>
+          entry === "ellipsis" ? (
+            <span
+              key={`ellipsis-${idx}`}
+              className="px-1.5 text-outline select-none"
+            >
+              …
+            </span>
+          ) : (
+            <button
+              key={entry}
+              type="button"
+              aria-current={entry === safePage ? "page" : undefined}
+              onClick={() => onPageChange(entry)}
+              className={`grid h-8 min-w-8 cursor-pointer place-items-center rounded-lg px-2 text-xs font-semibold tabular-nums transition-colors ${
+                entry === safePage
+                  ? "bg-primary text-on-primary shadow-2xs"
+                  : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
+              }`}
+            >
+              {entry}
+            </button>
+          ),
+        )}
+
+        <button
+          type="button"
+          aria-label="Next page"
+          disabled={safePage >= totalPages}
+          onClick={() => onPageChange(safePage + 1)}
+          className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-on-surface-variant transition-colors hover:bg-surface-container hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <span className="hidden sm:inline">Next</span>
+          <ChevronRight size={14} />
+        </button>
+      </nav>
+    </div>
   );
 }

@@ -76,9 +76,9 @@ const TONE_STYLES: Record<
     icon: CheckCircle2,
   },
   error: {
-    border: "border-error/30",
-    iconWrap: "bg-error-container text-error",
-    bar: "bg-error",
+    border: "border-secondary/30",
+    iconWrap: "bg-secondary-fixed text-secondary",
+    bar: "bg-secondary",
     icon: AlertCircle,
   },
   warning: {

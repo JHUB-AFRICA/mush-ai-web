@@ -23,6 +23,7 @@ import {
   Input,
   Modal,
   PageHeader,
+  Pagination,
   Pill,
   Select,
   Tooltip,
@@ -36,6 +37,15 @@ const statusTone = {
   cancelled: "neutral",
 } as const;
 
+const ORDERS_PAGE_SIZE = 10;
+
+function hasMeaningfulUpdate(createdAt: string, updatedAt?: string): boolean {
+  if (!updatedAt || updatedAt === createdAt) return false;
+  const createdMs = new Date(createdAt).getTime();
+  const updatedMs = new Date(updatedAt).getTime();
+  return Number.isFinite(createdMs) && Number.isFinite(updatedMs) && updatedMs - createdMs >= 120_000;
+}
+
 export default function OrdersView({ data }: { data: AdminView }) {
   const router = useRouter();
   const toast = useAdminToast();
@@ -44,6 +54,7 @@ export default function OrdersView({ data }: { data: AdminView }) {
   const [fulfilmentTab, setFulfilmentTab] = useState<"all" | "pending_delivery" | "pending_pickup" | "completed">("all");
   const [dateFilter, setDateFilter] = useState<"all" | "today" | "week" | "month">("all");
   const [sortAsc, setSortAsc] = useState(false);
+  const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pendingStatusChange, setPendingStatusChange] = useState<{
     id: string;
@@ -52,12 +63,18 @@ export default function OrdersView({ data }: { data: AdminView }) {
   } | null>(null);
   const [updating, startUpdating] = useTransition();
   const [syncing, startSyncing] = useTransition();
-  const liveNow = useLiveNow(15_000);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const liveNow = useLiveNow(1_000);
+
+  useEffect(() => {
+    queueMicrotask(() => setLastSyncedAt(new Date().toISOString()));
+  }, [data.orders]);
 
   // Auto-sync live order list & timestamps every 30s while tab is active
   useEffect(() => {
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
+        setLastSyncedAt(new Date().toISOString());
         router.refresh();
       }
     }, 30_000);
@@ -66,6 +83,7 @@ export default function OrdersView({ data }: { data: AdminView }) {
 
   function handleManualSync() {
     startSyncing(() => {
+      setLastSyncedAt(new Date().toISOString());
       router.refresh();
     });
   }
@@ -144,6 +162,13 @@ export default function OrdersView({ data }: { data: AdminView }) {
       });
   }, [data.orders, query, status, fulfilmentTab, dateFilter, sortAsc, liveNow]);
 
+  const totalPages = Math.max(1, Math.ceil(orders.length / ORDERS_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedOrders = orders.slice(
+    (safePage - 1) * ORDERS_PAGE_SIZE,
+    safePage * ORDERS_PAGE_SIZE,
+  );
+
   const selected = data.orders.find((order) => order.id === selectedId) ?? null;
 
   function updateStatus(id: string, nextStatus: OrderStatus) {
@@ -172,16 +197,26 @@ export default function OrdersView({ data }: { data: AdminView }) {
         description="Track orders, verify payment statuses, and manage fulfilment workflows."
         actions={
           <div className="flex flex-wrap items-center gap-3">
-            <Tooltip content="Live EAT time sync — click to refresh orders now">
+            <Tooltip
+              content={
+                lastSyncedAt
+                  ? `Live EAT clock · Synced ${relativeDate(lastSyncedAt, liveNow ?? undefined)} — click to sync now`
+                  : "Live EAT time sync — click to refresh orders now"
+              }
+            >
               <button
                 type="button"
                 onClick={handleManualSync}
                 disabled={syncing}
                 className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-outline-variant/60 bg-surface-container-lowest px-3.5 py-1.5 text-xs font-semibold text-on-surface-variant shadow-2xs transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-60"
               >
+                <span
+                  className="size-2 shrink-0 rounded-full bg-emerald-600 animate-pulse"
+                  aria-hidden="true"
+                />
                 <Clock3 size={14} className="text-primary" />
                 <span className="tabular-nums">
-                  {liveNow ? `${formatEatClock(liveNow)} EAT` : "Live sync"}
+                  {liveNow ? `${formatEatClock(liveNow, true)} EAT` : "Live sync"}
                 </span>
                 <RefreshCw
                   size={13}
@@ -324,7 +359,7 @@ export default function OrdersView({ data }: { data: AdminView }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant/30">
-                {orders.map((order) => (
+                {pagedOrders.map((order) => (
                   <tr
                     key={order.id}
                     className="transition-all duration-150 hover:bg-surface-container-low/50"
@@ -354,21 +389,14 @@ export default function OrdersView({ data }: { data: AdminView }) {
                     <td className="whitespace-nowrap px-6 py-4 text-xs">
                       <Tooltip
                         content={`Placed ${formatDateTime(order.createdAt)}${
-                          order.updatedAt && order.updatedAt !== order.createdAt
+                          hasMeaningfulUpdate(order.createdAt, order.updatedAt)
                             ? ` · Updated ${formatDateTime(order.updatedAt)}`
                             : ""
                         }`}
                       >
-                        <div className="leading-snug">
-                          <p className="font-medium text-on-surface-variant">
-                            {relativeDate(order.createdAt, liveNow ?? undefined)}
-                          </p>
-                          {order.updatedAt && order.updatedAt !== order.createdAt ? (
-                            <p className="text-[11px] text-outline">
-                              Updated {relativeDate(order.updatedAt, liveNow ?? undefined)}
-                            </p>
-                          ) : null}
-                        </div>
+                        <span className="font-medium text-on-surface-variant">
+                          {relativeDate(order.createdAt, liveNow ?? undefined)}
+                        </span>
                       </Tooltip>
                     </td>
                     <td className="px-6 py-4 text-xs text-on-surface-variant">
@@ -405,6 +433,13 @@ export default function OrdersView({ data }: { data: AdminView }) {
             </table>
           </div>
         )}
+        <Pagination
+          page={safePage}
+          pageSize={ORDERS_PAGE_SIZE}
+          totalItems={orders.length}
+          onPageChange={setPage}
+          itemLabel="orders"
+        />
       </div>
 
       {/* Order Details Modal */}
@@ -425,7 +460,7 @@ export default function OrdersView({ data }: { data: AdminView }) {
                     ({relativeDate(selected.createdAt, liveNow ?? undefined)})
                   </span>
                 </p>
-                {selected.updatedAt && selected.updatedAt !== selected.createdAt ? (
+                {hasMeaningfulUpdate(selected.createdAt, selected.updatedAt) ? (
                   <p className="text-xs text-outline">
                     Last updated {relativeDate(selected.updatedAt, liveNow ?? undefined)} ·{" "}
                     {formatDateTime(selected.updatedAt)}

@@ -36,6 +36,7 @@ import {
   Label,
   Modal,
   PageHeader,
+  Pagination,
   Pill,
   RowActionsMenu,
   Select,
@@ -66,6 +67,8 @@ const SHOP_GALLERY_IMAGES = [
   { label: "Agronomy Masterclass", value: "/images/shop/masterclass.jpg" },
 ];
 
+const PRODUCTS_PAGE_SIZE = 10;
+
 export default function ProductsView({ data }: { data: AdminView }) {
   const router = useRouter();
   const toast = useAdminToast();
@@ -75,6 +78,7 @@ export default function ProductsView({ data }: { data: AdminView }) {
     "all" | ProductStatus | "out_of_stock" | "low_stock"
   >("all");
   const [sortAsc, setSortAsc] = useState(false);
+  const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -142,6 +146,13 @@ export default function ProductsView({ data }: { data: AdminView }) {
         return sortAsc ? diff : -diff;
       });
   }, [data.products, data.settings.lowStockThreshold, query, category, statusFilter, sortAsc]);
+
+  const totalPages = Math.max(1, Math.ceil(products.length / PRODUCTS_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedProducts = products.slice(
+    (safePage - 1) * PRODUCTS_PAGE_SIZE,
+    safePage * PRODUCTS_PAGE_SIZE,
+  );
 
   const selected =
     data.products.find((product) => product.id === selectedId) ?? null;
@@ -326,7 +337,7 @@ export default function ProductsView({ data }: { data: AdminView }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant/30">
-                {products.map((product) => {
+                {pagedProducts.map((product) => {
                   const isOutOfStock = product.stock === 0;
 
                   return (
@@ -465,6 +476,13 @@ export default function ProductsView({ data }: { data: AdminView }) {
             </table>
           </div>
         )}
+        <Pagination
+          page={safePage}
+          pageSize={PRODUCTS_PAGE_SIZE}
+          totalItems={products.length}
+          onPageChange={setPage}
+          itemLabel="products"
+        />
       </div>
 
       {/* Add Product Modal */}
@@ -1308,7 +1326,7 @@ function ProductFormModal({
                       type="button"
                       aria-label="Remove specification row"
                       onClick={() => removeSpecRow(idx)}
-                      className="grid size-9 cursor-pointer place-items-center rounded-xl text-outline transition-colors hover:bg-error-container/50 hover:text-error"
+                      className="grid size-9 cursor-pointer place-items-center rounded-xl text-outline transition-colors hover:bg-secondary/10 hover:text-secondary"
                     >
                       <Trash2 size={14} />
                     </button>

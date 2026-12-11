@@ -9,6 +9,7 @@ import {
   Check,
   ChevronDown,
   LayoutDashboard,
+  Loader2,
   LogOut,
   Mail,
   Menu,
@@ -17,6 +18,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  RefreshCw,
   Settings,
   ShoppingBag,
   ShoppingCartMinus,
@@ -114,10 +116,31 @@ export default function AdminShell({
   const [readIds, setReadIds] = useState<string[]>([]);
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
   const [busyNotifId, setBusyNotifId] = useState<string | null>(null);
+  const [refreshingNotifs, setRefreshingNotifs] = useState(false);
   const [cancelOrderNotif, setCancelOrderNotif] =
     useState<AdminNotification | null>(null);
   const [signingOut, startSigningOut] = useTransition();
   const liveNow = useLiveNow(30_000);
+  const notifLoaderTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (notifLoaderTimerRef.current) {
+        window.clearTimeout(notifLoaderTimerRef.current);
+      }
+    };
+  }, []);
+
+  function syncNotifications() {
+    if (notifLoaderTimerRef.current) {
+      window.clearTimeout(notifLoaderTimerRef.current);
+    }
+    setRefreshingNotifs(true);
+    router.refresh();
+    notifLoaderTimerRef.current = window.setTimeout(() => {
+      setRefreshingNotifs(false);
+    }, 450);
+  }
 
   const headerActionsRef = useRef<HTMLDivElement>(null);
 
@@ -461,8 +484,8 @@ export default function AdminShell({
           </div>
         ) : null}
 
-        {/* Main Content Area: Separate Header & Body with Generous Spacing */}
-        <div className="flex-1 min-w-0 flex flex-col gap-6">
+        {/* Main Content Area: Separate Header, Body & Minimal Footer */}
+        <div className="flex min-h-[calc(100vh-4rem)] flex-1 min-w-0 flex-col gap-6">
           {/* Separate Floating Header matching the exact 72px height of the sidebar header */}
           <header className="sticky top-8 z-20 flex h-[72px] items-center justify-between rounded-2xl bg-surface-container-lowest/95 px-5 sm:px-7 backdrop-blur-md shadow-[0_4px_24px_rgba(5,45,22,0.06)]">
             <div className="flex items-center gap-3.5">
@@ -512,8 +535,12 @@ export default function AdminShell({
                     aria-label="Notifications"
                     aria-expanded={notificationsOpen}
                     onClick={() => {
-                      setNotificationsOpen((open) => !open);
+                      const nextOpen = !notificationsOpen;
+                      setNotificationsOpen(nextOpen);
                       setUserDropdownOpen(false);
+                      if (nextOpen) {
+                        syncNotifications();
+                      }
                     }}
                     className={`relative grid size-9 cursor-pointer place-items-center rounded-full transition-colors ${
                       notificationsOpen
@@ -536,16 +563,32 @@ export default function AdminShell({
                       <p className="font-headline text-sm font-bold text-on-surface">
                         Notifications
                       </p>
-                      {unreadNotificationCount > 0 ? (
-                        <button
-                          type="button"
-                          onClick={markAllAsRead}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-primary transition-colors hover:bg-surface-container-low"
-                        >
-                          <Check size={13} />
-                          Mark all read
-                        </button>
-                      ) : null}
+                      <div className="flex items-center gap-1">
+                        <Tooltip content="Refresh notifications" side="bottom">
+                          <button
+                            type="button"
+                            aria-label="Refresh notifications"
+                            disabled={refreshingNotifs}
+                            onClick={syncNotifications}
+                            className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg text-outline transition-colors hover:bg-surface-container-low hover:text-primary disabled:opacity-60"
+                          >
+                            <RefreshCw
+                              size={13}
+                              className={refreshingNotifs ? "animate-spin text-primary" : ""}
+                            />
+                          </button>
+                        </Tooltip>
+                        {unreadNotificationCount > 0 ? (
+                          <button
+                            type="button"
+                            onClick={markAllAsRead}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-primary transition-colors hover:bg-surface-container-low"
+                          >
+                            <Check size={13} />
+                            Mark all read
+                          </button>
+                        ) : null}
+                      </div>
                     </div>
 
                     {/* Category Filter Pills */}
@@ -579,7 +622,26 @@ export default function AdminShell({
 
                     {/* Actionable Notification List (Capped) */}
                     <div className="max-h-96 overflow-y-auto divide-y divide-outline-variant/30">
-                      {visibleNotifications.length === 0 ? (
+                      {refreshingNotifs ? (
+                        <div className="space-y-3 px-4 py-4">
+                          <div className="flex items-center justify-center gap-2 py-1 text-xs font-medium text-outline">
+                            <Loader2 size={14} className="animate-spin text-primary" />
+                            <span>Loading notifications…</span>
+                          </div>
+                          {[0, 1, 2].map((skeleton) => (
+                            <div
+                              key={skeleton}
+                              className="flex animate-pulse items-start gap-3 py-2"
+                            >
+                              <span className="size-9 shrink-0 rounded-xl bg-surface-container" />
+                              <div className="flex-1 space-y-2 pt-0.5">
+                                <div className="h-3 w-3/4 rounded-md bg-surface-container" />
+                                <div className="h-2.5 w-1/2 rounded-md bg-surface-container-low" />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : visibleNotifications.length === 0 ? (
                         <div className="px-5 py-10 text-center">
                           <span className="mx-auto mb-2.5 grid size-10 place-items-center rounded-full bg-surface-container-low text-outline">
                             <Bell size={18} />
@@ -655,8 +717,12 @@ export default function AdminShell({
                                         }
                                         className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-[11px] font-semibold text-on-primary transition-colors hover:bg-primary-container disabled:opacity-50"
                                       >
-                                        <Check size={11} />
-                                        Mark Paid
+                                        {isBusy ? (
+                                          <Loader2 size={11} className="animate-spin" />
+                                        ) : (
+                                          <Check size={11} />
+                                        )}
+                                        {isBusy ? "Updating…" : "Mark Paid"}
                                       </button>
                                       <button
                                         type="button"
@@ -664,7 +730,7 @@ export default function AdminShell({
                                         onClick={() =>
                                           setCancelOrderNotif(notification)
                                         }
-                                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-error/30 bg-error-container/40 px-2.5 py-1 text-[11px] font-semibold text-error transition-colors hover:bg-error-container disabled:opacity-50"
+                                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-secondary/30 bg-secondary/10 px-2.5 py-1 text-[11px] font-semibold text-secondary transition-colors hover:bg-secondary/20 disabled:opacity-50"
                                       >
                                         Cancel
                                       </button>
@@ -680,8 +746,12 @@ export default function AdminShell({
                                       }
                                       className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-[11px] font-semibold text-on-primary transition-colors hover:bg-primary-container disabled:opacity-50"
                                     >
-                                      <Check size={11} />
-                                      Mark Read
+                                      {isBusy ? (
+                                        <Loader2 size={11} className="animate-spin" />
+                                      ) : (
+                                        <Check size={11} />
+                                      )}
+                                      {isBusy ? "Saving…" : "Mark Read"}
                                     </button>
                                   ) : null}
 
@@ -694,8 +764,12 @@ export default function AdminShell({
                                       }
                                       className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-[11px] font-semibold text-on-primary transition-colors hover:bg-primary-container disabled:opacity-50"
                                     >
-                                      <Plus size={11} />
-                                      Restock +10
+                                      {isBusy ? (
+                                        <Loader2 size={11} className="animate-spin" />
+                                      ) : (
+                                        <Plus size={11} />
+                                      )}
+                                      {isBusy ? "Restocking…" : "Restock +10"}
                                     </button>
                                   ) : null}
 
@@ -773,7 +847,7 @@ export default function AdminShell({
                       type="button"
                       onClick={signOut}
                       disabled={signingOut}
-                      className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-label-md text-error transition-colors hover:bg-error-container disabled:opacity-50"
+                      className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-label-md text-secondary transition-colors hover:bg-secondary/10 disabled:opacity-50"
                     >
                       <LogOut size={15} />
                       Sign out
@@ -785,7 +859,12 @@ export default function AdminShell({
           </header>
 
           {/* Main Content Body */}
-          <main className="w-full">{children}</main>
+          <main className="w-full flex-1">{children}</main>
+
+          {/* Minimalist Admin Platform Footer */}
+          <footer className="mt-6 border-t border-outline-variant/40 py-5 text-center text-xs font-medium text-outline">
+            SmartMushroom Platform © {new Date().getFullYear()}
+          </footer>
         </div>
       </div>
 

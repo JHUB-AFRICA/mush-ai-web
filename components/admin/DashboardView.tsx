@@ -14,7 +14,7 @@ import { formatKsh, formatNumber } from "@/lib/format";
 import { relativeDate } from "@/lib/admin/format";
 import { getDashboardMetrics } from "@/lib/admin/metrics";
 import type { AdminProduct, AdminView } from "@/lib/admin/types";
-import { Card, Pill, SectionTitle, Tooltip } from "./ui";
+import { Card, Pagination, Pill, SectionTitle, Tooltip } from "./ui";
 import ProductDetailsModal from "./ProductDetailsModal";
 import { useLiveNow } from "./useLiveNow";
 
@@ -36,17 +36,42 @@ type SummaryMetric = {
   accent?: "primary" | "default";
 };
 
+const DASHBOARD_ORDERS_PAGE_SIZE = 5;
+const DASHBOARD_PRODUCTS_PAGE_SIZE = 5;
+
 export default function DashboardView({ data }: { data: AdminView }) {
   const [summaryTab, setSummaryTab] = useState<SummaryTab>("sales");
+  const [ordersPage, setOrdersPage] = useState(1);
+  const [productsPage, setProductsPage] = useState(1);
   const [viewingProduct, setViewingProduct] = useState<AdminProduct | null>(
     null,
   );
   const liveNow = useLiveNow(30_000);
   const metrics = getDashboardMetrics(data);
 
-  const recentOrders = [...data.orders]
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, 6);
+  const allOrdersSorted = [...data.orders].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt),
+  );
+  const ordersTotalPages = Math.max(
+    1,
+    Math.ceil(allOrdersSorted.length / DASHBOARD_ORDERS_PAGE_SIZE),
+  );
+  const safeOrdersPage = Math.min(ordersPage, ordersTotalPages);
+  const recentOrders = allOrdersSorted.slice(
+    (safeOrdersPage - 1) * DASHBOARD_ORDERS_PAGE_SIZE,
+    safeOrdersPage * DASHBOARD_ORDERS_PAGE_SIZE,
+  );
+
+  const allTopProducts = [...data.products].sort((a, b) => b.sales - a.sales);
+  const productsTotalPages = Math.max(
+    1,
+    Math.ceil(allTopProducts.length / DASHBOARD_PRODUCTS_PAGE_SIZE),
+  );
+  const safeProductsPage = Math.min(productsPage, productsTotalPages);
+  const pagedTopProducts = allTopProducts.slice(
+    (safeProductsPage - 1) * DASHBOARD_PRODUCTS_PAGE_SIZE,
+    safeProductsPage * DASHBOARD_PRODUCTS_PAGE_SIZE,
+  );
 
   const productsById = new Map(data.products.map((product) => [product.id, product]));
 
@@ -276,7 +301,10 @@ export default function DashboardView({ data }: { data: AdminView }) {
       <Card className="overflow-hidden p-6 sm:p-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <h1 className="font-headline text-headline-lg font-bold tracking-tight text-on-surface sm:text-headline-xl">
+            <p className="text-label-sm font-semibold uppercase tracking-widest text-outline">
+              Overview
+            </p>
+            <h1 className="mt-2 font-headline text-headline-lg font-bold tracking-tight text-on-surface sm:text-headline-xl">
               Welcome back, Administrator
             </h1>
 
@@ -366,7 +394,9 @@ export default function DashboardView({ data }: { data: AdminView }) {
                 <div className="flex shrink-0 items-center gap-2">
                   <span
                     className={`whitespace-nowrap text-label-sm font-semibold tabular-nums ${
-                      product.stock === 0 ? "text-error" : "text-secondary"
+                      product.stock === 0
+                        ? "text-on-secondary-fixed-variant"
+                        : "text-secondary"
                     }`}
                   >
                     {product.stock === 0
@@ -564,7 +594,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
 
       {/* 4. Recent Orders & Top Selling Products */}
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
-        <Card className="overflow-hidden">
+        <Card className="flex min-w-0 flex-col overflow-hidden">
           <SectionTitle
             title="Recent orders"
             subtitle="Latest orders requiring dispatch or confirmation"
@@ -577,7 +607,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
               </Link>
             }
           />
-          <div className="overflow-x-auto">
+          <div className="flex-1 overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="bg-surface-container-low text-label-sm font-semibold uppercase tracking-wider text-outline">
                 <tr>
@@ -618,9 +648,16 @@ export default function DashboardView({ data }: { data: AdminView }) {
               </tbody>
             </table>
           </div>
+          <Pagination
+            page={safeOrdersPage}
+            pageSize={DASHBOARD_ORDERS_PAGE_SIZE}
+            totalItems={allOrdersSorted.length}
+            onPageChange={setOrdersPage}
+            itemLabel="orders"
+          />
         </Card>
 
-        <Card className="overflow-hidden">
+        <Card className="flex min-w-0 flex-col overflow-hidden">
           <SectionTitle
             title="Top selling products"
             subtitle="By units fulfilled to date"
@@ -633,8 +670,8 @@ export default function DashboardView({ data }: { data: AdminView }) {
               </Link>
             }
           />
-          <div className="divide-y divide-outline-variant/35">
-            {metrics.topProducts.map((product) => (
+          <div className="flex-1 divide-y divide-outline-variant/35">
+            {pagedTopProducts.map((product) => (
               <button
                 key={product.id}
                 type="button"
@@ -662,6 +699,13 @@ export default function DashboardView({ data }: { data: AdminView }) {
               </button>
             ))}
           </div>
+          <Pagination
+            page={safeProductsPage}
+            pageSize={DASHBOARD_PRODUCTS_PAGE_SIZE}
+            totalItems={allTopProducts.length}
+            onPageChange={setProductsPage}
+            itemLabel="products"
+          />
         </Card>
       </div>
 
