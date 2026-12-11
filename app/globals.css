@@ -124,6 +124,15 @@
   }
 }
 
+@keyframes toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
 /* Custom sleek scrollbar for self-contained FAQ scroll areas */
 .faq-scroll-area {
   scrollbar-width: thin;
