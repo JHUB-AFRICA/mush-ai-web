@@ -4,17 +4,19 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Clock3,
   ExternalLink,
   MoreHorizontal,
-  RefreshCw,
   Search,
   ShoppingBag,
 } from "lucide-react";
 import { formatKsh, formatNumber } from "@/lib/format";
-import { formatDateTime, formatEatClock, relativeDate } from "@/lib/admin/format";
+import { formatDateTime, relativeDate } from "@/lib/admin/format";
 import type { AdminView, OrderStatus } from "@/lib/admin/types";
 import { useAdminToast } from "./AdminToast";
+import DateRangeFilter, {
+  isoToEatDateKey,
+  type DateRangeValue,
+} from "./DateRangeFilter";
 import {
   Button,
   ConfirmDialog,
@@ -52,7 +54,7 @@ export default function OrdersView({ data }: { data: AdminView }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"all" | OrderStatus>("all");
   const [fulfilmentTab, setFulfilmentTab] = useState<"all" | "pending_delivery" | "pending_pickup" | "completed">("all");
-  const [dateFilter, setDateFilter] = useState<"all" | "today" | "week" | "month">("all");
+  const [dateRange, setDateRange] = useState<DateRangeValue>({ mode: "all" });
   const [sortAsc, setSortAsc] = useState(false);
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -62,31 +64,17 @@ export default function OrdersView({ data }: { data: AdminView }) {
     nextStatus: OrderStatus;
   } | null>(null);
   const [updating, startUpdating] = useTransition();
-  const [syncing, startSyncing] = useTransition();
-  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
-  const liveNow = useLiveNow(1_000);
-
-  useEffect(() => {
-    queueMicrotask(() => setLastSyncedAt(new Date().toISOString()));
-  }, [data.orders]);
+  const liveNow = useLiveNow(30_000);
 
   // Auto-sync live order list & timestamps every 30s while tab is active
   useEffect(() => {
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
-        setLastSyncedAt(new Date().toISOString());
         router.refresh();
       }
     }, 30_000);
     return () => window.clearInterval(timer);
   }, [router]);
-
-  function handleManualSync() {
-    startSyncing(() => {
-      setLastSyncedAt(new Date().toISOString());
-      router.refresh();
-    });
-  }
 
   // Sync deep-link filters & direct order inspection from Dashboard (?status=, ?fulfilment=, ?order=)
   useEffect(() => {
@@ -139,12 +127,18 @@ export default function OrdersView({ data }: { data: AdminView }) {
         return true;
       })
       .filter((order) => {
-        if (dateFilter === "all" || now === 0) return true;
+        if (dateRange.mode === "all") return true;
+        if (dateRange.mode === "custom") {
+          const orderDay = isoToEatDateKey(order.createdAt);
+          if (!orderDay) return false;
+          return orderDay >= dateRange.from && orderDay <= dateRange.to;
+        }
+        if (now === 0) return true;
         const orderTime = new Date(order.createdAt).getTime();
         const diff = now - orderTime;
-        if (dateFilter === "today") return diff <= oneDay;
-        if (dateFilter === "week") return diff <= sevenDays;
-        if (dateFilter === "month") return diff <= thirtyDays;
+        if (dateRange.mode === "today") return diff <= oneDay;
+        if (dateRange.mode === "week") return diff <= sevenDays;
+        if (dateRange.mode === "month") return diff <= thirtyDays;
         return true;
       })
       .filter((order) => {
@@ -160,7 +154,7 @@ export default function OrdersView({ data }: { data: AdminView }) {
         const diff = a.createdAt.localeCompare(b.createdAt);
         return sortAsc ? diff : -diff;
       });
-  }, [data.orders, query, status, fulfilmentTab, dateFilter, sortAsc, liveNow]);
+  }, [data.orders, query, status, fulfilmentTab, dateRange, sortAsc, liveNow]);
 
   const totalPages = Math.max(1, Math.ceil(orders.length / ORDERS_PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -196,40 +190,11 @@ export default function OrdersView({ data }: { data: AdminView }) {
         title="Orders"
         description="Track orders, verify payment statuses, and manage fulfilment workflows."
         actions={
-          <div className="flex flex-wrap items-center gap-3">
-            <Tooltip
-              content={
-                lastSyncedAt
-                  ? `Live EAT clock · Synced ${relativeDate(lastSyncedAt, liveNow ?? undefined)} — click to sync now`
-                  : "Live EAT time sync — click to refresh orders now"
-              }
-            >
-              <button
-                type="button"
-                onClick={handleManualSync}
-                disabled={syncing}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-outline-variant/60 bg-surface-container-lowest px-3.5 py-1.5 text-xs font-semibold text-on-surface-variant shadow-2xs transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-60"
-              >
-                <span
-                  className="size-2 shrink-0 rounded-full bg-emerald-600 animate-pulse"
-                  aria-hidden="true"
-                />
-                <Clock3 size={14} className="text-primary" />
-                <span className="tabular-nums">
-                  {liveNow ? `${formatEatClock(liveNow, true)} EAT` : "Live sync"}
-                </span>
-                <RefreshCw
-                  size={13}
-                  className={syncing ? "animate-spin text-primary" : "text-outline"}
-                />
-              </button>
-            </Tooltip>
-            <div className="flex items-center gap-2 text-sm text-outline">
-              <ShoppingBag size={16} className="text-primary" />
-              <span className="font-medium text-on-surface">
-                {formatNumber(data.orders.length)} total orders
-              </span>
-            </div>
+          <div className="flex items-center gap-2 text-sm text-outline">
+            <ShoppingBag size={16} className="text-primary" />
+            <span className="font-medium text-on-surface">
+              {formatNumber(data.orders.length)} total orders
+            </span>
           </div>
         }
       />
@@ -319,17 +284,15 @@ export default function OrdersView({ data }: { data: AdminView }) {
           </div>
 
           <div>
-            <Select
-              value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value as typeof dateFilter)}
-            >
-              <option value="all">All dates</option>
-              <option value="today">Today</option>
-              <option value="week">Past 7 days</option>
-              <option value="month">Past 30 days</option>
-            </Select>
+            <DateRangeFilter
+              value={dateRange}
+              onChange={(next) => {
+                setDateRange(next);
+                setPage(1);
+              }}
+            />
             <p className="mt-1 text-label-sm text-outline">
-              Filter by placement date
+              Filter by date or custom range
             </p>
           </div>
         </div>
