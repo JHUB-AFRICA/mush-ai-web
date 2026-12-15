@@ -4,14 +4,20 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  CheckCircle2,
   ExternalLink,
   MoreHorizontal,
   Search,
+  ShieldCheck,
   ShoppingBag,
 } from "lucide-react";
 import { formatKsh, formatNumber } from "@/lib/format";
 import { formatDateTime, relativeDate } from "@/lib/admin/format";
-import type { AdminView, OrderStatus } from "@/lib/admin/types";
+import type {
+  AdminView,
+  OrderFulfilmentStatus,
+  OrderStatus,
+} from "@/lib/admin/types";
 import { useAdminToast } from "./AdminToast";
 import DateRangeFilter, {
   isoToEatDateKey,
@@ -58,6 +64,8 @@ export default function OrdersView({ data }: { data: AdminView }) {
   const [sortAsc, setSortAsc] = useState(false);
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [txCodeInput, setTxCodeInput] = useState("");
+  const [txError, setTxError] = useState<string | null>(null);
   const [pendingStatusChange, setPendingStatusChange] = useState<{
     id: string;
     reference: string;
@@ -164,6 +172,72 @@ export default function OrdersView({ data }: { data: AdminView }) {
   );
 
   const selected = data.orders.find((order) => order.id === selectedId) ?? null;
+
+  function openOrderModal(orderId: string) {
+    setSelectedId(orderId);
+    setTxCodeInput("");
+    setTxError(null);
+  }
+
+  function updateFulfilmentStatus(
+    id: string,
+    nextFulfilment: OrderFulfilmentStatus,
+  ) {
+    const orderRef =
+      data.orders.find((order) => order.id === id)?.reference ?? "Order";
+    startUpdating(async () => {
+      const response = await fetch(`/api/admin/orders/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fulfilmentStatus: nextFulfilment }),
+      });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        toast.error(body?.error ?? "Could not update pickup status.");
+        return;
+      }
+      toast.success(
+        `${orderRef} marked as ${
+          nextFulfilment === "picked_up" ? "Picked up" : "Not picked up"
+        }.`,
+      );
+      router.refresh();
+    });
+  }
+
+  function verifyPaymentWithCode(id: string) {
+    const code = txCodeInput.trim();
+    if (!code) {
+      setTxError("Enter the M-Pesa transaction code to verify payment.");
+      return;
+    }
+    setTxError(null);
+    const orderRef =
+      data.orders.find((order) => order.id === id)?.reference ?? "Order";
+    startUpdating(async () => {
+      const response = await fetch(`/api/admin/orders/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "paid", transactionCode: code }),
+      });
+      const body = (await response.json().catch(() => null)) as {
+        error?: string;
+      } | null;
+      if (!response.ok) {
+        const message =
+          body?.error ?? "Could not verify the transaction code.";
+        setTxError(message);
+        toast.error(message);
+        return;
+      }
+      setTxCodeInput("");
+      setTxError(null);
+      toast.success(`${orderRef} verified as Paid (${code.toUpperCase()}).`);
+      router.refresh();
+    });
+  }
 
   function updateStatus(id: string, nextStatus: OrderStatus) {
     const orderRef =
@@ -335,19 +409,32 @@ export default function OrdersView({ data }: { data: AdminView }) {
                       <p className="text-xs text-outline">{order.phone || order.email}</p>
                     </td>
                     <td className="whitespace-nowrap px-6 py-4 text-center align-middle">
-                      {order.pickupOption === "jkuat" ? (
-                        <Tooltip content="Pick up at JKUAT Mushroom Lab">
-                          <span className="whitespace-nowrap text-xs font-semibold text-secondary">
-                            Lab Pickup
-                          </span>
-                        </Tooltip>
-                      ) : (
-                        <Tooltip content={`Delivery to ${order.town}, ${order.county}`}>
-                          <span className="whitespace-nowrap text-xs font-semibold text-on-surface-variant">
-                            {order.town ? `Delivery (${order.town})` : "Delivery"}
-                          </span>
-                        </Tooltip>
-                      )}
+                      <div className="leading-snug">
+                        {order.pickupOption === "jkuat" ? (
+                          <Tooltip content="Pick up at JKUAT Mushroom Lab">
+                            <span className="whitespace-nowrap text-xs font-semibold text-secondary">
+                              Lab Pickup
+                            </span>
+                          </Tooltip>
+                        ) : (
+                          <Tooltip content={`Delivery to ${order.town}, ${order.county}`}>
+                            <span className="whitespace-nowrap text-xs font-semibold text-on-surface-variant">
+                              {order.town ? `Delivery (${order.town})` : "Delivery"}
+                            </span>
+                          </Tooltip>
+                        )}
+                        <p
+                          className={`mt-0.5 text-[11px] font-medium ${
+                            order.fulfilmentStatus === "picked_up"
+                              ? "text-emerald-700"
+                              : "text-outline"
+                          }`}
+                        >
+                          {order.fulfilmentStatus === "picked_up"
+                            ? "Picked up"
+                            : "Not picked up"}
+                        </p>
+                      </div>
                     </td>
                     <td className="whitespace-nowrap px-6 py-4 text-xs">
                       <Tooltip
@@ -383,7 +470,7 @@ export default function OrdersView({ data }: { data: AdminView }) {
                         <button
                           type="button"
                           aria-label={`View details for order ${order.reference}`}
-                          onClick={() => setSelectedId(order.id)}
+                          onClick={() => openOrderModal(order.id)}
                           className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-primary"
                         >
                           <MoreHorizontal size={18} />
@@ -408,7 +495,11 @@ export default function OrdersView({ data }: { data: AdminView }) {
       {/* Order Details Modal */}
       <Modal
         open={Boolean(selected)}
-        onClose={() => setSelectedId(null)}
+        onClose={() => {
+          setSelectedId(null);
+          setTxCodeInput("");
+          setTxError(null);
+        }}
         title={selected ? `Order ${selected.reference}` : "Order details"}
         width="max-w-2xl"
       >
@@ -435,36 +526,113 @@ export default function OrdersView({ data }: { data: AdminView }) {
                     {formatDateTime(selected.paidAt)}
                   </p>
                 ) : null}
+                {selected.fulfilmentStatus === "picked_up" && selected.pickedUpAt ? (
+                  <p className="text-xs font-medium text-primary">
+                    Picked up {relativeDate(selected.pickedUpAt, liveNow ?? undefined)} ·{" "}
+                    {formatDateTime(selected.pickedUpAt)}
+                  </p>
+                ) : null}
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-body-sm text-on-surface-variant">Change status:</span>
+                <span className="text-body-sm text-on-surface-variant">Order status:</span>
                 <Select
-                  value={selected.status}
+                  value={selected.fulfilmentStatus ?? "not_picked_up"}
                   disabled={updating}
-                  onChange={(e) => {
-                    const nextStatus = e.target.value as OrderStatus;
-                    if (
-                      (nextStatus === "cancelled" || nextStatus === "failed") &&
-                      selected.status !== nextStatus
-                    ) {
-                      setPendingStatusChange({
-                        id: selected.id,
-                        reference: selected.reference,
-                        nextStatus,
-                      });
-                      return;
-                    }
-                    updateStatus(selected.id, nextStatus);
-                  }}
-                  className="w-36 h-9 text-label-sm"
+                  onChange={(e) =>
+                    updateFulfilmentStatus(
+                      selected.id,
+                      e.target.value as OrderFulfilmentStatus,
+                    )
+                  }
+                  className="w-40 h-9 text-label-sm"
                 >
-                  <option value="pending">Pending</option>
-                  <option value="paid">Paid</option>
-                  <option value="failed">Failed</option>
-                  <option value="cancelled">Cancelled</option>
+                  <option value="not_picked_up">Not picked up</option>
+                  <option value="picked_up">Picked up</option>
                 </Select>
               </div>
             </div>
+
+            {/* Payment Verification Status (Locked when Paid; Requires Transaction Code otherwise) */}
+            {selected.status === "paid" ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary-fixed/35 px-4 py-3 text-xs">
+                <div className="flex items-center gap-2.5">
+                  <CheckCircle2 size={16} className="shrink-0 text-emerald-700" />
+                  <div>
+                    <p className="font-semibold text-on-surface">
+                      Payment confirmed &amp; locked
+                    </p>
+                    <p className="text-on-surface-variant">
+                      Transaction code:{" "}
+                      <span className="font-mono font-semibold text-primary">
+                        {selected.mpesaReceiptNumber ||
+                          selected.paymentReference ||
+                          "Verified"}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+                <Pill tone="forest">Paid</Pill>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-outline-variant/60 bg-surface-container-low/70 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck size={16} className="text-primary" />
+                    <p className="text-xs font-semibold text-on-surface">
+                      Verify Payment with M-Pesa Transaction Code
+                    </p>
+                  </div>
+                  <Pill tone={statusTone[selected.status]}>{selected.status}</Pill>
+                </div>
+                <p className="text-xs text-on-surface-variant">
+                  Payment status cannot be changed manually without verifying the
+                  customer&apos;s M-Pesa transaction code.
+                </p>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <Input
+                    type="text"
+                    value={txCodeInput}
+                    disabled={updating}
+                    onChange={(e) => {
+                      setTxCodeInput(e.target.value);
+                      if (txError) setTxError(null);
+                    }}
+                    placeholder="e.g. SJL8K4P9QW"
+                    className="font-mono uppercase sm:flex-1"
+                  />
+                  <Button
+                    type="button"
+                    variant="primary"
+                    disabled={updating || !txCodeInput.trim()}
+                    onClick={() => verifyPaymentWithCode(selected.id)}
+                    className="shrink-0 cursor-pointer"
+                  >
+                    {updating ? "Verifying…" : "Verify & Mark Paid"}
+                  </Button>
+                </div>
+                {txError ? (
+                  <p className="text-xs font-medium text-secondary">{txError}</p>
+                ) : null}
+                {selected.status === "pending" ? (
+                  <div className="flex justify-end pt-1">
+                    <button
+                      type="button"
+                      disabled={updating}
+                      onClick={() =>
+                        setPendingStatusChange({
+                          id: selected.id,
+                          reference: selected.reference,
+                          nextStatus: "cancelled",
+                        })
+                      }
+                      className="cursor-pointer text-xs font-semibold text-secondary hover:underline disabled:opacity-50"
+                    >
+                      Cancel unpaid order
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            )}
 
             {/* Customer Details */}
             <div className="grid gap-3 rounded-lg border border-outline-variant/60 bg-surface-container-low p-4 text-body-sm sm:grid-cols-2">

@@ -501,7 +501,7 @@ export async function generateReceiptPdf(order: AdminOrder): Promise<Uint8Array>
     color: colPrimary,
   });
 
-  // --- 5. FOOTER NOTE & PARTNER LOGOS (JKUAT & JHUB) ---
+  // --- 5. FOOTER PARTNER LOGOS (JKUAT & JHUB) ---
   const footerLineY = cardY + 56;
   page.drawLine({
     start: { x: contentX, y: footerLineY },
@@ -510,24 +510,6 @@ export async function generateReceiptPdf(order: AdminOrder): Promise<Uint8Array>
     color: colBorder,
     opacity: 0.7,
   });
-
-  const footerNote = safePdfText(
-    order.email
-      ? `Confirmation sent to ${order.phone} and ${order.email}.`
-      : `Confirmation sent to ${order.phone}.`,
-  );
-  const noteLines = wrapText(footerNote, fontRegular, 8.5, contentW * 0.62);
-  let noteY = footerLineY - 18;
-  for (const ln of noteLines) {
-    page.drawText(ln, {
-      x: contentX,
-      y: noteY,
-      size: 8.5,
-      font: fontRegular,
-      color: colOutline,
-    });
-    noteY -= 12;
-  }
 
   // Embed JKUAT & JHUB Africa logos on the bottom right
   const [jkuatBytes, jhubBytes] = await Promise.all([

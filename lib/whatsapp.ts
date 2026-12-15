@@ -1,14 +1,16 @@
 /**
- * Automatic WhatsApp Order Confirmation & Receipt Dispatcher (Meta WhatsApp Cloud API).
+ * Automatic WhatsApp Order Confirmation & PDF Receipt Dispatcher (Meta WhatsApp Cloud API).
  *
  * Configure WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID in .env.local.
  * - Sends an automatic payment confirmation message on payment completion.
+ * - Generates the official SmartMushroom PDF receipt via `generateReceiptPdf(order)` and
+ *   uploads it directly to Meta's WhatsApp Media API so the exact branded PDF document
+ *   is delivered inside WhatsApp (works both locally on localhost and in production).
  * - Supports approved Utility Templates (via WHATSAPP_TEMPLATE_NAME) for cold outreach
  *   outside the 24-hour customer-initiated WhatsApp window.
- * - Automatically attaches the generated PDF receipt as a WhatsApp document message
- *   whenever a public HTTPS receipt PDF URL is available.
  */
 import { formatKsh } from "@/lib/format";
+import { generateReceiptPdf } from "@/lib/receipt-pdf";
 import type { AdminOrder } from "./admin/types";
 
 export interface WhatsAppDispatchResult {
@@ -40,7 +42,15 @@ export function formatWhatsAppPhone(rawPhone: string): string | null {
 export function buildOrderReceiptWhatsAppMessage(
   order: Pick<
     AdminOrder,
-    "customerName" | "reference" | "items" | "total" | "mpesaReceiptNumber" | "paymentReference"
+    | "customerName"
+    | "reference"
+    | "items"
+    | "total"
+    | "mpesaReceiptNumber"
+    | "paymentReference"
+    | "pickupOption"
+    | "town"
+    | "county"
   >,
   receiptUrl: string,
 ): string {
@@ -48,15 +58,70 @@ export function buildOrderReceiptWhatsAppMessage(
   const txCode =
     order.mpesaReceiptNumber || order.paymentReference || "Confirmed";
   const itemSummary = order.items
-    .map((item) => `${item.name} x${item.quantity}`)
-    .join(", ");
+    .map((item) => `• ${item.name} × ${item.quantity} (${formatKsh(item.lineTotal)})`)
+    .join("\n");
+  const fulfilment =
+    order.pickupOption === "jkuat"
+      ? "Pickup: JHUB Africa, JKUAT Main Campus, Juja"
+      : `Delivery: ${[order.town, order.county].filter(Boolean).join(", ")}`;
 
   return [
-    `Hi ${firstName}, your SmartMushroom order *${order.reference}* is confirmed!`,
-    `Items: ${itemSummary}`,
-    `Total Paid: ${formatKsh(order.total)} (M-Pesa: ${txCode})`,
-    `View & download your receipt: ${receiptUrl}`,
+    `Hi ${firstName}, thank you for your SmartMushroom order!`,
+    ``,
+    `*Order Confirmed:* ${order.reference}`,
+    `*M-Pesa Code:* ${txCode}`,
+    `*Total Paid:* ${formatKsh(order.total)}`,
+    fulfilment,
+    ``,
+    `*Items:*`,
+    itemSummary,
+    ``,
+    `Your official PDF receipt is attached below. You can also view it online here: ${receiptUrl}`,
   ].join("\n");
+}
+
+function describeFetchError(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  const cause = (err as Error & { cause?: unknown }).cause;
+  if (cause instanceof Error) {
+    const code = (cause as Error & { code?: string }).code;
+    return code ? `${err.message} (${code}: ${cause.message})` : `${err.message} (${cause.message})`;
+  }
+  if (cause && typeof cause === "object" && "code" in cause) {
+    return `${err.message} (${String((cause as { code?: unknown }).code)})`;
+  }
+  return err.message;
+}
+
+async function fetchWithRetry(
+  url: string,
+  init: RequestInit,
+  attempts = 3,
+): Promise<Response> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20_000);
+    try {
+      const response = await fetch(url, {
+        ...init,
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+      if (response.status >= 500 && attempt < attempts) {
+        await new Promise((r) => setTimeout(r, 700 * attempt));
+        continue;
+      }
+      return response;
+    } catch (err) {
+      clearTimeout(timeout);
+      lastError = err;
+      if (attempt < attempts) {
+        await new Promise((r) => setTimeout(r, 700 * attempt));
+      }
+    }
+  }
+  throw lastError;
 }
 
 async function postWhatsAppGraphMessage(
@@ -69,7 +134,7 @@ async function postWhatsAppGraphMessage(
   status?: string;
   error?: string;
 }> {
-  const response = await fetch(endpoint, {
+  const response = await fetchWithRetry(endpoint, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -100,6 +165,50 @@ async function postWhatsAppGraphMessage(
   };
 }
 
+/**
+ * Uploads a generated PDF receipt directly to Meta's WhatsApp Media API.
+ * Works from localhost AND production without requiring Meta to fetch a public URL.
+ */
+async function uploadWhatsAppPdfMedia(params: {
+  apiVersion: string;
+  phoneNumberId: string;
+  accessToken: string;
+  pdfBytes: Uint8Array;
+  filename: string;
+}): Promise<{ id?: string; error?: string }> {
+  const mediaEndpoint = `https://graph.facebook.com/${params.apiVersion}/${params.phoneNumberId}/media`;
+  const form = new FormData();
+  form.append("messaging_product", "whatsapp");
+  form.append("type", "application/pdf");
+  const blob = new Blob([Buffer.from(params.pdfBytes)], {
+    type: "application/pdf",
+  });
+  form.append("file", blob, params.filename);
+
+  const response = await fetchWithRetry(mediaEndpoint, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${params.accessToken}`,
+    },
+    body: form,
+  });
+
+  const data = (await response.json().catch(() => null)) as {
+    id?: string;
+    error?: { message?: string };
+  } | null;
+
+  if (!response.ok || !data?.id) {
+    return {
+      error:
+        data?.error?.message ||
+        `WhatsApp Media upload returned HTTP ${response.status}`,
+    };
+  }
+
+  return { id: data.id };
+}
+
 export async function sendWhatsAppReceipt(params: {
   to: string;
   order: AdminOrder;
@@ -116,9 +225,11 @@ export async function sendWhatsAppReceipt(params: {
 
   const accessToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
-  const apiVersion = (process.env.WHATSAPP_API_VERSION || "v21.0").trim();
+  const apiVersion = (process.env.WHATSAPP_API_VERSION || "v25.0").trim();
   const templateName = process.env.WHATSAPP_TEMPLATE_NAME?.trim();
   const templateLang = (process.env.WHATSAPP_TEMPLATE_LANG || "en_US").trim();
+  const templateHasDocHeader =
+    process.env.WHATSAPP_TEMPLATE_HAS_DOCUMENT_HEADER === "true";
 
   const messageText = buildOrderReceiptWhatsAppMessage(
     params.order,
@@ -138,10 +249,39 @@ export async function sendWhatsAppReceipt(params: {
   }
 
   const endpoint = `https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`;
+  const pdfFilename = `SmartMushroom-Receipt-${params.order.reference}.pdf`;
 
   try {
-    // 1. Send confirmation message (approved Utility Template if configured, otherwise text message)
+    // Generate and upload the official SmartMushroom PDF receipt directly to Meta Media API
+    let uploadedMediaId: string | undefined;
+    try {
+      const pdfBytes = await generateReceiptPdf(params.order);
+      const uploadResult = await uploadWhatsAppPdfMedia({
+        apiVersion,
+        phoneNumberId,
+        accessToken,
+        pdfBytes,
+        filename: pdfFilename,
+      });
+      if (uploadResult.id) {
+        uploadedMediaId = uploadResult.id;
+      } else {
+        console.warn(
+          `[WhatsApp] PDF media upload warning for ${params.order.reference}:`,
+          uploadResult.error,
+        );
+      }
+    } catch (pdfErr) {
+      console.warn(
+        `[WhatsApp] Could not generate/upload PDF receipt for ${params.order.reference}:`,
+        describeFetchError(pdfErr),
+      );
+    }
+
+    // 1. Send confirmation message (approved Utility Template if configured, otherwise formatted text)
     let primaryPayload: Record<string, unknown>;
+    let pdfSentInsideTemplate = false;
+
     if (templateName) {
       const firstName = params.order.customerName.split(" ")[0] || "Customer";
       const txCode =
@@ -152,6 +292,39 @@ export async function sendWhatsAppReceipt(params: {
         .map((item) => `${item.name} x${item.quantity}`)
         .join(", ");
 
+      const components: Array<Record<string, unknown>> = [];
+
+      if (templateHasDocHeader && (uploadedMediaId || params.pdfUrl)) {
+        components.push({
+          type: "header",
+          parameters: [
+            {
+              type: "document",
+              document: uploadedMediaId
+                ? { id: uploadedMediaId, filename: pdfFilename }
+                : { link: params.pdfUrl, filename: pdfFilename },
+            },
+          ],
+        });
+        pdfSentInsideTemplate = true;
+      }
+
+      if (templateName !== "hello_world") {
+        components.push({
+          type: "body",
+          parameters: [
+            { type: "text", text: firstName },
+            { type: "text", text: params.order.reference },
+            { type: "text", text: itemSummary },
+            {
+              type: "text",
+              text: `${formatKsh(params.order.total)} (M-Pesa: ${txCode})`,
+            },
+            { type: "text", text: params.receiptUrl },
+          ],
+        });
+      }
+
       primaryPayload = {
         messaging_product: "whatsapp",
         recipient_type: "individual",
@@ -160,25 +333,7 @@ export async function sendWhatsAppReceipt(params: {
         template: {
           name: templateName,
           language: { code: templateLang },
-          ...(templateName !== "hello_world"
-            ? {
-                components: [
-                  {
-                    type: "body",
-                    parameters: [
-                      { type: "text", text: firstName },
-                      { type: "text", text: params.order.reference },
-                      { type: "text", text: itemSummary },
-                      {
-                        type: "text",
-                        text: `${formatKsh(params.order.total)} (M-Pesa: ${txCode})`,
-                      },
-                      { type: "text", text: params.receiptUrl },
-                    ],
-                  },
-                ],
-              }
-            : {}),
+          ...(components.length > 0 ? { components } : {}),
         },
       };
     } else {
@@ -207,21 +362,33 @@ export async function sendWhatsAppReceipt(params: {
       };
     }
 
-    // 2. Automatically send the official PDF receipt document when a public HTTPS PDF URL is available
-    let documentSent = false;
-    let documentMessageId: string | undefined;
-    if (params.pdfUrl) {
+    // 2. Send the official SmartMushroom PDF receipt document if not already attached in template header
+    let documentSent = pdfSentInsideTemplate;
+    let documentMessageId: string | undefined = pdfSentInsideTemplate
+      ? primaryResult.messageId
+      : undefined;
+
+    if (!pdfSentInsideTemplate && (uploadedMediaId || params.pdfUrl)) {
+      const documentPayload = uploadedMediaId
+        ? {
+            id: uploadedMediaId,
+            filename: pdfFilename,
+            caption: `Official SmartMushroom Payment Receipt (${params.order.reference})`,
+          }
+        : {
+            link: params.pdfUrl,
+            filename: pdfFilename,
+            caption: `Official SmartMushroom Payment Receipt (${params.order.reference})`,
+          };
+
       const docResult = await postWhatsAppGraphMessage(endpoint, accessToken, {
         messaging_product: "whatsapp",
         recipient_type: "individual",
         to: recipient,
         type: "document",
-        document: {
-          link: params.pdfUrl,
-          filename: `SmartMushroom-Receipt-${params.order.reference}.pdf`,
-          caption: `Official SmartMushroom Receipt (${params.order.reference})`,
-        },
+        document: documentPayload,
       });
+
       if (docResult.ok) {
         documentSent = true;
         documentMessageId = docResult.messageId;
@@ -243,7 +410,7 @@ export async function sendWhatsAppReceipt(params: {
   } catch (err) {
     return {
       sent: false,
-      error: (err as Error)?.message || "WhatsApp Cloud API network error",
+      error: describeFetchError(err) || "WhatsApp Cloud API network error",
     };
   }
 }

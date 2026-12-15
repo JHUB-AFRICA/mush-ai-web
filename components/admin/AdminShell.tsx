@@ -706,24 +706,17 @@ export default function AdminShell({
                                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                                   {notification.category === "order" ? (
                                     <>
-                                      <button
-                                        type="button"
-                                        disabled={isBusy}
-                                        onClick={() =>
-                                          void handleOrderNotificationAction(
-                                            notification,
-                                            "paid",
-                                          )
-                                        }
-                                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-[11px] font-semibold text-on-primary transition-colors hover:bg-primary-container disabled:opacity-50"
+                                      <Link
+                                        href={notification.href}
+                                        onClick={() => {
+                                          markAsRead(notification.id);
+                                          setNotificationsOpen(false);
+                                        }}
+                                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-[11px] font-semibold text-on-primary transition-colors hover:bg-primary-container"
                                       >
-                                        {isBusy ? (
-                                          <Loader2 size={11} className="animate-spin" />
-                                        ) : (
-                                          <Check size={11} />
-                                        )}
-                                        {isBusy ? "Updating…" : "Mark Paid"}
-                                      </button>
+                                        <Check size={11} />
+                                        Verify Payment
+                                      </Link>
                                       <button
                                         type="button"
                                         disabled={isBusy}
