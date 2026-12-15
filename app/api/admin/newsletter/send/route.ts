@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/admin/api";
 import { getAdminSession } from "@/lib/admin/auth";
 import { mutateStore, readStore } from "@/lib/admin/store";
 import type { AdminNewsletterCampaign } from "@/lib/admin/types";
+import { isSmtpConfigured, sendMail } from "@/lib/mailer";
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
 
@@ -359,21 +360,22 @@ export async function POST(request: Request): Promise<Response> {
       });
     }
 
-    const apiKey = process.env.RESEND_API_KEY?.trim();
+    const smtpReady = isSmtpConfigured();
     const from =
-      process.env.RESEND_FROM_EMAIL?.trim() ||
       process.env.EMAIL_FROM?.trim() ||
-      `${store.settings.storeName} <orders@smartmushroom.co.ke>`;
+      (process.env.SMTP_USER?.trim()
+        ? `${store.settings.storeName} <${process.env.SMTP_USER.trim()}>`
+        : `${store.settings.storeName} <orders@smartmushroom.co.ke>`);
 
     let deliveredCount = 0;
     let failedCount = 0;
     let emailSkipped = false;
     let lastProviderError: string | undefined;
 
-    if (!apiKey) {
+    if (!smtpReady) {
       emailSkipped = true;
       console.info(
-        `[Newsletter] RESEND_API_KEY not configured. Logged campaign "${subject}" for ${recipients.length} recipient(s).`,
+        `[Newsletter] SMTP_USER / SMTP_PASS not configured. Logged campaign "${subject}" for ${recipients.length} recipient(s).`,
       );
     } else {
       const CONCURRENCY = 5;
@@ -381,42 +383,29 @@ export async function POST(request: Request): Promise<Response> {
         const batch = recipients.slice(i, i + CONCURRENCY);
         const results = await Promise.all(
           batch.map(async (recipient) => {
-            try {
-              const payload: Record<string, unknown> = {
-                from,
-                to: [recipient],
-                reply_to: store.settings.supportEmail,
-                subject,
-                html,
-                text: plainText,
-              };
-              if (attachment) {
-                payload.attachments = [attachment];
-              }
-
-              const res = await fetch("https://api.resend.com/emails", {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  Authorization: `Bearer ${apiKey}`,
-                },
-                body: JSON.stringify(payload),
-              });
-
-              if (!res.ok) {
-                const errBody = (await res.json().catch(() => null)) as {
-                  message?: string;
-                } | null;
-                lastProviderError =
-                  errBody?.message || `Email provider returned HTTP ${res.status}`;
-                return false;
-              }
-              return true;
-            } catch (err) {
-              lastProviderError =
-                err instanceof Error ? err.message : "Network error sending email";
+            const result = await sendMail({
+              from,
+              to: recipient,
+              replyTo: store.settings.supportEmail,
+              subject,
+              html,
+              text: plainText,
+              attachments: attachment
+                ? [
+                    {
+                      filename: attachment.filename,
+                      content: attachment.content,
+                      encoding: "base64",
+                      contentType: "application/pdf",
+                    },
+                  ]
+                : undefined,
+            });
+            if (!result.sent) {
+              lastProviderError = result.error || "SMTP delivery failed";
               return false;
             }
+            return true;
           }),
         );
 
@@ -430,7 +419,7 @@ export async function POST(request: Request): Promise<Response> {
         return fail(
           lastProviderError
             ? `Newsletter could not be delivered: ${lastProviderError}`
-            : "Newsletter could not be delivered by the email provider.",
+            : "Newsletter could not be delivered by the SMTP server.",
           502,
         );
       }
