@@ -9,9 +9,13 @@
  * - Supports approved Utility Templates (via WHATSAPP_TEMPLATE_NAME) for cold outreach
  *   outside the 24-hour customer-initiated WhatsApp window.
  */
+import dns from "node:dns";
 import { formatKsh } from "@/lib/format";
 import { generateReceiptPdf } from "@/lib/receipt-pdf";
 import type { AdminOrder } from "./admin/types";
+
+// Prefer IPv4 so Meta Graph API calls don't stall on unreachable IPv6 routes.
+dns.setDefaultResultOrder("ipv4first");
 
 export interface WhatsAppDispatchResult {
   sent: boolean;
@@ -101,7 +105,7 @@ async function fetchWithRetry(
   let lastError: unknown;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20_000);
+    const timeout = setTimeout(() => controller.abort(), 30_000);
     try {
       const response = await fetch(url, {
         ...init,

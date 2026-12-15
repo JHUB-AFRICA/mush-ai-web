@@ -1,5 +1,6 @@
 import { formatKsh } from "@/lib/format";
 import type { AdminOrder } from "@/lib/admin/types";
+import { isSmtpConfigured, sendMail } from "./mailer";
 import { generateReceiptPdf } from "./receipt-pdf";
 
 export interface EmailDispatchResult {
@@ -178,13 +179,8 @@ export async function sendOrderReceiptEmail(
   order: AdminOrder,
   options: { receiptUrl: string; downloadUrl: string },
 ): Promise<EmailDispatchResult> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from =
-    process.env.EMAIL_FROM?.trim() ||
-    "SmartMushroom <orders@smartmushroom.co.ke>";
-
-  if (!order.email) {
-    return { sent: false, error: "Order has no customer email address" };
+  if (!order.email || !order.email.includes("@")) {
+    return { sent: false, skipped: true, error: "Order has no customer email address" };
   }
 
   const html = buildReceiptHtml(order, options);
@@ -210,66 +206,36 @@ export async function sendOrderReceiptEmail(
     `SmartMushroom Kenya · Juja · 0116900601`,
   ].join("\n");
 
-  if (!apiKey) {
+  if (!isSmtpConfigured()) {
     console.info(
-      `[Receipt Email] RESEND_API_KEY not configured. Would send receipt email for ${order.reference} to ${order.email}.`,
+      `[Receipt Email] SMTP_USER / SMTP_PASS not configured. Would send receipt email for ${order.reference} to ${order.email}.`,
     );
     return { sent: false, skipped: true };
   }
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 12000);
-
-  let pdfAttachment: { filename: string; content: string } | null = null;
+  let pdfAttachment:
+    | { filename: string; content: Buffer; contentType: string }
+    | null = null;
   try {
     const pdfBytes = await generateReceiptPdf(order);
     const safeRef = order.reference.replace(/[^a-zA-Z0-9-_]/g, "");
     pdfAttachment = {
       filename: `SmartMushroom-Receipt-${safeRef || order.id}.pdf`,
-      content: Buffer.from(pdfBytes).toString("base64"),
+      content: Buffer.from(pdfBytes),
+      contentType: "application/pdf",
     };
   } catch (pdfErr) {
-    console.warn("[Receipt Email] Could not generate PDF attachment:", (pdfErr as Error)?.message);
+    console.warn(
+      "[Receipt Email] Could not generate PDF attachment:",
+      (pdfErr as Error)?.message,
+    );
   }
 
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        from,
-        to: [order.email],
-        subject: `SmartMushroom Receipt — Order ${order.reference}`,
-        html,
-        text,
-        ...(pdfAttachment ? { attachments: [pdfAttachment] } : {}),
-      }),
-      signal: controller.signal,
-      cache: "no-store",
-    });
-
-    const data = (await res.json().catch(() => null)) as {
-      id?: string;
-      message?: string;
-    } | null;
-
-    if (!res.ok) {
-      return {
-        sent: false,
-        error: data?.message || `Email provider returned HTTP ${res.status}`,
-      };
-    }
-
-    return { sent: true, id: data?.id };
-  } catch (err) {
-    return {
-      sent: false,
-      error: err instanceof Error ? err.message : "Failed to dispatch email",
-    };
-  } finally {
-    clearTimeout(timeoutId);
-  }
+  return sendMail({
+    to: order.email,
+    subject: `SmartMushroom Receipt — Order ${order.reference}`,
+    html,
+    text,
+    attachments: pdfAttachment ? [pdfAttachment] : undefined,
+  });
 }

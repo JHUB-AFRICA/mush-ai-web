@@ -372,14 +372,15 @@ export async function GET(request: Request): Promise<Response> {
           }
 
           if (finalOrder) {
-            try {
-              await dispatchOrderConfirmation(finalOrder, requestOrigin);
-            } catch (notifyErr) {
-              console.warn(
-                "[payments] Confirmation dispatch error:",
-                (notifyErr as Error)?.message,
-              );
-            }
+            // Dispatch WhatsApp + Email receipt in the background so checkout redirects instantly
+            void dispatchOrderConfirmation(finalOrder, requestOrigin).catch(
+              (notifyErr) => {
+                console.warn(
+                  "[payments] Confirmation dispatch error:",
+                  (notifyErr as Error)?.message,
+                );
+              },
+            );
           }
 
           const receiptCode =

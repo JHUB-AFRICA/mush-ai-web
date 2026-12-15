@@ -648,7 +648,7 @@ export default function NewsletterView({ data }: { data: AdminView }) {
       if (resBody?.emailSkipped) {
         toast.warning(
           "Newsletter saved to sent history",
-          "Set RESEND_API_KEY in .env.local to deliver newsletters live to subscriber inboxes.",
+          "Configure SMTP_USER and SMTP_PASS in .env.local to deliver newsletters live to subscriber inboxes.",
         );
       } else if (audience === "test") {
         toast.success(`Test newsletter sent to ${testEmail.trim()}.`);

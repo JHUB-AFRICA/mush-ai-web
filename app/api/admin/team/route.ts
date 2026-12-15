@@ -4,6 +4,7 @@ import { requireOwnerAdmin } from "@/lib/admin/api";
 import { hashPassword } from "@/lib/admin/password";
 import { mutateStore } from "@/lib/admin/store";
 import { resolvePublicAppUrl } from "@/lib/order-notifications";
+import { isSmtpConfigured, sendMail } from "@/lib/mailer";
 import type { InvitedAdmin } from "@/lib/admin/types";
 
 function generateTempPassword(): string {
@@ -18,14 +19,9 @@ async function sendAdminInviteEmail(params: {
   temporaryPassword: string;
   loginUrl: string;
 }): Promise<{ sent: boolean; skipped?: boolean; error?: string }> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from =
-    process.env.EMAIL_FROM?.trim() ||
-    "SmartMushroom <orders@smartmushroom.co.ke>";
-
-  if (!apiKey) {
+  if (!isSmtpConfigured()) {
     console.info(
-      `[Admin Invite] RESEND_API_KEY not configured. Invite created for ${params.to} (temp password: ${params.temporaryPassword}).`,
+      `[Admin Invite] SMTP_USER / SMTP_PASS not configured. Invite created for ${params.to} (temp password: ${params.temporaryPassword}).`,
     );
     return { sent: false, skipped: true };
   }
@@ -53,37 +49,12 @@ async function sendAdminInviteEmail(params: {
     </div>
   `;
 
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        from,
-        to: [params.to],
-        subject: "You've been invited to the SmartMushroom Admin Console",
-        html,
-        text: `${greeting}\n\n${params.invitedBy} invited you to the SmartMushroom Admin Console.\n\nLogin: ${params.loginUrl}\nEmail: ${params.to}\nTemporary Password: ${params.temporaryPassword}\n\nPlease change your password in Settings after signing in.`,
-      }),
-    });
-    if (!res.ok) {
-      const data = (await res.json().catch(() => null)) as {
-        message?: string;
-      } | null;
-      return {
-        sent: false,
-        error: data?.message || `Email provider returned HTTP ${res.status}`,
-      };
-    }
-    return { sent: true };
-  } catch (err) {
-    return {
-      sent: false,
-      error: err instanceof Error ? err.message : "Failed to send invite email",
-    };
-  }
+  return sendMail({
+    to: params.to,
+    subject: "You've been invited to the SmartMushroom Admin Console",
+    html,
+    text: `${greeting}\n\n${params.invitedBy} invited you to the SmartMushroom Admin Console.\n\nLogin: ${params.loginUrl}\nEmail: ${params.to}\nTemporary Password: ${params.temporaryPassword}\n\nPlease change your password in Settings after signing in.`,
+  });
 }
 
 /**
