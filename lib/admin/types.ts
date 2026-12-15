@@ -1,4 +1,5 @@
 export type OrderStatus = "pending" | "paid" | "failed" | "cancelled";
+export type OrderFulfilmentStatus = "not_picked_up" | "picked_up";
 export type ProductStatus = "active" | "draft";
 export type MessageStatus = "unread" | "read" | "archived";
 export type SubscriberStatus = "active" | "unsubscribed";
@@ -18,6 +19,8 @@ export type AdminOrder = {
   email: string;
   phone: string;
   status: OrderStatus;
+  fulfilmentStatus?: OrderFulfilmentStatus;
+  pickedUpAt?: string | null;
   pickupOption: "jkuat" | "delivery";
   county: string;
   town: string;

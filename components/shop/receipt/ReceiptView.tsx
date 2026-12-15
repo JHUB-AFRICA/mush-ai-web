@@ -2,13 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, Download, ExternalLink, MapPin } from "lucide-react";
+import { ArrowLeft, Download, MapPin } from "lucide-react";
 import { formatKsh } from "@/lib/format";
 import { CONTACT_INFO } from "@/lib/site";
 import type { AdminOrder } from "@/lib/admin/types";
 
 const JHUB_MAPS_EMBED_URL =
-  "https://maps.google.com/maps?q=JHUB+Africa,+JKUAT,+Juja,+Kenya&z=16&output=embed";
+  "https://maps.google.com/maps?q=-1.0912,37.0117+(JHUB+Africa,+JKUAT+Main+Campus,+Juja)&z=16&output=embed";
 
 function formatEatTimestamp(iso: string): string {
   try {
@@ -154,54 +154,42 @@ export default function ReceiptView({ order }: { order: AdminOrder }) {
 
             <dl className="space-y-2.5 text-xs sm:text-right">
               <div className="flex justify-between gap-4 sm:justify-end">
-                <dt className="text-outline">M-Pesa Code</dt>
-                <dd className="font-mono text-sm font-bold text-primary">
+                <dt className="shrink-0 whitespace-nowrap text-outline">M-Pesa Code</dt>
+                <dd className="break-all font-mono text-sm font-bold text-primary">
                   {transactionCode}
                 </dd>
               </div>
               <div className="flex justify-between gap-4 sm:justify-end">
-                <dt className="text-outline">Date &amp; Time</dt>
+                <dt className="shrink-0 whitespace-nowrap text-outline">Date &amp; Time</dt>
                 <dd className="font-medium text-on-surface">
                   {paymentTimestamp}
                 </dd>
               </div>
               <div className="flex justify-between gap-4 sm:justify-end">
-                <dt className="text-outline">Method</dt>
+                <dt className="shrink-0 whitespace-nowrap text-outline">Method</dt>
                 <dd className="font-medium text-on-surface">M-Pesa</dd>
               </div>
             </dl>
           </div>
 
-          {/* JHUB Location Mini-Map & Direct Google Maps Link */}
+          {/* JHUB Location Mini-Map */}
           <div className="border-b border-dashed border-outline-variant/80 py-6">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-start gap-2">
-                <MapPin
-                  size={15}
-                  className="mt-0.5 shrink-0 text-primary"
-                  aria-hidden="true"
-                />
-                <div>
-                  <p className="text-label-sm font-bold uppercase tracking-wider text-outline">
-                    {order.pickupOption === "jkuat"
-                      ? "Pickup Location"
-                      : "SmartMushroom Hub Location"}
-                  </p>
-                  <p className="mt-0.5 text-xs font-medium text-on-surface">
-                    {CONTACT_INFO.locationLabel}
-                  </p>
-                </div>
+            <div className="flex items-start gap-2">
+              <MapPin
+                size={15}
+                className="mt-0.5 shrink-0 text-primary"
+                aria-hidden="true"
+              />
+              <div>
+                <p className="text-label-sm font-bold uppercase tracking-wider text-outline">
+                  {order.pickupOption === "jkuat"
+                    ? "Pickup Location"
+                    : "SmartMushroom Hub Location"}
+                </p>
+                <p className="mt-0.5 text-xs font-medium text-on-surface">
+                  {CONTACT_INFO.locationLabel}
+                </p>
               </div>
-
-              <a
-                href={CONTACT_INFO.locationMapHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-primary/25 bg-primary/5 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-on-primary"
-              >
-                <span>Open JHUB in Google Maps</span>
-                <ExternalLink size={12} aria-hidden="true" />
-              </a>
             </div>
 
             <div className="mt-3 overflow-hidden rounded-xl border border-outline-variant/60 bg-surface-container-low print:hidden">
@@ -267,22 +255,8 @@ export default function ReceiptView({ order }: { order: AdminOrder }) {
             </div>
           </div>
 
-          {/* Quiet Human Footer Note & Partner Lockup */}
-          <div className="flex flex-col items-start justify-between gap-4 border-t border-outline-variant/45 pt-6 text-xs text-outline sm:flex-row sm:items-center">
-            <p className="leading-relaxed">
-              WhatsApp receipt confirmation for{" "}
-              <span className="font-medium text-on-surface">{order.phone}</span>
-              {order.email ? (
-                <>
-                  {" "}
-                  and email{" "}
-                  <span className="font-medium text-on-surface">
-                    {order.email}
-                  </span>
-                </>
-              ) : null}
-              .
-            </p>
+          {/* Partner Lockup */}
+          <div className="flex items-center justify-end border-t border-outline-variant/45 pt-6">
             <div className="flex shrink-0 items-center gap-3 opacity-85">
               <Image
                 src="/partners/jkuat.png"
