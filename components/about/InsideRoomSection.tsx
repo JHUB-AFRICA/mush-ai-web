@@ -6,17 +6,17 @@ const PARTS = [
   {
     title: "Pumice walls",
     text: "Insulate the room and soften outside heat and dryness.",
-    image: "/images/shop/pumice-grow-kit.jpg",
+    image: "/images/about/pumicewall.png",
     imageAlt: "Modular volcanic pumice grow room walls with corrugated roof",
   },
   {
     title: "Stacked shelves",
     text: "Growing levels use height instead of land, so no arable land is needed.",
-    image: "/images/farm-structure/grow-room.jpg",
+    image: "/images/about/stacked-shelves.jpg",
     imageAlt: "Multi-tier stacked mushroom growing shelves inside a grow room",
   },
   {
-    title: "Substrate beds",
+    title: "Substrate Crates",
     text: "Bagasse, wheat straw or coffee husks that the mushrooms grow in.",
     image: "/images/about/mushrooms-brown.jpg",
     imageAlt: "Organic mushroom substrate beds fruiting fresh mushrooms",
@@ -24,13 +24,13 @@ const PARTS = [
   {
     title: "Smart sensors",
     text: "Read temperature, humidity and CO₂ on every grow unit.",
-    image: "/images/farm-structure/pumice-wall-sensor.jpg",
+    image: "/images/about/sensor-kit.png",
     imageAlt: "Climate sensor probe mounted directly onto a pumice grow wall",
   },
   {
     title: "Roof vents",
     text: "Let stale air out and fresh air in to keep CO₂ down.",
-    image: "/images/about/pumice-rear.jpg",
+    image: "/images/about/roof-vents.png",
     imageAlt: "Gable roof ventilation louvers at the top of a pumice grow house",
   },
 ];
@@ -49,14 +49,12 @@ export default function InsideRoomSection() {
           {PARTS.map((p, index) => (
             <li
               key={p.title}
-              className={`group flex flex-col overflow-hidden rounded-2xl border border-surface-container-high/80 bg-surface-container-lowest shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-md ${
-                index < 3 ? "lg:col-span-2" : "lg:col-span-3"
-              }`}
+              className={`group flex flex-col overflow-hidden rounded-2xl border border-surface-container-high/80 bg-surface-container-lowest shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-md ${index < 3 ? "lg:col-span-2" : "lg:col-span-3"
+                }`}
             >
               <div
-                className={`relative w-full overflow-hidden bg-surface-container ${
-                  index < 3 ? "aspect-[16/10]" : "aspect-[16/9]"
-                }`}
+                className={`relative w-full overflow-hidden bg-surface-container ${index < 3 ? "aspect-[16/10]" : "aspect-[16/9]"
+                  }`}
               >
                 <Image
                   src={p.image}

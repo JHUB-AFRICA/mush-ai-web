@@ -592,7 +592,7 @@ const baseProducts: Omit<Product, "rating" | "reviews">[] = [
     unit: "Complete Kit",
     price: 42000,
     cta: "Add to Cart",
-    image: "/images/shop/iot-sensor-kit.jpg",
+    image: "/images/about/sensor-kit.png",
     imageAlt: "Solar-powered IoT hub mounted above mushroom racks",
   },
   {
