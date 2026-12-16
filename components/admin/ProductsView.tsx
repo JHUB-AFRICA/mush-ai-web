@@ -61,7 +61,7 @@ const SHOP_GALLERY_IMAGES = [
   { label: "Fresh Button Mushrooms", value: "/images/shop/fresh-mushrooms.jpg" },
   { label: "Fresh Mushroom Punnets", value: "/images/shop/punnets.jpeg" },
   { label: "Substrate & Compost", value: "/images/shop/substrate-blocks.jpg" },
-  { label: "IoT Sensor Kit", value: "/images/shop/iot-sensor-kit.jpg" },
+  { label: "IoT Sensor Kit", value: "/images/about/sensor-kit.png" },
   { label: "MushWine", value: "/images/shop/mushwine.jpeg" },
   { label: "Colonized Spawn", value: "/images/shop/spawn-colonized.jpg" },
   { label: "Agronomy Masterclass", value: "/images/shop/masterclass.jpg" },
