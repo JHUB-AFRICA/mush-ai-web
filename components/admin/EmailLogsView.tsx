@@ -358,7 +358,7 @@ export default function EmailLogsView({
           ))}
         </div>
       )}
-      {viewMode === "grid" && serverPagination ? (
+      {viewMode === "grid" && serverPagination && serverPagination.totalPages > 1 ? (
         <div className="mt-4 overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest">
           <Pagination
             page={serverPagination.page}

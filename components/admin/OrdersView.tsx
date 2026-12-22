@@ -588,15 +588,17 @@ export default function OrdersView({
               </div>
             ))}
           </div>
-          <div className="mt-4 overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest">
-            <Pagination
-              page={safePage}
-              pageSize={serverPagination?.pageSize ?? ORDERS_PAGE_SIZE}
-              totalItems={serverPagination?.totalItems ?? orders.length}
-              onPageChange={(next) => (serverPagination ? goToPage(next) : setPage(next))}
-              itemLabel="orders"
-            />
-          </div>
+          {totalPages > 1 ? (
+            <div className="mt-4 overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest">
+              <Pagination
+                page={safePage}
+                pageSize={serverPagination?.pageSize ?? ORDERS_PAGE_SIZE}
+                totalItems={serverPagination?.totalItems ?? orders.length}
+                onPageChange={(next) => (serverPagination ? goToPage(next) : setPage(next))}
+                itemLabel="orders"
+              />
+            </div>
+          ) : null}
         </>
       )}
 

@@ -611,15 +611,17 @@ export default function ProductsView({
               );
             })}
           </div>
-          <div className="mt-4 overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest">
-            <Pagination
-              page={safePage}
-              pageSize={serverPagination?.pageSize ?? PRODUCTS_PAGE_SIZE}
-              totalItems={serverPagination?.totalItems ?? products.length}
-              onPageChange={(next) => (serverPagination ? goToPage(next) : setPage(next))}
-              itemLabel="products"
-            />
-          </div>
+          {totalPages > 1 ? (
+            <div className="mt-4 overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest">
+              <Pagination
+                page={safePage}
+                pageSize={serverPagination?.pageSize ?? PRODUCTS_PAGE_SIZE}
+                totalItems={serverPagination?.totalItems ?? products.length}
+                onPageChange={(next) => (serverPagination ? goToPage(next) : setPage(next))}
+                itemLabel="products"
+              />
+            </div>
+          ) : null}
         </>
       )}
 
