@@ -28,11 +28,14 @@ export type AdminToastAction = {
   onClick?: () => void;
 };
 
+export type AdminToastPosition = "top-right" | "bottom-left";
+
 export type AdminToastInput = {
   title: string;
   description?: string;
   tone?: AdminToastTone;
   duration?: number;
+  position?: AdminToastPosition;
   action?: AdminToastAction;
 };
 
@@ -42,6 +45,7 @@ type AdminToastItem = {
   description?: string;
   tone: AdminToastTone;
   duration: number;
+  position: AdminToastPosition;
   action?: AdminToastAction;
 };
 
@@ -137,12 +141,14 @@ function ToastCard({
   const style = TONE_STYLES[item.tone];
   const Icon = style.icon;
 
+  const isBottomLeft = item.position === "bottom-left";
+
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, x: -32, scale: 0.96 }}
+      initial={{ opacity: 0, x: isBottomLeft ? -32 : 32, scale: 0.96 }}
       animate={{ opacity: 1, x: 0, scale: 1 }}
-      exit={{ opacity: 0, x: -28, scale: 0.96 }}
+      exit={{ opacity: 0, x: isBottomLeft ? -28 : 28, scale: 0.96 }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
       role={item.tone === "error" ? "alert" : "status"}
       onMouseEnter={() => setPaused(true)}
@@ -259,6 +265,7 @@ export function AdminToastProvider({
       description: normalized.description,
       tone,
       duration,
+      position: normalized.position ?? "top-right",
       action: normalized.action,
     };
 
@@ -305,6 +312,7 @@ export function AdminToastProvider({
         description: options.description,
         tone: options.tone ?? "warning",
         duration: options.duration ?? 6000,
+        position: "bottom-left",
         action: {
           label: "Undo",
           onClick: () => {
@@ -320,16 +328,33 @@ export function AdminToastProvider({
     [toast, success, error, warning, info, undoable, dismiss, clear],
   );
 
+  const topRightToasts = toasts.filter((t) => t.position !== "bottom-left");
+  const bottomLeftToasts = toasts.filter((t) => t.position === "bottom-left");
+
   return (
     <AdminToastContext.Provider value={value}>
       {children}
+      {/* Standard Notifications (Top-Right) */}
+      <div
+        aria-live="polite"
+        aria-atomic="false"
+        className="pointer-events-none fixed right-4 top-4 z-[150] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2.5 sm:right-6 sm:top-6"
+      >
+        <AnimatePresence initial={false} mode="popLayout">
+          {topRightToasts.map((item) => (
+            <ToastCard key={item.id} item={item} onDismiss={dismiss} />
+          ))}
+        </AnimatePresence>
+      </div>
+
+      {/* Undoable Destructive & Update Notifications (Bottom-Left) */}
       <div
         aria-live="polite"
         aria-atomic="false"
         className="pointer-events-none fixed bottom-4 left-4 z-[150] flex w-[calc(100vw-2rem)] max-w-sm flex-col-reverse gap-2.5 sm:bottom-6 sm:left-6"
       >
         <AnimatePresence initial={false} mode="popLayout">
-          {toasts.map((item) => (
+          {bottomLeftToasts.map((item) => (
             <ToastCard key={item.id} item={item} onDismiss={dismiss} />
           ))}
         </AnimatePresence>

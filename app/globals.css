@@ -199,6 +199,6 @@
 .admin-sticky-table tbody td:first-child {
   background-color: var(--color-surface-container-lowest);
 }
-.admin-sticky-table tbody tr:hover td:first-child {
+.admin-sticky-table tbody tr:hover td {
   background-color: var(--color-surface-container-low);
 }
