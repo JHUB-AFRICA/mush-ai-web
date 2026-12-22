@@ -149,15 +149,17 @@ export default function CustomersView({
         </FilterCard>
       </div>
 
-      {/* Structured Customer Data Table */}
-      <div className="overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest shadow-[0_2px_10px_rgba(5,45,22,0.04)]">
-        {customers.length === 0 ? (
+      {/* Structured Customer Data Table or Floating Grid */}
+      {customers.length === 0 ? (
+        <div className="overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest shadow-[0_2px_10px_rgba(5,45,22,0.04)]">
           <EmptyState
             icon={Users}
             title="No customers found"
             description="Try a different search query."
           />
-        ) : viewMode === "list" ? (
+        </div>
+      ) : viewMode === "list" ? (
+        <div className="overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest shadow-[0_2px_10px_rgba(5,45,22,0.04)]">
           <div className="admin-sticky-table">
             <table className="w-full min-w-[880px] text-left text-body-sm">
               <thead className="border-b border-outline-variant/60 bg-surface-container-low text-label-sm font-semibold uppercase tracking-wider text-outline">
@@ -212,8 +214,17 @@ export default function CustomersView({
               </tbody>
             </table>
           </div>
-        ) : (
-          <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+          <Pagination
+            page={safePage}
+            pageSize={serverPagination?.pageSize ?? CUSTOMERS_PAGE_SIZE}
+            totalItems={serverPagination?.totalItems ?? customers.length}
+            onPageChange={(next) => (serverPagination ? goToPage(next) : setPage(next))}
+            itemLabel="customers"
+          />
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {pagedCustomers.map((customer) => (
               <div
                 key={customer.id}
@@ -226,7 +237,7 @@ export default function CustomersView({
                     setSelectedId(customer.id);
                   }
                 }}
-                className="group cursor-pointer rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-4 transition-all hover:border-primary/40 hover:shadow-sm"
+                className="group cursor-pointer rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-5 transition-all hover:border-primary/40 hover:shadow-[0_6px_22px_rgba(5,45,22,0.07)]"
               >
                 <div className="flex items-center gap-3">
                   <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-container-high text-label-sm font-semibold text-on-surface">
@@ -255,15 +266,17 @@ export default function CustomersView({
               </div>
             ))}
           </div>
-        )}
-        <Pagination
-          page={safePage}
-          pageSize={serverPagination?.pageSize ?? CUSTOMERS_PAGE_SIZE}
-          totalItems={serverPagination?.totalItems ?? customers.length}
-          onPageChange={(next) => (serverPagination ? goToPage(next) : setPage(next))}
-          itemLabel="customers"
-        />
-      </div>
+          <div className="mt-4 overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest">
+            <Pagination
+              page={safePage}
+              pageSize={serverPagination?.pageSize ?? CUSTOMERS_PAGE_SIZE}
+              totalItems={serverPagination?.totalItems ?? customers.length}
+              onPageChange={(next) => (serverPagination ? goToPage(next) : setPage(next))}
+              itemLabel="customers"
+            />
+          </div>
+        </>
+      )}
 
       {/* Customer Modal */}
       <Modal

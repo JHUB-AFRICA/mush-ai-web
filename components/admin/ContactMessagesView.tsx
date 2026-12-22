@@ -218,14 +218,16 @@ export default function ContactMessagesView({
         </div>
       </FilterCard>
 
-      <DataTableContainer className="border border-outline-variant/60">
-        {messages.length === 0 ? (
+      {messages.length === 0 ? (
+        <DataTableContainer className="border border-outline-variant/60">
           <EmptyState
             icon={Inbox}
             title="No contact messages"
             description="Messages submitted through your website contact form will appear here."
           />
-        ) : viewMode === "list" ? (
+        </DataTableContainer>
+      ) : viewMode === "list" ? (
+        <DataTableContainer className="border border-outline-variant/60">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-outline-variant/50 bg-surface-container-low/70 text-[11px] font-semibold uppercase tracking-wider text-outline">
               <tr>
@@ -328,8 +330,17 @@ export default function ContactMessagesView({
               ))}
             </tbody>
           </table>
-        ) : (
-          <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+          <Pagination
+            page={safePage}
+            pageSize={serverPagination?.pageSize ?? PAGE_SIZE}
+            totalItems={serverPagination?.totalItems ?? messages.length}
+            onPageChange={(next) => (serverPagination ? goToPage(next) : setPage(next))}
+            itemLabel="records"
+          />
+        </DataTableContainer>
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {pagedMessages.map((message) => (
               <div
                 key={message.id}
@@ -342,7 +353,7 @@ export default function ContactMessagesView({
                     openMessage(message);
                   }
                 }}
-                className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-4 transition-all hover:border-primary/40 hover:shadow-sm"
+                className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-5 transition-all hover:border-primary/40 hover:shadow-[0_6px_22px_rgba(5,45,22,0.07)]"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
@@ -388,16 +399,17 @@ export default function ContactMessagesView({
               </div>
             ))}
           </div>
-        )}
-
-        <Pagination
-          page={safePage}
-          pageSize={serverPagination?.pageSize ?? PAGE_SIZE}
-          totalItems={serverPagination?.totalItems ?? messages.length}
-          onPageChange={(next) => (serverPagination ? goToPage(next) : setPage(next))}
-          itemLabel="records"
-        />
-      </DataTableContainer>
+          <div className="mt-4 overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest">
+            <Pagination
+              page={safePage}
+              pageSize={serverPagination?.pageSize ?? PAGE_SIZE}
+              totalItems={serverPagination?.totalItems ?? messages.length}
+              onPageChange={(next) => (serverPagination ? goToPage(next) : setPage(next))}
+              itemLabel="records"
+            />
+          </div>
+        </>
+      )}
 
       {/* View Contact Message Modal */}
       <Modal

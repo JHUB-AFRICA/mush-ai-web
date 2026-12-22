@@ -1055,15 +1055,17 @@ export default function NewsletterView({
         </div>
       ) : null}
 
-      {/* Structured Subscribers Table */}
-      <div className="overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest shadow-[0_2px_10px_rgba(5,45,22,0.04)]">
-        {subscribers.length === 0 ? (
+      {/* Structured Subscribers Table or Floating Grid */}
+      {subscribers.length === 0 ? (
+        <div className="overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest shadow-[0_2px_10px_rgba(5,45,22,0.04)]">
           <EmptyState
             icon={Mail}
             title="No subscribers found"
             description="Try a different email or status filter."
           />
-        ) : viewMode === "list" ? (
+        </div>
+      ) : viewMode === "list" ? (
+        <div className="overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest shadow-[0_2px_10px_rgba(5,45,22,0.04)]">
           <div className="admin-sticky-table">
             <table className="w-full min-w-[760px] text-left text-body-sm">
               <thead className="border-b border-outline-variant/60 bg-surface-container-low text-label-sm font-semibold uppercase tracking-wider text-outline">
@@ -1175,12 +1177,23 @@ export default function NewsletterView({
               </tbody>
             </table>
           </div>
-        ) : (
-          <div className="grid gap-3.5 p-5 sm:grid-cols-2 lg:grid-cols-3">
+          {serverPagination ? (
+            <Pagination
+              page={serverPagination.page}
+              pageSize={serverPagination.pageSize}
+              totalItems={serverPagination.totalItems}
+              onPageChange={goToPage}
+              itemLabel="subscribers"
+            />
+          ) : null}
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {subscribers.map((subscriber) => (
               <div
                 key={subscriber.id}
-                className="flex flex-col justify-between rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-4"
+                className="flex flex-col justify-between rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-5 transition-all hover:border-primary/40 hover:shadow-[0_6px_22px_rgba(5,45,22,0.07)]"
               >
                 <div className="flex items-start justify-between gap-2">
                   <p className="truncate font-semibold text-sm text-on-surface">
@@ -1203,17 +1216,19 @@ export default function NewsletterView({
               </div>
             ))}
           </div>
-        )}
-        {serverPagination ? (
-          <Pagination
-            page={serverPagination.page}
-            pageSize={serverPagination.pageSize}
-            totalItems={serverPagination.totalItems}
-            onPageChange={goToPage}
-            itemLabel="subscribers"
-          />
-        ) : null}
-      </div>
+          {serverPagination ? (
+            <div className="mt-4 overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest">
+              <Pagination
+                page={serverPagination.page}
+                pageSize={serverPagination.pageSize}
+                totalItems={serverPagination.totalItems}
+                onPageChange={goToPage}
+                itemLabel="subscribers"
+              />
+            </div>
+          ) : null}
+        </>
+      )}
 
       {/* View Draft / Sent Newsletter Modal */}
       <Modal
