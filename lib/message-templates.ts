@@ -596,8 +596,33 @@ function formatBodyToHtml(body: string): string {
     .join("");
 }
 
+const TEMPLATE_BADGES: Record<
+  OutgoingTemplateId,
+  { badge: string; referenceExpr?: string }
+> = {
+  order_confirmation: { badge: "Order Confirmed", referenceExpr: "ORDER #{{orderReference}}" },
+  order_picked_up: { badge: "Order Collected", referenceExpr: "ORDER #{{orderReference}}" },
+  order_cancelled: { badge: "Order Cancelled", referenceExpr: "ORDER #{{orderReference}}" },
+  payment_failed: { badge: "Payment Pending", referenceExpr: "ORDER #{{orderReference}}" },
+  abandoned_cart: { badge: "Cart Reminder", referenceExpr: "ORDER #{{orderReference}}" },
+  review_request: { badge: "Feedback Request", referenceExpr: "ORDER #{{orderReference}}" },
+  contact_auto_reply: { badge: "Message Received" },
+  contact_admin_forward: { badge: "New Website Inquiry" },
+  newsletter_welcome: { badge: "Welcome" },
+  admin_invite: { badge: "Admin Invitation" },
+  admin_new_order_alert: { badge: "New Paid Order", referenceExpr: "ORDER #{{orderReference}}" },
+  admin_low_stock_alert: { badge: "Low Stock Alert", referenceExpr: "SKU {{productSku}}" },
+};
+
+export function getTemplateEmailMeta(id: OutgoingTemplateId) {
+  return TEMPLATE_BADGES[id] ?? { badge: "SmartMushroom" };
+}
+
 export function buildBrandedEmailHtml(params: {
   eyebrow?: string;
+  badge?: string;
+  referenceLabel?: string;
+  logoUrl?: string;
   heading: string;
   body: string;
   ctaLabel?: string;
@@ -605,15 +630,30 @@ export function buildBrandedEmailHtml(params: {
   footerNote?: string;
   extraHtml?: string;
 }): string {
-  const eyebrow = params.eyebrow?.trim() || "SmartMushroom Kenya";
+  const badge = params.badge?.trim() || params.eyebrow?.trim() || "SmartMushroom";
+  const referenceHtml = params.referenceLabel?.trim()
+    ? `<td style="text-align:right;vertical-align:middle;">
+         <span style="display:inline-block;border:1px solid #d7cfc9;background:#fffdfb;border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#424842;font-family:monospace;">
+           ${escapeHtml(params.referenceLabel.trim())}
+         </span>
+       </td>`
+    : "";
+
+  const logoBlock = params.logoUrl
+    ? `<div style="width:60px;height:60px;margin:0 auto 14px;background:#ffffff;border-radius:14px;padding:8px;box-sizing:border-box;box-shadow:0 4px 14px rgba(0,0,0,0.18);">
+         <img src="${escapeHtml(params.logoUrl)}" alt="SmartMushroom" style="width:44px;height:44px;object-fit:contain;display:block;margin:0 auto;" />
+       </div>`
+    : "";
+
   const ctaHtml =
     params.ctaLabel && params.ctaUrl
-      ? `<div style="margin:24px 0 8px;">
-           <a href="${escapeHtml(params.ctaUrl)}" style="display:inline-block;background:#052d16;color:#ffffff;padding:12px 24px;border-radius:10px;text-decoration:none;font-size:14px;font-weight:600;">
+      ? `<div style="margin:26px 0 8px;">
+           <a href="${escapeHtml(params.ctaUrl)}" style="display:inline-block;background:#052d16;color:#ffffff;padding:12px 26px;border-radius:10px;text-decoration:none;font-size:14px;font-weight:600;letter-spacing:0.01em;">
              ${escapeHtml(params.ctaLabel)}
            </a>
          </div>`
       : "";
+
   const footerNote =
     params.footerNote?.trim() ||
     "SmartMushroom Kenya · Juja, Kiambu County · 0116900601";
@@ -625,26 +665,89 @@ export function buildBrandedEmailHtml(params: {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeHtml(params.heading)}</title>
 </head>
-<body style="margin:0;padding:28px 16px;background-color:#fff8f6;font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#231916;">
-  <div style="max-width:600px;margin:0 auto;background-color:#fffdfb;border-radius:16px;border:1px solid #d7cfc9;overflow:hidden;">
-    <div style="height:6px;background:#052d16;"></div>
-    <div style="padding:32px 32px 28px;">
-      <p style="margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#052d16;">
-        ${escapeHtml(eyebrow)}
+<body style="margin:0;padding:28px 16px;background-color:#f6efea;font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#231916;">
+  <div style="max-width:580px;margin:0 auto;background-color:#fffdfb;border-radius:16px;border:1px solid #e2d8d1;overflow:hidden;box-shadow:0 12px 32px rgba(5,45,22,0.08);">
+    <!-- Flagship Forest Green Brand Banner -->
+    <div style="background:#052d16;padding:34px 28px 30px;text-align:center;">
+      ${logoBlock}
+      <p style="margin:0;font-size:18px;font-weight:700;letter-spacing:0.24em;text-transform:uppercase;color:#ffffff;">
+        SMARTMUSHROOM
       </p>
-      <h1 style="margin:0 0 18px;font-size:22px;font-weight:700;line-height:1.3;color:#052d16;">
-        ${escapeHtml(params.heading)}
-      </h1>
-      ${formatBodyToHtml(params.body)}
-      ${ctaHtml}
-      ${params.extraHtml ?? ""}
-      <div style="margin-top:28px;padding-top:16px;border-top:1px solid #e8dfd9;font-size:12px;color:#727971;">
-        ${escapeHtml(footerNote)}
+      <p style="margin:6px 0 0;font-size:10px;font-weight:600;letter-spacing:0.22em;text-transform:uppercase;color:#b8d4c2;">
+        PRECISION MUSHROOM FARMING &middot; KENYA
+      </p>
+    </div>
+
+    <!-- Main Email Card Body -->
+    <div style="padding:28px 32px 30px;">
+      <div style="border:1px solid #ece3dc;border-radius:14px;padding:24px 24px 22px;background:#fffdfb;">
+        <table style="width:100%;border-collapse:collapse;margin-bottom:18px;">
+          <tr>
+            <td style="vertical-align:middle;">
+              <span style="display:inline-block;font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#052d16;">
+                ${escapeHtml(badge)}
+              </span>
+            </td>
+            ${referenceHtml}
+          </tr>
+        </table>
+
+        <h1 style="margin:0 0 16px;font-size:24px;font-weight:700;line-height:1.25;letter-spacing:-0.01em;color:#052d16;">
+          ${escapeHtml(params.heading)}
+        </h1>
+
+        ${formatBodyToHtml(params.body)}
+        ${ctaHtml}
+        ${params.extraHtml ?? ""}
       </div>
+    </div>
+
+    <!-- Footer Strip -->
+    <div style="background:#faf4f0;border-top:1px solid #ece3dc;padding:18px 32px;text-align:center;font-size:12px;line-height:1.5;color:#6f756e;">
+      ${escapeHtml(footerNote)}
     </div>
   </div>
 </body>
 </html>`;
+}
+
+/**
+ * Builds the exact HTML rendered in both live email dispatches and the Admin Preview Modal.
+ */
+export function buildTemplateEmailHtml(params: {
+  template: OutgoingMessageTemplate;
+  variables: Record<string, string | number | undefined | null>;
+  logoUrl?: string;
+  extraHtml?: string;
+}): string {
+  const { template, variables, logoUrl, extraHtml } = params;
+  const meta = getTemplateEmailMeta(template.id);
+  const heading = renderTemplateString(template.email.heading, variables);
+  const body = renderTemplateString(template.email.body, variables);
+  const ctaLabel = template.email.ctaLabel
+    ? renderTemplateString(template.email.ctaLabel, variables)
+    : undefined;
+  const ctaUrl = template.email.ctaUrl
+    ? renderTemplateString(template.email.ctaUrl, variables)
+    : undefined;
+  const footerNote = template.email.footerNote
+    ? renderTemplateString(template.email.footerNote, variables)
+    : undefined;
+  const referenceLabel = meta.referenceExpr
+    ? renderTemplateString(meta.referenceExpr, variables)
+    : undefined;
+
+  return buildBrandedEmailHtml({
+    badge: meta.badge,
+    referenceLabel,
+    logoUrl,
+    heading,
+    body,
+    ctaLabel,
+    ctaUrl,
+    footerNote,
+    extraHtml,
+  });
 }
 
 /**

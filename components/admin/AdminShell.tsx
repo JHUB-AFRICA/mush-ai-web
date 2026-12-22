@@ -8,6 +8,8 @@ import {
   Bell,
   Check,
   ChevronDown,
+  ChevronRight,
+  Eye,
   LayoutDashboard,
   Loader2,
   LogOut,
@@ -19,6 +21,7 @@ import {
   PanelLeftOpen,
   Plus,
   RefreshCw,
+  Send,
   Settings,
   ShoppingBag,
   ShoppingCartMinus,
@@ -45,21 +48,57 @@ type NavItem = {
   badge?: number;
 };
 
-const NAV_ITEMS: NavItem[] = [
-  { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
-  { label: "Orders", href: "/admin/orders", icon: ShoppingBag },
-  { label: "Products", href: "/admin/products", icon: Package },
+type NavSection = {
+  heading?: string;
+  items: NavItem[];
+};
+
+const NAV_SECTIONS: NavSection[] = [
   {
-    label: "Abandoned Carts",
-    href: "/admin/abandoned-carts",
-    icon: ShoppingCartMinus,
+    items: [{ label: "Dashboard", href: "/admin", icon: LayoutDashboard }],
   },
-  { label: "Customers", href: "/admin/customers", icon: Users },
-  { label: "Message Templates", href: "/admin/messages", icon: MessageSquare },
-  { label: "Customer Reviews", href: "/admin/reviews", icon: Star },
-  { label: "Newsletter", href: "/admin/newsletter", icon: Mail },
-  { label: "Settings", href: "/admin/settings", icon: Settings },
+  {
+    heading: "Sales",
+    items: [
+      { label: "Orders", href: "/admin/orders", icon: ShoppingBag },
+      {
+        label: "Abandoned Carts",
+        href: "/admin/abandoned-carts",
+        icon: ShoppingCartMinus,
+      },
+    ],
+  },
+  {
+    heading: "Catalog",
+    items: [{ label: "Products", href: "/admin/products", icon: Package }],
+  },
+  {
+    heading: "Audience",
+    items: [
+      { label: "Customers", href: "/admin/customers", icon: Users },
+      { label: "Customer Reviews", href: "/admin/reviews", icon: Star },
+      { label: "Newsletter", href: "/admin/newsletter", icon: Mail },
+    ],
+  },
+  {
+    heading: "Communication",
+    items: [
+      {
+        label: "Contact Messages",
+        href: "/admin/contact-messages",
+        icon: MessageSquare,
+      },
+      { label: "Outbox", href: "/admin/emails", icon: Send },
+      { label: "Email Previews", href: "/admin/messages", icon: Eye },
+    ],
+  },
+  {
+    heading: "System",
+    items: [{ label: "Settings", href: "/admin/settings", icon: Settings }],
+  },
 ];
+
+const NAV_ITEMS: NavItem[] = NAV_SECTIONS.flatMap((section) => section.items);
 
 function isActivePath(pathname: string, href: string) {
   return href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
@@ -108,7 +147,7 @@ export default function AdminShell({
   const router = useRouter();
   const toast = useAdminToast();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarColloapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationFilter, setNotificationFilter] =
@@ -352,12 +391,6 @@ export default function AdminShell({
     }
   }, [notifications, readIds, toast]);
 
-  const items = NAV_ITEMS.map((item) =>
-    item.href === "/admin/messages" && unreadMessages > 0
-      ? { ...item, badge: unreadMessages }
-      : item,
-  );
-
   async function signOut() {
     startSigningOut(async () => {
       await fetch("/api/admin/auth/logout", { method: "POST" });
@@ -394,58 +427,72 @@ export default function AdminShell({
         </Link>
       </div>
 
-      {/* Nav Items generously spaced out vertically */}
-      <nav className="flex-1 overflow-y-auto px-2 py-6">
-        <div className="flex flex-col justify-around h-full space-y-2.5">
-          {items.map((item) => {
-            const active = isActivePath(pathname, item.href);
-            const Icon = item.icon;
-            const showBadge = Boolean(item.badge && item.badge > 0);
+      {/* Grouped Nav Sections */}
+      <nav className="flex-1 overflow-y-auto px-2.5 py-5">
+        <div className="space-y-5">
+          {NAV_SECTIONS.map((section, sectionIdx) => (
+            <div key={section.heading ?? `section-${sectionIdx}`} className="space-y-1">
+              {section.heading && !sidebarCollapsed ? (
+                <p className="px-3.5 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-outline/80">
+                  {section.heading}
+                </p>
+              ) : sectionIdx > 0 && sidebarCollapsed ? (
+                <div className="mx-3 my-2 border-t border-outline-variant/40" />
+              ) : null}
 
-            return (
-              <Tooltip
-                key={item.href}
-                content={sidebarCollapsed ? item.label : undefined}
-                side="right"
-              >
-                <Link
-                  href={item.href}
-                  onClick={() => setMenuOpen(false)}
-                  className={`group flex min-h-11 w-full items-center gap-3.5 rounded-2xl px-4 py-2.5 text-sm font-medium transition-all duration-200 ${
-                    active
-                      ? "bg-primary text-on-primary font-semibold shadow-xs"
-                      : "text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
-                  } ${sidebarCollapsed ? "justify-center px-2" : ""}`}
-                >
-                  <Icon
-                    size={21}
-                    strokeWidth={active ? 2.2 : 1.8}
-                    className={`shrink-0 transition-colors ${
-                      active
-                        ? "text-on-primary"
-                        : "text-outline group-hover:text-on-surface"
-                    }`}
-                  />
-                  {!sidebarCollapsed && (
-                    <span className="flex-1 truncate">
-                      {item.label}
-                    </span>
-                  )}
-                  {!sidebarCollapsed && showBadge ? (
-                    <span
-                      className={`grid min-w-5.5 place-items-center rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${
+              {section.items.map((rawItem) => {
+                const item =
+                  rawItem.href === "/admin/contact-messages" && unreadMessages > 0
+                    ? { ...rawItem, badge: unreadMessages }
+                    : rawItem;
+                const active = isActivePath(pathname, item.href);
+                const Icon = item.icon;
+                const showBadge = Boolean(item.badge && item.badge > 0);
+
+                return (
+                  <Tooltip
+                    key={item.href}
+                    content={sidebarCollapsed ? item.label : undefined}
+                    side="right"
+                  >
+                    <Link
+                      href={item.href}
+                      onClick={() => setMenuOpen(false)}
+                      className={`group flex min-h-10 w-full items-center gap-3 rounded-xl px-3.5 py-2 text-sm font-medium transition-all duration-200 ${
                         active
-                          ? "bg-white/20 text-on-primary"
-                          : "bg-surface-container-high text-on-surface"
-                      }`}
+                          ? "bg-primary text-on-primary font-semibold shadow-xs"
+                          : "text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
+                      } ${sidebarCollapsed ? "justify-center px-2" : ""}`}
                     >
-                      {capBadgeCount(item.badge ?? 0, MAX_SIDEBAR_BADGE)}
-                    </span>
-                  ) : null}
-                </Link>
-              </Tooltip>
-            );
-          })}
+                      <Icon
+                        size={19}
+                        strokeWidth={active ? 2.2 : 1.8}
+                        className={`shrink-0 transition-colors ${
+                          active
+                            ? "text-on-primary"
+                            : "text-outline group-hover:text-on-surface"
+                        }`}
+                      />
+                      {!sidebarCollapsed && (
+                        <span className="flex-1 truncate">{item.label}</span>
+                      )}
+                      {!sidebarCollapsed && showBadge ? (
+                        <span
+                          className={`grid min-w-5.5 place-items-center rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${
+                            active
+                              ? "bg-white/20 text-on-primary"
+                              : "bg-surface-container-high text-on-surface"
+                          }`}
+                        >
+                          {capBadgeCount(item.badge ?? 0, MAX_SIDEBAR_BADGE)}
+                        </span>
+                      ) : null}
+                    </Link>
+                  </Tooltip>
+                );
+              })}
+            </div>
+          ))}
         </div>
       </nav>
     </div>
@@ -854,7 +901,38 @@ export default function AdminShell({
           </header>
 
           {/* Main Content Body */}
-          <main className="w-full flex-1">{children}</main>
+          <main className="w-full flex-1">
+            {(() => {
+              const currentNav = NAV_ITEMS.find((item) =>
+                isActivePath(pathname, item.href),
+              );
+              const isDashboard = pathname === "/admin";
+              return (
+                <nav
+                  aria-label="Breadcrumb"
+                  className="mb-4 flex items-center gap-1.5 text-xs font-medium text-outline"
+                >
+                  <Link
+                    href="/admin"
+                    className={`transition-colors hover:text-primary ${
+                      isDashboard ? "font-semibold text-on-surface" : ""
+                    }`}
+                  >
+                    Dashboard
+                  </Link>
+                  {!isDashboard && currentNav ? (
+                    <>
+                      <ChevronRight size={13} className="text-outline/70" />
+                      <span className="font-semibold text-on-surface">
+                        {currentNav.label}
+                      </span>
+                    </>
+                  ) : null}
+                </nav>
+              );
+            })()}
+            {children}
+          </main>
 
           {/* Minimalist Admin Platform Footer */}
           <footer className="mt-6 border-t border-outline-variant/40 py-5 text-center text-xs font-medium text-outline">

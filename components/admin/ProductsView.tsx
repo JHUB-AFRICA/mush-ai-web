@@ -78,6 +78,7 @@ export default function ProductsView({ data }: { data: AdminView }) {
     "all" | ProductStatus | "out_of_stock" | "low_stock"
   >("all");
   const [sortAsc, setSortAsc] = useState(false);
+  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
@@ -247,6 +248,8 @@ export default function ProductsView({ data }: { data: AdminView }) {
         sortAsc={sortAsc}
         onToggleSort={() => setSortAsc(!sortAsc)}
         sortTitle={sortAsc ? "Sort A-Z" : "Sort Z-A"}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
       >
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
@@ -322,7 +325,7 @@ export default function ProductsView({ data }: { data: AdminView }) {
             title="No products found"
             description="Try adjusting your filters or create a new product above."
           />
-        ) : (
+        ) : viewMode === "list" ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="bg-surface-container-low text-label-sm font-semibold uppercase tracking-wider text-outline">
@@ -474,6 +477,63 @@ export default function ProductsView({ data }: { data: AdminView }) {
                 })}
               </tbody>
             </table>
+          </div>
+        ) : (
+          <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+            {pagedProducts.map((product) => {
+              const isLow =
+                product.stock > 0 &&
+                product.stock <= data.settings.lowStockThreshold;
+              const isOut = product.stock === 0;
+              return (
+                <div
+                  key={product.id}
+                  onClick={() => setViewingId(product.id)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setViewingId(product.id);
+                    }
+                  }}
+                  className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest transition-all hover:border-primary/40 hover:shadow-sm"
+                >
+                  <div className="relative h-36 w-full bg-surface-container-low">
+                    <Image
+                      src={product.image}
+                      alt={product.imageAlt || product.name}
+                      fill
+                      sizes="(max-width: 768px) 100vw, 33vw"
+                      className="object-cover"
+                    />
+                  </div>
+                  <div className="flex flex-1 flex-col justify-between p-4">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-[11px] font-medium text-outline">
+                          {product.category}
+                        </span>
+                        <Pill tone={product.status === "active" ? "forest" : "neutral"}>
+                          {product.status}
+                        </Pill>
+                      </div>
+                      <h3 className="mt-1.5 font-semibold text-sm text-on-surface group-hover:text-primary">
+                        {product.name}
+                      </h3>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between border-t border-outline-variant/40 pt-3">
+                      <span className="font-semibold text-sm tabular-nums text-primary">
+                        KSh {formatNumber(product.price)}
+                      </span>
+                      <Pill tone={isOut ? "danger" : isLow ? "warning" : "forest"}>
+                        {isOut ? "Out of stock" : `${formatNumber(product.stock)} in stock`}
+                      </Pill>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
         <Pagination

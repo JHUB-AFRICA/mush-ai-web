@@ -62,6 +62,7 @@ export default function OrdersView({ data }: { data: AdminView }) {
   const [fulfilmentTab, setFulfilmentTab] = useState<"all" | "pending_delivery" | "pending_pickup" | "completed">("all");
   const [dateRange, setDateRange] = useState<DateRangeValue>({ mode: "all" });
   const [sortAsc, setSortAsc] = useState(false);
+  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [txCodeInput, setTxCodeInput] = useState("");
@@ -278,6 +279,8 @@ export default function OrdersView({ data }: { data: AdminView }) {
         subtitle="Search and refine orders"
         sortAsc={sortAsc}
         onToggleSort={() => setSortAsc(!sortAsc)}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
       >
         {/* Fulfilment Category Filter Tabs inside FilterCard (Clean, unified design without emojis) */}
         <div className="flex flex-wrap gap-2 pb-2">
@@ -380,7 +383,7 @@ export default function OrdersView({ data }: { data: AdminView }) {
             title="No orders found"
             description="Try a different search term or status filter."
           />
-        ) : (
+        ) : viewMode === "list" ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[880px] text-left text-sm">
               <thead className="bg-surface-container-low text-label-sm font-semibold uppercase tracking-wider text-outline">
@@ -481,6 +484,50 @@ export default function OrdersView({ data }: { data: AdminView }) {
                 ))}
               </tbody>
             </table>
+          </div>
+        ) : (
+          <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+            {pagedOrders.map((order) => (
+              <div
+                key={order.id}
+                onClick={() => setSelectedId(order.id)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedId(order.id);
+                  }
+                }}
+                className="group cursor-pointer rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-4 transition-all hover:border-primary/40 hover:shadow-sm"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs font-semibold text-primary">
+                    {order.reference}
+                  </span>
+                  <Pill tone={statusTone[order.status]}>{order.status}</Pill>
+                </div>
+                <p className="mt-2 font-semibold text-sm text-on-surface group-hover:text-primary">
+                  {order.customerName}
+                </p>
+                <p className="truncate text-xs text-outline">
+                  {order.pickupOption === "jkuat"
+                    ? "JKUAT Pickup"
+                    : `Delivery · ${order.town || order.county}`}
+                </p>
+                <p className="mt-2 line-clamp-1 text-xs text-on-surface-variant">
+                  {order.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}
+                </p>
+                <div className="mt-4 flex items-center justify-between border-t border-outline-variant/40 pt-3">
+                  <span className="text-xs text-outline">
+                    {relativeDate(order.createdAt, liveNow ?? undefined)}
+                  </span>
+                  <span className="font-semibold text-sm tabular-nums text-primary">
+                    {formatKsh(order.total)}
+                  </span>
+                </div>
+              </div>
+            ))}
           </div>
         )}
         <Pagination

@@ -9,6 +9,8 @@ import {
   ArrowUp,
   ChevronLeft,
   ChevronRight,
+  LayoutGrid,
+  List,
   MoreHorizontal,
   X,
 } from "lucide-react";
@@ -291,6 +293,8 @@ export function FilterCard({
   sortAsc,
   onToggleSort,
   sortTitle = "Toggle sort direction",
+  viewMode,
+  onViewModeChange,
   children,
   className = "",
 }: {
@@ -299,6 +303,8 @@ export function FilterCard({
   sortAsc?: boolean;
   onToggleSort?: () => void;
   sortTitle?: string;
+  viewMode?: "list" | "grid";
+  onViewModeChange?: (mode: "list" | "grid") => void;
   children: React.ReactNode;
   className?: string;
 }) {
@@ -306,7 +312,7 @@ export function FilterCard({
     <div
       className={`mb-6 rounded-2xl bg-surface-container-lowest p-5 sm:p-6 shadow-[0_4px_24px_rgba(5,45,22,0.05)] ${className}`}
     >
-      <div className="flex items-center justify-between pb-3">
+      <div className="flex items-center justify-between gap-3 pb-3">
         <div>
           <h2 className="font-headline text-headline-sm font-semibold text-on-surface">
             {title}
@@ -316,29 +322,64 @@ export function FilterCard({
           ) : null}
         </div>
 
-        {onToggleSort !== undefined && sortAsc !== undefined ? (
-          <Tooltip content={sortTitle} side="top">
-            <button
-              type="button"
-              onClick={onToggleSort}
-              aria-label={sortTitle}
-              className="flex cursor-pointer items-center rounded-xl border border-outline-variant/60 bg-surface-container-low p-1 text-on-surface-variant hover:bg-surface-container"
-            >
-              <span
-                className={`rounded-lg px-2 py-1 text-label-sm font-semibold transition-all ${!sortAsc ? "bg-primary text-on-primary shadow-xs" : "text-outline"
-                  }`}
+        <div className="flex items-center gap-2">
+          {onToggleSort !== undefined && sortAsc !== undefined ? (
+            <Tooltip content={sortTitle} side="top">
+              <button
+                type="button"
+                onClick={onToggleSort}
+                aria-label={sortTitle}
+                className="flex cursor-pointer items-center rounded-xl border border-outline-variant/60 bg-surface-container-low p-1 text-on-surface-variant hover:bg-surface-container"
               >
-                <ArrowDown size={14} className="inline mr-0.5" />
-              </span>
-              <span
-                className={`rounded-lg px-2 py-1 text-label-sm font-semibold transition-all ${sortAsc ? "bg-primary text-on-primary shadow-xs" : "text-outline"
+                <span
+                  className={`rounded-lg px-2 py-1 text-label-sm font-semibold transition-all ${!sortAsc ? "bg-primary text-on-primary shadow-xs" : "text-outline"
+                    }`}
+                >
+                  <ArrowDown size={14} className="inline mr-0.5" />
+                </span>
+                <span
+                  className={`rounded-lg px-2 py-1 text-label-sm font-semibold transition-all ${sortAsc ? "bg-primary text-on-primary shadow-xs" : "text-outline"
+                    }`}
+                >
+                  <ArrowUp size={14} className="inline mr-0.5" />
+                </span>
+              </button>
+            </Tooltip>
+          ) : null}
+
+          {viewMode !== undefined && onViewModeChange !== undefined ? (
+            <div className="inline-flex items-center rounded-xl border border-outline-variant/60 bg-surface-container-low p-1">
+              <Tooltip content="Row view" side="top">
+                <button
+                  type="button"
+                  aria-label="Row view"
+                  onClick={() => onViewModeChange("list")}
+                  className={`grid size-8 cursor-pointer place-items-center rounded-lg transition-all ${
+                    viewMode === "list"
+                      ? "bg-primary text-on-primary shadow-xs"
+                      : "text-on-surface-variant hover:text-on-surface"
                   }`}
-              >
-                <ArrowUp size={14} className="inline mr-0.5" />
-              </span>
-            </button>
-          </Tooltip>
-        ) : null}
+                >
+                  <List size={15} />
+                </button>
+              </Tooltip>
+              <Tooltip content="Grid view" side="top">
+                <button
+                  type="button"
+                  aria-label="Grid view"
+                  onClick={() => onViewModeChange("grid")}
+                  className={`grid size-8 cursor-pointer place-items-center rounded-lg transition-all ${
+                    viewMode === "grid"
+                      ? "bg-primary text-on-primary shadow-xs"
+                      : "text-on-surface-variant hover:text-on-surface"
+                  }`}
+                >
+                  <LayoutGrid size={15} />
+                </button>
+              </Tooltip>
+            </div>
+          ) : null}
+        </div>
       </div>
 
       <div className="space-y-3 pt-1">{children}</div>
