@@ -266,15 +266,17 @@ export default function CustomersView({
               </div>
             ))}
           </div>
-          <div className="mt-4 overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest">
-            <Pagination
-              page={safePage}
-              pageSize={serverPagination?.pageSize ?? CUSTOMERS_PAGE_SIZE}
-              totalItems={serverPagination?.totalItems ?? customers.length}
-              onPageChange={(next) => (serverPagination ? goToPage(next) : setPage(next))}
-              itemLabel="customers"
-            />
-          </div>
+          {totalPages > 1 ? (
+            <div className="mt-4 overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest">
+              <Pagination
+                page={safePage}
+                pageSize={serverPagination?.pageSize ?? CUSTOMERS_PAGE_SIZE}
+                totalItems={serverPagination?.totalItems ?? customers.length}
+                onPageChange={(next) => (serverPagination ? goToPage(next) : setPage(next))}
+                itemLabel="customers"
+              />
+            </div>
+          ) : null}
         </>
       )}
 
