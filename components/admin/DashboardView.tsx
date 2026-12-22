@@ -347,9 +347,13 @@ export default function DashboardView({ data }: { data: AdminView }) {
             ) : (
               <Link
                 href="/admin/products"
-                className="text-xs font-semibold uppercase tracking-wider text-primary hover:underline"
+                className="group inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10 active:bg-primary active:text-on-primary"
               >
                 Manage stock
+                <ChevronRight
+                  size={14}
+                  className="transition-transform duration-150 group-hover:translate-x-0.5"
+                />
               </Link>
             )
           }
@@ -550,10 +554,13 @@ export default function DashboardView({ data }: { data: AdminView }) {
             <span>{activeSummary.note}</span>
             <Link
               href={activeSummary.href}
-              className="inline-flex cursor-pointer items-center gap-1 font-semibold text-primary hover:underline"
+              className="group inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10 active:bg-primary active:text-on-primary"
             >
               {activeSummary.linkLabel}
-              <ArrowUpRight size={14} />
+              <ChevronRight
+                size={14}
+                className="transition-transform duration-150 group-hover:translate-x-0.5"
+              />
             </Link>
           </div>
         </div>
@@ -568,9 +575,13 @@ export default function DashboardView({ data }: { data: AdminView }) {
             action={
               <Link
                 href="/admin/orders"
-                className="text-xs font-semibold uppercase tracking-wider text-primary hover:underline"
+                className="group inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10 active:bg-primary active:text-on-primary"
               >
                 View all
+                <ChevronRight
+                  size={14}
+                  className="transition-transform duration-150 group-hover:translate-x-0.5"
+                />
               </Link>
             }
           />
@@ -593,9 +604,13 @@ export default function DashboardView({ data }: { data: AdminView }) {
                     <td className="whitespace-nowrap px-6 py-4 font-semibold text-primary">
                       <Link
                         href={`/admin/orders?order=${encodeURIComponent(order.id)}`}
-                        className="hover:underline"
+                        className="group inline-flex items-center gap-1 font-mono text-primary underline decoration-primary/35 underline-offset-4 transition-colors hover:decoration-primary"
                       >
                         {order.reference}
+                        <ChevronRight
+                          size={13}
+                          className="text-primary/60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-primary"
+                        />
                       </Link>
                     </td>
                     <td className="px-6 py-4">
@@ -631,9 +646,13 @@ export default function DashboardView({ data }: { data: AdminView }) {
             action={
               <Link
                 href="/admin/products"
-                className="text-xs font-semibold uppercase tracking-wider text-primary hover:underline"
+                className="group inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10 active:bg-primary active:text-on-primary"
               >
                 Catalogue
+                <ChevronRight
+                  size={14}
+                  className="transition-transform duration-150 group-hover:translate-x-0.5"
+                />
               </Link>
             }
           />

@@ -15,8 +15,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { formatDateTime, relativeDate } from "@/lib/admin/format";
+import type { ServerPagination } from "@/lib/admin/pagination";
 import type { AdminMessage, AdminView, MessageStatus } from "@/lib/admin/types";
 import { useAdminToast } from "./AdminToast";
+import { useServerPagination } from "./useServerPagination";
 import {
   Button,
   ConfirmDialog,
@@ -35,10 +37,17 @@ import { useLiveNow } from "./useLiveNow";
 
 const PAGE_SIZE = 10;
 
-export default function ContactMessagesView({ data }: { data: AdminView }) {
+export default function ContactMessagesView({
+  data,
+  serverPagination,
+}: {
+  data: AdminView;
+  serverPagination?: ServerPagination;
+}) {
   const router = useRouter();
   const toast = useAdminToast();
   const liveNow = useLiveNow(30_000);
+  const { goToPage } = useServerPagination();
 
   const [query, setQuery] = useState("");
   const [dateFilter, setDateFilter] = useState("");
@@ -80,12 +89,13 @@ export default function ContactMessagesView({ data }: { data: AdminView }) {
       });
   }, [data.messages, query, dateFilter, statusFilter, sortAsc]);
 
-  const totalPages = Math.max(1, Math.ceil(messages.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const pagedMessages = messages.slice(
-    (safePage - 1) * PAGE_SIZE,
-    safePage * PAGE_SIZE,
-  );
+  const totalPages = serverPagination
+    ? serverPagination.totalPages
+    : Math.max(1, Math.ceil(messages.length / PAGE_SIZE));
+  const safePage = serverPagination ? serverPagination.page : Math.min(page, totalPages);
+  const pagedMessages = serverPagination
+    ? messages
+    : messages.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const selected = data.messages.find((m) => m.id === selectedId) ?? null;
 
@@ -426,9 +436,9 @@ export default function ContactMessagesView({ data }: { data: AdminView }) {
 
         <Pagination
           page={safePage}
-          pageSize={PAGE_SIZE}
-          totalItems={messages.length}
-          onPageChange={setPage}
+          pageSize={serverPagination?.pageSize ?? PAGE_SIZE}
+          totalItems={serverPagination?.totalItems ?? messages.length}
+          onPageChange={(next) => (serverPagination ? goToPage(next) : setPage(next))}
           itemLabel="records"
         />
       </DataTableContainer>

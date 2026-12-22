@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Product, ReviewItem } from "@/lib/products";
+import { productReviewSchema } from "@/lib/schemas";
 import { useCart } from "../cart/CartProvider";
 import ProductBreadcrumbs from "../navigation/ProductBreadcrumbs";
 import ProductHero from "../product/ProductHero";
@@ -47,6 +48,7 @@ export default function ProductDetailView({
   const [newRating, setNewRating] = useState(5);
   const [newTitle, setNewTitle] = useState("");
   const [newBody, setNewBody] = useState("");
+  const [reviewError, setReviewError] = useState<string | null>(null);
   const [formSubmitted, setFormSubmitted] = useState(false);
 
   function handleAdd() {
@@ -57,22 +59,40 @@ export default function ProductDetailView({
 
   async function handleReviewSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!newAuthor.trim() || !newTitle.trim() || !newBody.trim()) return;
+    setReviewError(null);
+
+    const parsed = productReviewSchema.safeParse({
+      author: newAuthor,
+      location: newLocation,
+      rating: newRating,
+      title: newTitle,
+      body: newBody,
+    });
+    if (!parsed.success) {
+      setReviewError(
+        parsed.error.issues[0]?.message ?? "Please check your review details.",
+      );
+      return;
+    }
 
     try {
       const res = await fetch(`/api/products/${product.id}/reviews`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          author: newAuthor.trim(),
-          location: newLocation.trim() || "Nairobi, Kenya",
-          rating: newRating,
-          title: newTitle.trim(),
-          body: newBody.trim(),
+          author: parsed.data.author,
+          location: parsed.data.location || "Nairobi, Kenya",
+          rating: parsed.data.rating,
+          title: parsed.data.title,
+          body: parsed.data.body,
         }),
       });
 
-      if (!res.ok) return;
+      if (!res.ok) {
+        const errBody = (await res.json().catch(() => null)) as { error?: string } | null;
+        setReviewError(errBody?.error ?? "Could not submit your review.");
+        return;
+      }
 
       const { review } = await res.json();
       setAllReviews((prev) => [review, ...prev]);
@@ -87,7 +107,7 @@ export default function ProductDetailView({
         setShowReviewForm(false);
       }, 2000);
     } catch {
-      // Network failure — leave the form intact so the user can retry.
+      setReviewError("Network error while submitting your review. Please try again.");
     }
   }
 
@@ -151,6 +171,7 @@ export default function ProductDetailView({
         setNewBody={setNewBody}
         formSubmitted={formSubmitted}
         setFormSubmitted={setFormSubmitted}
+        reviewError={reviewError}
         handleReviewSubmit={handleReviewSubmit}
         avgRating={avgRating}
         ratingCounts={ratingCounts}

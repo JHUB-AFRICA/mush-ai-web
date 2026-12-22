@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { formatNumber } from "@/lib/format";
 import { relativeDate } from "@/lib/admin/format";
+import type { ServerPagination } from "@/lib/admin/pagination";
+import { adminProductSchema } from "@/lib/schemas";
 import type {
   AdminProduct,
   AdminProductSpec,
@@ -27,6 +29,7 @@ import type {
   ProductStatus,
 } from "@/lib/admin/types";
 import { useAdminToast } from "./AdminToast";
+import { useServerPagination } from "./useServerPagination";
 import {
   Button,
   ConfirmDialog,
@@ -69,9 +72,16 @@ const SHOP_GALLERY_IMAGES = [
 
 const PRODUCTS_PAGE_SIZE = 10;
 
-export default function ProductsView({ data }: { data: AdminView }) {
+export default function ProductsView({
+  data,
+  serverPagination,
+}: {
+  data: AdminView;
+  serverPagination?: ServerPagination;
+}) {
   const router = useRouter();
   const toast = useAdminToast();
+  const { goToPage } = useServerPagination();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [statusFilter, setStatusFilter] = useState<
@@ -148,12 +158,16 @@ export default function ProductsView({ data }: { data: AdminView }) {
       });
   }, [data.products, data.settings.lowStockThreshold, query, category, statusFilter, sortAsc]);
 
-  const totalPages = Math.max(1, Math.ceil(products.length / PRODUCTS_PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const pagedProducts = products.slice(
-    (safePage - 1) * PRODUCTS_PAGE_SIZE,
-    safePage * PRODUCTS_PAGE_SIZE,
-  );
+  const totalPages = serverPagination
+    ? serverPagination.totalPages
+    : Math.max(1, Math.ceil(products.length / PRODUCTS_PAGE_SIZE));
+  const safePage = serverPagination ? serverPagination.page : Math.min(page, totalPages);
+  const pagedProducts = serverPagination
+    ? products
+    : products.slice(
+        (safePage - 1) * PRODUCTS_PAGE_SIZE,
+        safePage * PRODUCTS_PAGE_SIZE,
+      );
 
   const selected =
     data.products.find((product) => product.id === selectedId) ?? null;
@@ -538,9 +552,9 @@ export default function ProductsView({ data }: { data: AdminView }) {
         )}
         <Pagination
           page={safePage}
-          pageSize={PRODUCTS_PAGE_SIZE}
-          totalItems={products.length}
-          onPageChange={setPage}
+          pageSize={serverPagination?.pageSize ?? PRODUCTS_PAGE_SIZE}
+          totalItems={serverPagination?.totalItems ?? products.length}
+          onPageChange={(next) => (serverPagination ? goToPage(next) : setPage(next))}
           itemLabel="products"
         />
       </div>
@@ -836,27 +850,23 @@ function ProductFormModal({
     }
 
     const stockNum = isOutOfStock ? 0 : Number(stock);
-    if (isNaN(stockNum) || !Number.isInteger(stockNum) || stockNum < 0) {
-      toast.error("Stock must be a whole number of 0 or greater.");
-      return;
-    }
 
-    const cleanImage = image.trim();
-    if (
-      !cleanImage ||
-      (!cleanImage.startsWith("/") &&
-        !cleanImage.startsWith("https://") &&
-        !cleanImage.startsWith("http://"))
-    ) {
-      toast.error(
-        "Please upload an image or provide a valid image link (https://... or /images/...).",
-      );
-      return;
-    }
-
-    const cleanDescription = description.trim();
-    if (!cleanDescription) {
-      toast.error("Short description is required for the store card.");
+    const parsed = adminProductSchema.safeParse({
+      name: cleanName,
+      category: finalCategory,
+      sku: product?.sku || "SM-NEW",
+      unit: unit.trim() || "Per Unit",
+      price: priceNum,
+      stock: stockNum,
+      status,
+      cta,
+      description: description.trim(),
+      longDescription: longDescription.trim() || undefined,
+      image: image.trim(),
+      imageAlt: imageAlt.trim() || cleanName,
+    });
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message ?? "Please check product details.");
       return;
     }
 
@@ -870,19 +880,19 @@ function ProductFormModal({
       .filter((row) => row.label && row.value);
 
     const payload = {
-      name: cleanName,
-      category: finalCategory,
-      unit: unit.trim() || "Per Unit",
-      price: priceNum,
-      stock: stockNum,
-      status,
-      cta,
-      description: cleanDescription,
-      longDescription: longDescription.trim() || undefined,
+      name: parsed.data.name,
+      category: parsed.data.category,
+      unit: parsed.data.unit,
+      price: parsed.data.price,
+      stock: parsed.data.stock,
+      status: parsed.data.status,
+      cta: parsed.data.cta,
+      description: parsed.data.description,
+      longDescription: parsed.data.longDescription,
       features,
       specs: cleanedSpecs,
-      image: cleanImage,
-      imageAlt: imageAlt.trim() || cleanName,
+      image: parsed.data.image,
+      imageAlt: parsed.data.imageAlt || parsed.data.name,
     };
 
     startUpdating(async () => {

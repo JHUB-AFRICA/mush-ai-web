@@ -1,8 +1,9 @@
-import { asString, fail, handleError, isEmail, ok, readJson } from "@/lib/api";
+import { fail, handleError, ok, readJson } from "@/lib/api";
 import { requireAdmin } from "@/lib/admin/api";
 import type { OutgoingTemplateId } from "@/lib/admin/types";
 import { DEFAULT_OUTGOING_TEMPLATES } from "@/lib/message-templates";
 import { sendTestTemplateMessage } from "@/lib/outgoing-messages";
+import { adminTestTemplateSchema } from "@/lib/schemas";
 
 const VALID_IDS = new Set<string>(DEFAULT_OUTGOING_TEMPLATES.map((t) => t.id));
 
@@ -20,20 +21,21 @@ export async function POST(
     }
 
     const body = await readJson(request);
-    const email = asString(body.email);
-    const phone = asString(body.phone);
-
-    if (!email && !phone) {
-      return fail("Provide at least a test email address or WhatsApp phone number.");
-    }
-    if (email && !isEmail(email)) {
-      return fail("Please enter a valid test email address.");
+    const parsed = adminTestTemplateSchema.safeParse({
+      email: typeof body.email === "string" && body.email.trim() ? body.email : undefined,
+      phone: typeof body.phone === "string" && body.phone.trim() ? body.phone : undefined,
+    });
+    if (!parsed.success) {
+      return fail(
+        parsed.error.issues[0]?.message ??
+          "Provide a valid test email address or WhatsApp phone number.",
+      );
     }
 
     const result = await sendTestTemplateMessage({
       templateId: id as OutgoingTemplateId,
-      email: email ?? undefined,
-      phone: phone ?? undefined,
+      email: parsed.data.email,
+      phone: parsed.data.phone,
     });
 
     return ok({ result });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { validateEmail } from "@/lib/validation";
+import { newsletterSchema } from "@/lib/schemas";
 
 export default function NewsletterForm() {
   const [email, setEmail] = useState("");
@@ -14,9 +14,11 @@ export default function NewsletterForm() {
     setError("");
     setDone(false);
 
-    const emailCheck = validateEmail(email);
-    if (!emailCheck.isValid) {
-      setError(emailCheck.error ?? "Please enter a valid email address.");
+    const parsed = newsletterSchema.safeParse({ email });
+    if (!parsed.success) {
+      setError(
+        parsed.error.issues[0]?.message ?? "Please enter a valid email address.",
+      );
       return;
     }
 

@@ -17,6 +17,11 @@ import {
   Users,
 } from "lucide-react";
 import { relativeDate } from "@/lib/admin/format";
+import {
+  adminAccountSchema,
+  adminInviteSchema,
+  adminSettingsSchema,
+} from "@/lib/schemas";
 import type {
   AdminRole,
   AdminSettings,
@@ -119,11 +124,16 @@ export default function SettingsView({
   }
 
   function saveSettings() {
+    const parsed = adminSettingsSchema.safeParse(settings);
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message ?? "Please check store settings.");
+      return;
+    }
     startSaving(async () => {
       const response = await fetch("/api/admin/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(settings),
+        body: JSON.stringify(parsed.data),
       });
       const body = (await response.json().catch(() => null)) as {
         error?: string;
@@ -138,15 +148,20 @@ export default function SettingsView({
   }
 
   function saveAccount() {
+    const parsed = adminAccountSchema.safeParse({
+      email: adminEmail,
+      currentPassword,
+      newPassword: newPassword || undefined,
+    });
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message ?? "Please check your account details.");
+      return;
+    }
     startSaving(async () => {
       const response = await fetch("/api/admin/account", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: adminEmail,
-          currentPassword,
-          newPassword: newPassword || undefined,
-        }),
+        body: JSON.stringify(parsed.data),
       });
       const body = (await response.json().catch(() => null)) as {
         error?: string;
@@ -167,15 +182,21 @@ export default function SettingsView({
     if (!isOwner) return;
     setRecentInvite(null);
 
+    const parsed = adminInviteSchema.safeParse({
+      email: inviteEmail,
+      name: inviteName || undefined,
+      temporaryPassword: invitePassword || undefined,
+    });
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message ?? "Please check the invitation details.");
+      return;
+    }
+
     startSaving(async () => {
       const response = await fetch("/api/admin/team", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: inviteEmail.trim(),
-          name: inviteName.trim() || undefined,
-          temporaryPassword: invitePassword.trim() || undefined,
-        }),
+        body: JSON.stringify(parsed.data),
       });
       const body = (await response.json().catch(() => null)) as {
         admin?: InvitedAdminSummary;

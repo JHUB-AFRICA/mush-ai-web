@@ -1,15 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { query, queryOne } from "@/lib/db";
 import { mapReview, type ReviewRow } from "@/lib/db/mappers";
-import {
-  ApiError,
-  asNumber,
-  asString,
-  fail,
-  handleError,
-  ok,
-  readJson,
-} from "@/lib/api";
+import { ApiError, fail, handleError, ok, readJson } from "@/lib/api";
+import { productReviewSchema } from "@/lib/schemas";
 
 type Params = { params: Promise<{ productId: string }> };
 
@@ -51,18 +44,22 @@ export async function POST(request: Request, { params }: Params): Promise<Respon
     if (!product) return fail("Product not found", 404);
 
     const body = await readJson(request);
-    const author = asString(body.author);
-    const title = asString(body.title);
-    const text = asString(body.body);
-    const location = asString(body.location) ?? "Nairobi, Kenya";
-    const rating = asNumber(body.rating);
-
-    if (!author) throw new ApiError(400, "Name is required");
-    if (!title) throw new ApiError(400, "Review headline is required");
-    if (!text) throw new ApiError(400, "Review details are required");
-    if (rating === null || !Number.isInteger(rating) || rating < 1 || rating > 5) {
-      throw new ApiError(400, "Rating must be a whole number between 1 and 5");
+    const parsed = productReviewSchema.safeParse({
+      author: typeof body.author === "string" ? body.author : "",
+      location: typeof body.location === "string" ? body.location : "",
+      rating: body.rating,
+      title: typeof body.title === "string" ? body.title : "",
+      body: typeof body.body === "string" ? body.body : "",
+    });
+    if (!parsed.success) {
+      return fail(parsed.error.issues[0]?.message ?? "Please check your review details.");
     }
+
+    const author = parsed.data.author;
+    const title = parsed.data.title;
+    const text = parsed.data.body;
+    const location = parsed.data.location || "Nairobi, Kenya";
+    const rating = parsed.data.rating;
 
     const id = `review-${randomUUID()}`;
     const row = await queryOne<ReviewRow>(

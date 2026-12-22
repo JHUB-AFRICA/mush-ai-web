@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Loader2, RefreshCw, Smartphone, X } from "lucide-react";
 import { formatKsh } from "@/lib/format";
+import { mpesaPhoneSchema } from "@/lib/schemas";
 
 export type MpesaModalStage =
   | "confirm"
@@ -37,7 +38,20 @@ export default function MpesaModal({
   onCheckNow,
 }: MpesaModalProps) {
   const [mpesaPhone, setMpesaPhone] = useState(phone);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState(15);
+
+  function triggerSendStk() {
+    const parsed = mpesaPhoneSchema.safeParse({ phone: mpesaPhone });
+    if (!parsed.success) {
+      setPhoneError(
+        parsed.error.issues[0]?.message ?? "Enter a valid M-Pesa phone number.",
+      );
+      return;
+    }
+    setPhoneError(null);
+    void onSendStk(parsed.data.phone);
+  }
   const canDismiss = stage !== "sending" && stage !== "confirmed";
 
   useEffect(() => {
@@ -143,10 +157,18 @@ export default function MpesaModal({
               id="mpesa-stk-phone"
               type="tel"
               value={mpesaPhone}
-              onChange={(e) => setMpesaPhone(e.target.value)}
+              onChange={(e) => {
+                setMpesaPhone(e.target.value);
+                if (phoneError) setPhoneError(null);
+              }}
               placeholder="e.g. 0712345678"
               className="h-10 w-full rounded-xl border border-outline-variant bg-white px-3.5 text-sm text-on-surface outline-none transition-colors focus:border-[#00a94e] focus:ring-2 focus:ring-[#00a94e]/20"
             />
+            {phoneError ? (
+              <p role="alert" className="mt-1.5 text-xs font-medium text-error">
+                {phoneError}
+              </p>
+            ) : null}
           </div>
         ) : null}
 
@@ -187,7 +209,7 @@ export default function MpesaModal({
           <button
             type="button"
             disabled={!mpesaPhone.trim()}
-            onClick={() => void onSendStk(mpesaPhone.trim())}
+            onClick={triggerSendStk}
             className="w-full cursor-pointer rounded-xl bg-[#00a94e] py-3 text-xs font-bold text-white shadow-md transition-colors hover:bg-[#009143] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {stage === "failed" ? "Retry M-Pesa STK Push" : "Send M-Pesa STK Push"}

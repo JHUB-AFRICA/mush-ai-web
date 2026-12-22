@@ -13,13 +13,22 @@ import {
 } from "lucide-react";
 import { formatKsh, formatNumber } from "@/lib/format";
 import { formatDateTime, relativeDate } from "@/lib/admin/format";
+import type { ServerPagination } from "@/lib/admin/pagination";
 import type { AdminOrder, AdminView } from "@/lib/admin/types";
 import { useAdminToast } from "./AdminToast";
-import { Card, EmptyState, FilterCard, Input, Modal, PageHeader, Pill, StatCard, Tooltip } from "./ui";
+import { Card, EmptyState, FilterCard, Input, Modal, PageHeader, Pagination, Pill, StatCard, Tooltip } from "./ui";
 import { useLiveNow } from "./useLiveNow";
+import { useServerPagination } from "./useServerPagination";
 
-export default function AbandonedCartsView({ data }: { data: AdminView }) {
+export default function AbandonedCartsView({
+  data,
+  serverPagination,
+}: {
+  data: AdminView;
+  serverPagination?: ServerPagination;
+}) {
   const toast = useAdminToast();
+  const { goToPage } = useServerPagination();
   const [query, setQuery] = useState("");
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [selectedCart, setSelectedCart] = useState<AdminOrder | null>(null);
@@ -242,6 +251,15 @@ export default function AbandonedCartsView({ data }: { data: AdminView }) {
             ))}
           </div>
         )}
+        {serverPagination ? (
+          <Pagination
+            page={serverPagination.page}
+            pageSize={serverPagination.pageSize}
+            totalItems={serverPagination.totalItems}
+            onPageChange={goToPage}
+            itemLabel="abandoned carts"
+          />
+        ) : null}
       </Card>
 
       {/* Details Modal */}

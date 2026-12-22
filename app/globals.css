@@ -119,6 +119,16 @@
     letter-spacing: inherit;
   }
 
+  a[href],
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  select:not(:disabled),
+  summary,
+  label[for] {
+    cursor: pointer;
+  }
+
   th, td {
     font-variant-numeric: tabular-nums;
   }
