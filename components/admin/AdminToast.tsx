@@ -326,7 +326,7 @@ export function AdminToastProvider({
       <div
         aria-live="polite"
         aria-atomic="false"
-        className="pointer-events-none fixed bottom-4 left-4 z-[120] flex w-[calc(100vw-2rem)] max-w-sm flex-col-reverse gap-2.5 sm:bottom-6 sm:left-6"
+        className="pointer-events-none fixed bottom-4 left-4 z-[150] flex w-[calc(100vw-2rem)] max-w-sm flex-col-reverse gap-2.5 sm:bottom-6 sm:left-6"
       >
         <AnimatePresence initial={false} mode="popLayout">
           {toasts.map((item) => (

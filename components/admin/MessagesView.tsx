@@ -165,6 +165,8 @@ export default function MessagesView({ data }: { data: AdminView }) {
 
       setTestTargetId(null);
       router.refresh();
+    } catch {
+      toast.error("Could not reach the server to send the test message.");
     } finally {
       setSendingTest(false);
     }
@@ -596,7 +598,13 @@ export default function MessagesView({ data }: { data: AdminView }) {
         width="max-w-md"
       >
         {testTemplate ? (
-          <div className="space-y-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleSendTest();
+            }}
+            className="space-y-4"
+          >
             <p className="text-sm text-on-surface-variant">
               Send a sample of <strong>{testTemplate.name}</strong> to your inbox or WhatsApp.
             </p>
@@ -635,16 +643,15 @@ export default function MessagesView({ data }: { data: AdminView }) {
                 Cancel
               </Button>
               <Button
-                type="button"
+                type="submit"
                 variant="primary"
                 disabled={sendingTest}
-                onClick={handleSendTest}
               >
                 <Send size={14} />
                 {sendingTest ? "Sending…" : "Send Test"}
               </Button>
             </div>
-          </div>
+          </form>
         ) : null}
       </Modal>
     </>
