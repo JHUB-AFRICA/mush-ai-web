@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Calendar,
   CheckCircle2,
   Eye,
-  MoreVertical,
   Plus,
   Search,
   Star,
@@ -25,6 +24,7 @@ import {
   Modal,
   PageHeader,
   Pill,
+  RowActionsMenu,
   Select,
   Tooltip,
 } from "./ui";
@@ -104,8 +104,6 @@ export default function ReviewsView() {
 
   const [viewingReview, setViewingReview] = useState<Review | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<Review | null>(null);
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
 
   // Add Review Modal
   const [addOpen, setAddOpen] = useState(false);
@@ -114,17 +112,6 @@ export default function ReviewsView() {
   const [newProduct, setNewProduct] = useState("");
   const [newRating, setNewRating] = useState("5");
   const [newComment, setNewComment] = useState("");
-
-  useEffect(() => {
-    if (!openMenuId) return;
-    function handleOutside(event: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setOpenMenuId(null);
-      }
-    }
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, [openMenuId]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -146,7 +133,6 @@ export default function ReviewsView() {
   }, [reviews, query, dateFilter, approvalFilter, ratingFilter, sortAsc]);
 
   const toggleStatus = (id: string) => {
-    setOpenMenuId(null);
     const target = reviews.find((r) => r.id === id);
     if (!target) return;
     const nextStatus = target.status === "approved" ? "pending" : "approved";
@@ -164,7 +150,6 @@ export default function ReviewsView() {
   };
 
   const deleteReview = (id: string) => {
-    setOpenMenuId(null);
     const target = reviews.find((r) => r.id === id);
     setReviews((prev) => prev.filter((r) => r.id !== id));
     if (viewingReview?.id === id) setViewingReview(null);
@@ -325,10 +310,7 @@ export default function ReviewsView() {
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/40 bg-surface-container-lowest">
-              {filtered.map((rev) => {
-                const menuOpen = openMenuId === rev.id;
-
-                return (
+              {filtered.map((rev) => (
                   <tr
                     key={rev.id}
                     onClick={() => setViewingReview(rev)}
@@ -417,71 +399,34 @@ export default function ReviewsView() {
                           </button>
                         </Tooltip>
 
-                        <div
-                          className="relative"
-                          ref={menuOpen ? menuRef : undefined}
-                        >
-                          <Tooltip content="More actions">
-                            <button
-                              type="button"
-                              aria-label="More actions"
-                              onClick={() => setOpenMenuId(menuOpen ? null : rev.id)}
-                              className="grid size-8 cursor-pointer place-items-center rounded-full border border-outline-variant/70 bg-surface-container-lowest text-on-surface-variant transition-colors hover:border-primary/40 hover:bg-surface-container-low hover:text-on-surface"
-                            >
-                              <MoreVertical size={14} />
-                            </button>
-                          </Tooltip>
-
-                          {menuOpen ? (
-                            <div className="absolute right-0 top-10 z-30 w-44 overflow-hidden rounded-xl border border-outline-variant/70 bg-surface-container-lowest p-1.5 text-left shadow-[0_12px_32px_rgba(5,45,22,0.14)]">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setOpenMenuId(null);
-                                  setViewingReview(rev);
-                                }}
-                                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-on-surface hover:bg-surface-container-low"
-                              >
-                                <Eye size={13} className="text-primary" />
-                                View details
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => toggleStatus(rev.id)}
-                                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-on-surface hover:bg-surface-container-low"
-                              >
-                                {rev.status === "approved" ? (
-                                  <>
-                                    <XCircle size={13} />
-                                    Move to pending
-                                  </>
-                                ) : (
-                                  <>
-                                    <CheckCircle2 size={13} className="text-primary" />
-                                    Approve &amp; publish
-                                  </>
-                                )}
-                              </button>
-                              <div className="my-1 border-t border-outline-variant/40" />
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setOpenMenuId(null);
-                                  setDeleteCandidate(rev);
-                                }}
-                                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-secondary hover:bg-secondary/10"
-                              >
-                                <Trash2 size={13} />
-                                Delete review
-                              </button>
-                            </div>
-                          ) : null}
-                        </div>
+                        <RowActionsMenu
+                          label={`Actions for ${rev.customerName}`}
+                          items={[
+                            {
+                              label: "View details",
+                              icon: Eye,
+                              onClick: () => setViewingReview(rev),
+                            },
+                            {
+                              label:
+                                rev.status === "approved"
+                                  ? "Move to pending"
+                                  : "Approve & publish",
+                              icon: rev.status === "approved" ? XCircle : CheckCircle2,
+                              onClick: () => toggleStatus(rev.id),
+                            },
+                            {
+                              label: "Delete review",
+                              icon: Trash2,
+                              tone: "danger",
+                              onClick: () => setDeleteCandidate(rev),
+                            },
+                          ]}
+                        />
                       </div>
                     </td>
                   </tr>
-                );
-              })}
+              ))}
             </tbody>
           </table>
         </DataTableContainer>
