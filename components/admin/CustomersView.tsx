@@ -158,7 +158,7 @@ export default function CustomersView({
             description="Try a different search query."
           />
         ) : viewMode === "list" ? (
-          <div className="overflow-x-auto">
+          <div className="admin-sticky-table">
             <table className="w-full min-w-[880px] text-left text-body-sm">
               <thead className="border-b border-outline-variant/60 bg-surface-container-low text-label-sm font-semibold uppercase tracking-wider text-outline">
                 <tr>

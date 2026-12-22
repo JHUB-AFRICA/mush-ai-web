@@ -135,6 +135,7 @@ export default function ReviewsView() {
   const toggleStatus = (id: string) => {
     const target = reviews.find((r) => r.id === id);
     if (!target) return;
+    const prevStatus = target.status;
     const nextStatus = target.status === "approved" ? "pending" : "approved";
     setReviews((prev) =>
       prev.map((r) => (r.id === id ? { ...r, status: nextStatus } : r)),
@@ -142,20 +143,35 @@ export default function ReviewsView() {
     if (viewingReview?.id === id) {
       setViewingReview({ ...target, status: nextStatus });
     }
-    toast.success(
+    toast.undoable(
       nextStatus === "approved"
         ? `Approved review from ${target.customerName}.`
         : `Moved review from ${target.customerName} to pending.`,
+      {
+        tone: "success",
+        onUndo: () => {
+          setReviews((prev) =>
+            prev.map((r) => (r.id === id ? { ...r, status: prevStatus } : r)),
+          );
+          toast.info(`Reverted review from ${target.customerName}.`);
+        },
+      },
     );
   };
 
   const deleteReview = (id: string) => {
     const target = reviews.find((r) => r.id === id);
+    if (!target) return;
     setReviews((prev) => prev.filter((r) => r.id !== id));
     if (viewingReview?.id === id) setViewingReview(null);
-    toast.success(
-      target ? `Deleted review from ${target.customerName}.` : "Review deleted.",
-    );
+    toast.undoable(`Deleted review from ${target.customerName}.`, {
+      tone: "warning",
+      description: "Click Undo to restore this review.",
+      onUndo: () => {
+        setReviews((prev) => [target, ...prev]);
+        toast.success(`Restored review from ${target.customerName}.`);
+      },
+    });
   };
 
   function handleAddReview(event: React.FormEvent) {

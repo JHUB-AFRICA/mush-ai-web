@@ -402,7 +402,7 @@ export default function OrdersView({
             description="Try a different search term or status filter."
           />
         ) : viewMode === "list" ? (
-          <div className="overflow-x-auto">
+          <div className="admin-sticky-table">
             <table className="w-full min-w-[880px] text-left text-sm">
               <thead className="bg-surface-container-low text-label-sm font-semibold uppercase tracking-wider text-outline">
                 <tr>

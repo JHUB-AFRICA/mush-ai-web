@@ -16,6 +16,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Info,
+  Undo2,
   X,
 } from "lucide-react";
 
@@ -50,6 +51,15 @@ type AdminToastContextValue = {
   error: (title: string, description?: string) => string;
   warning: (title: string, description?: string) => string;
   info: (title: string, description?: string) => string;
+  undoable: (
+    title: string,
+    options: {
+      description?: string;
+      tone?: AdminToastTone;
+      duration?: number;
+      onUndo: () => void | Promise<void>;
+    },
+  ) => string;
   dismiss: (id: string) => void;
   clear: () => void;
 };
@@ -130,9 +140,9 @@ function ToastCard({
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, x: 32, scale: 0.96 }}
+      initial={{ opacity: 0, x: -32, scale: 0.96 }}
       animate={{ opacity: 1, x: 0, scale: 1 }}
-      exit={{ opacity: 0, x: 28, scale: 0.96 }}
+      exit={{ opacity: 0, x: -28, scale: 0.96 }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
       role={item.tone === "error" ? "alert" : "status"}
       onMouseEnter={() => setPaused(true)}
@@ -176,8 +186,11 @@ function ToastCard({
                     item.action?.onClick?.();
                     onDismiss(item.id);
                   }}
-                  className="inline-flex cursor-pointer items-center rounded-lg bg-surface-container-low px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-on-primary"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-on-primary"
                 >
+                  {item.action.label.toLowerCase() === "undo" ? (
+                    <Undo2 size={12} />
+                  ) : null}
                   {item.action.label}
                 </button>
               )}
@@ -277,9 +290,34 @@ export function AdminToastProvider({
     [toast],
   );
 
+  const undoable = useCallback(
+    (
+      title: string,
+      options: {
+        description?: string;
+        tone?: AdminToastTone;
+        duration?: number;
+        onUndo: () => void | Promise<void>;
+      },
+    ) =>
+      toast({
+        title,
+        description: options.description,
+        tone: options.tone ?? "warning",
+        duration: options.duration ?? 6000,
+        action: {
+          label: "Undo",
+          onClick: () => {
+            void options.onUndo();
+          },
+        },
+      }),
+    [toast],
+  );
+
   const value = useMemo<AdminToastContextValue>(
-    () => ({ toast, success, error, warning, info, dismiss, clear }),
-    [toast, success, error, warning, info, dismiss, clear],
+    () => ({ toast, success, error, warning, info, undoable, dismiss, clear }),
+    [toast, success, error, warning, info, undoable, dismiss, clear],
   );
 
   return (
@@ -288,7 +326,7 @@ export function AdminToastProvider({
       <div
         aria-live="polite"
         aria-atomic="false"
-        className="pointer-events-none fixed right-4 top-4 z-[100] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2.5 sm:right-6 sm:top-6"
+        className="pointer-events-none fixed bottom-4 left-4 z-[120] flex w-[calc(100vw-2rem)] max-w-sm flex-col-reverse gap-2.5 sm:bottom-6 sm:left-6"
       >
         <AnimatePresence initial={false} mode="popLayout">
           {toasts.map((item) => (

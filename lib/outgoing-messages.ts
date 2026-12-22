@@ -21,7 +21,7 @@ import {
   type WhatsAppDispatchResult,
 } from "./whatsapp";
 
-const MAX_OUTGOING_LOGS = 200;
+const MAX_OUTGOING_LOGS = 100;
 
 function resolveAppBaseUrl(requestOrigin?: string): string {
   const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
@@ -141,6 +141,8 @@ export async function sendTemplatedEmail(params: {
     recipient,
     subject,
     preview: body.slice(0, 160),
+    bodyText: text,
+    html,
     status: result.sent ? "sent" : result.skipped ? "skipped" : "failed",
     mode: "smtp",
     error:
@@ -216,6 +218,7 @@ export async function sendTemplatedWhatsApp(params: {
     channel: "whatsapp",
     recipient: `+${normalizedPhone}`,
     preview: fallbackText.slice(0, 160),
+    bodyText: fallbackText,
     status: result.sent ? "sent" : result.skipped ? "skipped" : "failed",
     mode: result.mode,
     error: result.error || (result.skipped ? result.status : undefined),

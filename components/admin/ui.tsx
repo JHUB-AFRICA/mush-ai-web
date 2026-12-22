@@ -233,7 +233,7 @@ export function DataTableContainer({
     <div
       className={`overflow-hidden rounded-2xl bg-surface-container-lowest shadow-[0_4px_24px_rgba(5,45,22,0.05)] ${className}`}
     >
-      <div className="overflow-x-auto">{children}</div>
+      <div className="admin-sticky-table">{children}</div>
     </div>
   );
 }
