@@ -1064,7 +1064,7 @@ export default function NewsletterView({
             description="Try a different email or status filter."
           />
         ) : viewMode === "list" ? (
-          <div className="overflow-x-auto">
+          <div className="admin-sticky-table">
             <table className="w-full min-w-[760px] text-left text-body-sm">
               <thead className="border-b border-outline-variant/60 bg-surface-container-low text-label-sm font-semibold uppercase tracking-wider text-outline">
                 <tr>

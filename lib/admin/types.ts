@@ -225,6 +225,8 @@ export type OutgoingMessageLog = {
   recipient: string;
   subject?: string;
   preview: string;
+  bodyText?: string;
+  html?: string;
   status: "sent" | "skipped" | "failed";
   mode?: "template" | "text" | "smtp";
   error?: string;

@@ -90,6 +90,7 @@ export default function ContactMessagesView({
     id: string,
     payload: { status?: MessageStatus; delete?: boolean; silent?: boolean },
   ) {
+    const previousStatus = data.messages.find((m) => m.id === id)?.status;
     startUpdating(async () => {
       const response = await fetch(`/api/admin/messages/${id}`, {
         method: payload.delete ? "DELETE" : "PATCH",
@@ -106,11 +107,21 @@ export default function ContactMessagesView({
         if (selectedId === id) setSelectedId(null);
         toast.success("Message deleted.");
       } else if (payload.status && !payload.silent) {
-        toast.success(
+        const label =
           payload.status === "unread"
             ? "Marked as new."
-            : `Marked as ${payload.status}.`,
-        );
+            : `Marked as ${payload.status}.`;
+        if (previousStatus && previousStatus !== payload.status) {
+          toast.undoable(label, {
+            tone: "success",
+            onUndo: () => {
+              updateMessage(id, { status: previousStatus, silent: true });
+              toast.info("Message status restored.");
+            },
+          });
+        } else {
+          toast.success(label);
+        }
       }
       router.refresh();
     });

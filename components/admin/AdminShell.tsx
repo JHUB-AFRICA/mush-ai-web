@@ -94,12 +94,13 @@ const NAV_SECTIONS: NavSection[] = [
   },
   {
     heading: "System",
-    items: [
-      { label: "Notifications", href: "/admin/notifications", icon: Bell },
-      { label: "Settings", href: "/admin/settings", icon: Settings },
-    ],
+    items: [{ label: "Settings", href: "/admin/settings", icon: Settings }],
   },
 ];
+
+const EXTRA_BREADCRUMB_LABELS: Record<string, string> = {
+  "/admin/notifications": "Notifications",
+};
 
 const NAV_ITEMS: NavItem[] = NAV_SECTIONS.flatMap((section) => section.items);
 
@@ -431,7 +432,7 @@ export default function AdminShell({
       </div>
 
       {/* Grouped Nav Sections */}
-      <nav className="flex-1 overflow-y-auto px-2.5 py-5">
+      <nav className="no-scrollbar flex-1 overflow-y-auto px-2.5 py-5">
         <div className="space-y-5">
           {NAV_SECTIONS.map((section, sectionIdx) => (
             <div key={section.heading ?? `section-${sectionIdx}`} className="space-y-1">
@@ -923,6 +924,8 @@ export default function AdminShell({
               const currentNav = NAV_ITEMS.find((item) =>
                 isActivePath(pathname, item.href),
               );
+              const currentLabel =
+                currentNav?.label ?? EXTRA_BREADCRUMB_LABELS[pathname];
               const isDashboard = pathname === "/admin";
               return (
                 <nav
@@ -937,11 +940,11 @@ export default function AdminShell({
                   >
                     Dashboard
                   </Link>
-                  {!isDashboard && currentNav ? (
+                  {!isDashboard && currentLabel ? (
                     <>
                       <ChevronRight size={13} className="text-outline/70" />
                       <span className="font-semibold text-on-surface">
-                        {currentNav.label}
+                        {currentLabel}
                       </span>
                     </>
                   ) : null}

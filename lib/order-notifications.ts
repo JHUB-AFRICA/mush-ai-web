@@ -1,6 +1,7 @@
 import { formatKsh } from "./format";
 import { generateReceiptPdf } from "./receipt-pdf";
-import { buildReceiptHtml, formatEastAfricaDateTime, type EmailDispatchResult } from "./receipt";
+import { formatEastAfricaDateTime, type EmailDispatchResult } from "./receipt";
+import { buildOrderReceiptSummaryHtml } from "./message-templates";
 import {
   sendAdminNewOrderAlert,
   sendTemplatedEmail,
@@ -121,7 +122,15 @@ export async function dispatchOrderConfirmation(
     );
   }
 
-  const receiptHtml = buildReceiptHtml(order, { receiptUrl, downloadUrl });
+  const extraReceiptHtml = buildOrderReceiptSummaryHtml({
+    items: order.items.map((item) => ({
+      name: item.name,
+      quantity: item.quantity,
+      lineTotalFormatted: formatKsh(item.lineTotal),
+    })),
+    totalFormatted: formatKsh(order.total),
+    paymentLabel: order.paymentMethod === "card" ? "Card" : "M-Pesa",
+  });
 
   const [whatsapp, email] = await Promise.all([
     sendTemplatedWhatsApp({
@@ -140,7 +149,7 @@ export async function dispatchOrderConfirmation(
       templateId: "order_confirmation",
       to: order.email,
       variables: sharedVars,
-      htmlOverride: receiptHtml,
+      extraHtml: extraReceiptHtml,
       attachments: pdfBytes
         ? [
             {

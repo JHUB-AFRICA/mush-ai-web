@@ -711,6 +711,32 @@ export function buildBrandedEmailHtml(params: {
 </html>`;
 }
 
+export function buildOrderReceiptSummaryHtml(params: {
+  items: Array<{ name: string; quantity: number; lineTotalFormatted: string }>;
+  totalFormatted: string;
+  paymentLabel?: string;
+}): string {
+  const rows = params.items
+    .map(
+      (item) => `<tr>
+        <td style="padding:7px 0;color:#424842;">${escapeHtml(item.name)} &times; ${item.quantity}</td>
+        <td style="padding:7px 0;text-align:right;font-weight:600;color:#052d16;white-space:nowrap;">${escapeHtml(item.lineTotalFormatted)}</td>
+      </tr>`,
+    )
+    .join("");
+
+  return `<div style="margin-top:22px;border-top:1px dashed #d7cfc9;padding-top:16px;">
+    <table style="width:100%;border-collapse:collapse;font-size:13px;">
+      ${rows}
+      <tr>
+        <td style="padding:10px 0 0;border-top:1px solid #e2d8d1;font-weight:700;color:#052d16;">Total Paid (${escapeHtml(params.paymentLabel || "M-Pesa")})</td>
+        <td style="padding:10px 0 0;border-top:1px solid #e2d8d1;text-align:right;font-weight:800;font-size:15px;color:#052d16;white-space:nowrap;">${escapeHtml(params.totalFormatted)}</td>
+      </tr>
+    </table>
+    <p style="margin:12px 0 0;font-size:11px;color:#6f756e;">Official SmartMushroom PDF receipt attached automatically.</p>
+  </div>`;
+}
+
 /**
  * Builds the exact HTML rendered in both live email dispatches and the Admin Preview Modal.
  */

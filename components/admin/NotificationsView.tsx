@@ -100,8 +100,9 @@ export default function NotificationsView({
 
   async function handleRestock(notification: AdminNotification) {
     setBusyId(notification.id);
+    const previousStock = notification.meta?.stock ?? 0;
     try {
-      const nextStock = (notification.meta?.stock ?? 0) + 10;
+      const nextStock = previousStock + 10;
       const response = await fetch(
         `/api/admin/products/${encodeURIComponent(notification.targetId)}`,
         {
@@ -114,7 +115,21 @@ export default function NotificationsView({
         toast.error("Could not restock product.");
         return;
       }
-      toast.success(`Added 10 units (${nextStock} in stock).`);
+      toast.undoable(`Added 10 units (${nextStock} in stock).`, {
+        tone: "success",
+        onUndo: async () => {
+          await fetch(
+            `/api/admin/products/${encodeURIComponent(notification.targetId)}`,
+            {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ stock: previousStock }),
+            },
+          );
+          toast.info(`Reverted stock to ${previousStock} units.`);
+          router.refresh();
+        },
+      });
       router.refresh();
     } finally {
       setBusyId(null);
@@ -136,7 +151,21 @@ export default function NotificationsView({
         toast.error("Could not mark message as read.");
         return;
       }
-      toast.success("Message marked as read.");
+      toast.undoable("Message marked as read.", {
+        tone: "success",
+        onUndo: async () => {
+          await fetch(
+            `/api/admin/messages/${encodeURIComponent(notification.targetId)}`,
+            {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ status: "unread" }),
+            },
+          );
+          toast.info("Message restored to unread.");
+          router.refresh();
+        },
+      });
       router.refresh();
     } finally {
       setBusyId(null);
