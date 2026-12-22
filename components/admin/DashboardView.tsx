@@ -347,7 +347,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
             ) : (
               <Link
                 href="/admin/products"
-                className="group inline-flex cursor-pointer items-center gap-1 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs font-semibold text-primary transition-all hover:border-primary/40 hover:bg-primary hover:text-on-primary"
+                className="group inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10 active:bg-primary active:text-on-primary"
               >
                 Manage stock
                 <ChevronRight
@@ -554,7 +554,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
             <span>{activeSummary.note}</span>
             <Link
               href={activeSummary.href}
-              className="group inline-flex cursor-pointer items-center gap-1 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs font-semibold text-primary transition-all hover:border-primary/40 hover:bg-primary hover:text-on-primary"
+              className="group inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10 active:bg-primary active:text-on-primary"
             >
               {activeSummary.linkLabel}
               <ChevronRight
@@ -575,7 +575,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
             action={
               <Link
                 href="/admin/orders"
-                className="group inline-flex cursor-pointer items-center gap-1 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs font-semibold text-primary transition-all hover:border-primary/40 hover:bg-primary hover:text-on-primary"
+                className="group inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10 active:bg-primary active:text-on-primary"
               >
                 View all
                 <ChevronRight
@@ -646,7 +646,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
             action={
               <Link
                 href="/admin/products"
-                className="group inline-flex cursor-pointer items-center gap-1 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs font-semibold text-primary transition-all hover:border-primary/40 hover:bg-primary hover:text-on-primary"
+                className="group inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10 active:bg-primary active:text-on-primary"
               >
                 Catalogue
                 <ChevronRight
