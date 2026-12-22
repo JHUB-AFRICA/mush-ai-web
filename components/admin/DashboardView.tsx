@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   ChevronRight,
   Info,
-  MessageSquare,
 } from "lucide-react";
 import { formatKsh, formatNumber } from "@/lib/format";
 import { relativeDate } from "@/lib/admin/format";
@@ -79,10 +78,6 @@ export default function DashboardView({ data }: { data: AdminView }) {
     .filter((order) => order.status === "pending")
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-  const unreadMessagesList = [...data.messages]
-    .filter((message) => message.status === "unread")
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
   const deliveryOrders = data.orders.filter(
     (o) => o.pickupOption === "delivery" && o.status !== "failed" && o.status !== "cancelled",
   ).length;
@@ -100,8 +95,7 @@ export default function DashboardView({ data }: { data: AdminView }) {
   const totalUnitsSold = data.products.reduce((sum, p) => sum + p.sales, 0);
   const outOfStockCount = data.products.filter((p) => p.stock === 0).length;
 
-  const attentionCount =
-    metrics.pending + metrics.lowStock.length + metrics.unreadMessages;
+  const attentionCount = metrics.pending + metrics.lowStock.length;
 
   const summarySections: Record<
     SummaryTab,
@@ -238,12 +232,16 @@ export default function DashboardView({ data }: { data: AdminView }) {
           href: "/admin/abandoned-carts",
         },
         {
-          label: "Unread inquiries",
-          value: formatNumber(metrics.unreadMessages),
-          hint: `${formatNumber(data.messages.length)} total inbox threads`,
+          label: "Message templates",
+          value: formatNumber(
+            data.messageTemplates.filter(
+              (t) => t.email.enabled || (t.whatsapp.supported && t.whatsapp.enabled),
+            ).length,
+          ),
+          hint: `${formatNumber(data.outgoingLogs.length)} automated dispatches logged`,
           tooltip:
-            "Contact form messages waiting to be read or replied to in the admin inbox.",
-          href: "/admin/messages?status=unread",
+            "Active automated outgoing Email and WhatsApp templates configured in Message Templates.",
+          href: "/admin/messages",
         },
       ],
     },
@@ -402,37 +400,6 @@ export default function DashboardView({ data }: { data: AdminView }) {
                     {product.stock === 0
                       ? "Out of stock"
                       : `${formatNumber(product.stock)} left`}
-                  </span>
-                  <ChevronRight
-                    size={16}
-                    className="text-outline transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
-                  />
-                </div>
-              </Link>
-            ))}
-
-            {unreadMessagesList.map((message) => (
-              <Link
-                key={`msg-${message.id}`}
-                href={`/admin/messages?message=${encodeURIComponent(message.id)}`}
-                className="group flex cursor-pointer items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface-container-low/60"
-              >
-                <div className="flex min-w-0 items-center gap-3.5">
-                  <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                    <MessageSquare size={18} />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-sm text-on-surface transition-colors group-hover:text-primary">
-                      {message.name} · {message.subject}
-                    </p>
-                    <p className="truncate text-xs text-outline">
-                      Unread inquiry · {relativeDate(message.createdAt, liveNow ?? undefined)}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <span className="whitespace-nowrap text-label-sm font-semibold text-secondary">
-                    Unread
                   </span>
                   <ChevronRight
                     size={16}

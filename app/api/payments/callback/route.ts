@@ -2,6 +2,7 @@ import { withTransaction } from "@/lib/db";
 import { handleError, ok, readJson } from "@/lib/api";
 import { mutateStore } from "@/lib/admin/store";
 import { dispatchOrderConfirmation } from "@/lib/order-notifications";
+import { sendOrderStatusUpdateNotifications } from "@/lib/outgoing-messages";
 import type { AdminOrder } from "@/lib/admin/types";
 
 interface DarajaCallbackMetadataItem {
@@ -123,14 +124,15 @@ export async function POST(request: Request): Promise<Response> {
 
     // 2. Update admin-store.json with exact MpesaReceiptNumber & paidAt
     let confirmedOrder: AdminOrder | null = null;
+    let failedOrder: AdminOrder | null = null;
     try {
-      confirmedOrder = await mutateStore((store) => {
+      await mutateStore((store) => {
         const ord = store.orders.find(
           (o) =>
             o.checkoutRequestId === CheckoutRequestID ||
             o.paymentReference === CheckoutRequestID,
         );
-        if (!ord) return null;
+        if (!ord) return;
 
         ord.updatedAt = new Date().toISOString();
         if (isSuccess) {
@@ -141,10 +143,10 @@ export async function POST(request: Request): Promise<Response> {
             ord.mpesaReceiptNumber = mpesaReceiptNumber;
             ord.paymentReference = mpesaReceiptNumber;
           }
-          return { ...ord };
+          confirmedOrder = { ...ord };
         } else {
           ord.status = "failed";
-          return null;
+          failedOrder = { ...ord };
         }
       });
     } catch (storeErr) {
@@ -154,9 +156,17 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
 
-    // 3. Send WhatsApp + Email Receipt once confirmed
+    // 3. Send WhatsApp + Email Receipt once confirmed, or payment-failed retry notice
     if (isSuccess && confirmedOrder) {
       await dispatchOrderConfirmation(confirmedOrder, requestOrigin);
+    } else if (!isSuccess && failedOrder) {
+      void sendOrderStatusUpdateNotifications({
+        order: failedOrder,
+        type: "payment_failed",
+        requestOrigin,
+      }).catch((err) => {
+        console.warn("[Daraja Webhook] Payment-failed notice error:", (err as Error)?.message);
+      });
     }
 
     return ok({ ResultCode: 0, ResultDesc: "Accepted" });

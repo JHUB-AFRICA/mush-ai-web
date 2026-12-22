@@ -213,6 +213,201 @@ async function uploadWhatsAppPdfMedia(params: {
   return { id: data.id };
 }
 
+export function isWhatsAppConfigured(): boolean {
+  return Boolean(
+    process.env.WHATSAPP_ACCESS_TOKEN?.trim() &&
+      process.env.WHATSAPP_PHONE_NUMBER_ID?.trim(),
+  );
+}
+
+export interface SendWhatsAppMessageParams {
+  to: string;
+  text: string;
+  templateName?: string;
+  templateLanguage?: string;
+  templateParameters?: string[];
+  hasDocumentHeader?: boolean;
+  pdfBytes?: Uint8Array;
+  pdfFilename?: string;
+  pdfUrl?: string;
+  pdfCaption?: string;
+}
+
+/**
+ * Sends a WhatsApp message via Meta Cloud API.
+ * - When `templateName` is provided, sends an approved Meta template (`type: "template"`),
+ *   which is required in production outside the 24-hour customer service window.
+ * - Otherwise sends a free-form text message (`type: "text"`), suitable inside 24h windows
+ *   or test/sandbox environments.
+ */
+export async function sendWhatsAppMessage(
+  params: SendWhatsAppMessageParams,
+): Promise<WhatsAppDispatchResult & { mode?: "template" | "text" }> {
+  const recipient = formatWhatsAppPhone(params.to);
+  if (!recipient) {
+    return {
+      sent: false,
+      error: `Invalid phone number for WhatsApp: ${params.to}`,
+    };
+  }
+
+  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+  const apiVersion = (process.env.WHATSAPP_API_VERSION || "v25.0").trim();
+  const templateName = params.templateName?.trim();
+  const templateLang = (params.templateLanguage || process.env.WHATSAPP_TEMPLATE_LANG || "en_US").trim();
+
+  if (!accessToken || !phoneNumberId) {
+    console.info(
+      `[WhatsApp] Cloud API credentials not configured. Would auto-send to +${recipient}:\n${params.text}`,
+    );
+    return {
+      sent: false,
+      skipped: true,
+      mode: templateName ? "template" : "text",
+      status:
+        "Set WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID in .env.local to enable automatic WhatsApp messages",
+    };
+  }
+
+  const endpoint = `https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`;
+  const pdfFilename = params.pdfFilename || "SmartMushroom-Document.pdf";
+
+  try {
+    let uploadedMediaId: string | undefined;
+    if (params.pdfBytes) {
+      try {
+        const uploadResult = await uploadWhatsAppPdfMedia({
+          apiVersion,
+          phoneNumberId,
+          accessToken,
+          pdfBytes: params.pdfBytes,
+          filename: pdfFilename,
+        });
+        if (uploadResult.id) {
+          uploadedMediaId = uploadResult.id;
+        } else {
+          console.warn(`[WhatsApp] PDF media upload warning:`, uploadResult.error);
+        }
+      } catch (pdfErr) {
+        console.warn(`[WhatsApp] Could not upload PDF media:`, describeFetchError(pdfErr));
+      }
+    }
+
+    let primaryPayload: Record<string, unknown>;
+    let pdfSentInsideTemplate = false;
+    const mode: "template" | "text" = templateName ? "template" : "text";
+
+    if (templateName) {
+      const components: Array<Record<string, unknown>> = [];
+
+      if (params.hasDocumentHeader && (uploadedMediaId || params.pdfUrl)) {
+        components.push({
+          type: "header",
+          parameters: [
+            {
+              type: "document",
+              document: uploadedMediaId
+                ? { id: uploadedMediaId, filename: pdfFilename }
+                : { link: params.pdfUrl, filename: pdfFilename },
+            },
+          ],
+        });
+        pdfSentInsideTemplate = true;
+      }
+
+      if (templateName !== "hello_world" && params.templateParameters?.length) {
+        components.push({
+          type: "body",
+          parameters: params.templateParameters.map((val) => ({
+            type: "text",
+            text: val,
+          })),
+        });
+      }
+
+      primaryPayload = {
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: recipient,
+        type: "template",
+        template: {
+          name: templateName,
+          language: { code: templateLang },
+          ...(components.length > 0 ? { components } : {}),
+        },
+      };
+    } else {
+      primaryPayload = {
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: recipient,
+        type: "text",
+        text: {
+          preview_url: true,
+          body: params.text,
+        },
+      };
+    }
+
+    const primaryResult = await postWhatsAppGraphMessage(
+      endpoint,
+      accessToken,
+      primaryPayload,
+    );
+
+    if (!primaryResult.ok) {
+      return {
+        sent: false,
+        mode,
+        error: primaryResult.error,
+      };
+    }
+
+    let documentSent = pdfSentInsideTemplate;
+    let documentMessageId: string | undefined = pdfSentInsideTemplate
+      ? primaryResult.messageId
+      : undefined;
+
+    if (!pdfSentInsideTemplate && (uploadedMediaId || params.pdfUrl)) {
+      const caption = params.pdfCaption || "Official SmartMushroom Document";
+      const documentPayload = uploadedMediaId
+        ? { id: uploadedMediaId, filename: pdfFilename, caption }
+        : { link: params.pdfUrl, filename: pdfFilename, caption };
+
+      const docResult = await postWhatsAppGraphMessage(endpoint, accessToken, {
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: recipient,
+        type: "document",
+        document: documentPayload,
+      });
+
+      if (docResult.ok) {
+        documentSent = true;
+        documentMessageId = docResult.messageId;
+      } else {
+        console.warn(`[WhatsApp] PDF attachment failed:`, docResult.error);
+      }
+    }
+
+    return {
+      sent: true,
+      mode,
+      messageId: primaryResult.messageId,
+      documentSent,
+      documentMessageId,
+      status: primaryResult.status,
+    };
+  } catch (err) {
+    return {
+      sent: false,
+      mode: templateName ? "template" : "text",
+      error: describeFetchError(err) || "WhatsApp Cloud API network error",
+    };
+  }
+}
+
 export async function sendWhatsAppReceipt(params: {
   to: string;
   order: AdminOrder;

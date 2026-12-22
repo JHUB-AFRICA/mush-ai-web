@@ -3,6 +3,7 @@ import { asNumber, asString, fail, handleError, ok, readJson } from "@/lib/api";
 import { requireAdmin } from "@/lib/admin/api";
 import { mutateStore } from "@/lib/admin/store";
 import type { AdminProduct, AdminProductSpec } from "@/lib/admin/types";
+import { sendAdminLowStockAlert } from "@/lib/outgoing-messages";
 
 function parseFeatures(raw: unknown): string[] | null {
   if (!Array.isArray(raw)) return null;
@@ -80,15 +81,24 @@ export async function PATCH(
       return fail("Image must be a valid URL (https://...) or local /images/... path");
     }
 
+    let stockDroppedToLow = false;
+
     const product = await mutateStore((store) => {
       const target = store.products.find((entry) => entry.id === id);
       if (!target) return null;
+      const previousStock = target.stock;
+      const threshold = store.settings.lowStockThreshold ?? 10;
       if (name !== null) target.name = name;
       if (category !== null) target.category = category;
       if (sku !== null) target.sku = sku;
       if (unit !== null) target.unit = unit;
       if (price !== null) target.price = price;
-      if (stock !== null) target.stock = stock;
+      if (stock !== null) {
+        target.stock = stock;
+        if (stock <= threshold && previousStock > threshold) {
+          stockDroppedToLow = true;
+        }
+      }
       if (status !== null) target.status = status;
       if (badge !== null) target.badge = badge;
       if (badgeTone === "forest" || badgeTone === "ember") {
@@ -108,6 +118,13 @@ export async function PATCH(
     });
 
     if (!product) return fail("Product not found", 404);
+
+    if (stockDroppedToLow) {
+      const requestOrigin = new URL(request.url).origin;
+      void sendAdminLowStockAlert({ product, requestOrigin }).catch((err) => {
+        console.warn("[admin/products] Low-stock alert failed:", (err as Error)?.message);
+      });
+    }
 
     revalidatePath("/");
     revalidatePath("/shop");

@@ -16,9 +16,6 @@ export default async function ProtectedAdminLayout({
   if (!session) redirect("/admin/login");
 
   const store = await readStore();
-  const unreadMessagesList = store.messages.filter(
-    (message) => message.status === "unread",
-  );
 
   const notifications: AdminNotification[] = [
     ...store.orders
@@ -34,18 +31,6 @@ export default async function ProtectedAdminLayout({
         href: `/admin/orders?order=${encodeURIComponent(order.id)}`,
         timestamp: order.createdAt,
         meta: { reference: order.reference },
-      })),
-    ...unreadMessagesList
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .slice(0, 6)
-      .map((message) => ({
-        id: `msg-${message.id}`,
-        targetId: message.id,
-        category: "message" as const,
-        title: `Message from ${message.name}`,
-        description: message.subject,
-        href: `/admin/messages?message=${encodeURIComponent(message.id)}`,
-        timestamp: message.createdAt,
       })),
     ...store.products
       .filter((product) => product.stock <= store.settings.lowStockThreshold)
@@ -84,7 +69,7 @@ export default async function ProtectedAdminLayout({
   return (
     <AdminShell
       adminEmail={session.email}
-      unreadMessages={unreadMessagesList.length}
+      unreadMessages={0}
       notifications={notifications}
     >
       {children}
