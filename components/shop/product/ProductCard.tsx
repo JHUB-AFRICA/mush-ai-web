@@ -100,7 +100,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-bold text-on-surface shadow-xs backdrop-blur-sm">
             <Star
               size={11}
-              className="fill-amber-400 text-amber-500"
+              className="fill-secondary-container text-secondary-container"
               aria-hidden="true"
             />
             <span>{product.rating.toFixed(1)}</span>

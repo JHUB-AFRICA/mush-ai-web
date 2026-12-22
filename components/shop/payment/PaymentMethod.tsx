@@ -40,11 +40,11 @@ export default function PaymentMethod({
           onClick={() => handleSelect("mpesa")}
           className={`w-full flex items-center gap-4 p-4 rounded-xl border-2 transition-all text-left ${
             selectedMethod === "mpesa"
-              ? "border-[#00a94e] bg-[#00a94e]/5"
-              : "border-surface-container-high hover:border-[#00a94e]/50"
+              ? "border-primary bg-primary/5"
+              : "border-surface-container-high hover:border-primary/50"
           }`}
         >
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#00a94e] text-white font-black text-lg">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-on-primary font-black text-lg">
             M
           </div>
           <div className="flex-1">
@@ -53,13 +53,13 @@ export default function PaymentMethod({
           </div>
           <div className="w-5 h-5 rounded-full border-2 border-surface-container-high flex items-center justify-center">
             {selectedMethod === "mpesa" && (
-              <div className="w-3 h-3 rounded-full bg-[#00a94e]" />
+              <div className="w-3 h-3 rounded-full bg-primary" />
             )}
           </div>
         </button>
 
         {selectedMethod === "mpesa" && (
-          <div className="ml-4 p-4 rounded-xl border border-[#00a94e]/30 bg-[#00a94e]/5 space-y-3">
+          <div className="ml-4 p-4 rounded-xl border border-primary/25 bg-primary/5 space-y-3">
             <div className="text-xs space-y-1">
               <div className="flex justify-between">
                 <span className="text-on-surface-variant">Phone Number:</span>
@@ -67,12 +67,12 @@ export default function PaymentMethod({
               </div>
               <div className="flex justify-between">
                 <span className="text-on-surface-variant">Amount:</span>
-                <span className="font-bold text-[#00a94e]">{formatKsh(total)}</span>
+                <span className="font-bold text-primary">{formatKsh(total)}</span>
               </div>
             </div>
             <button
               type="button"
-              className="w-full rounded-lg bg-[#00a94e] hover:bg-[#009143] text-white py-2.5 text-sm font-semibold transition-colors disabled:opacity-60"
+              className="w-full rounded-lg bg-primary hover:bg-primary-container text-on-primary py-2.5 text-sm font-semibold transition-colors disabled:opacity-60"
               disabled={paying}
               onClick={onPayNow}
             >
@@ -115,7 +115,7 @@ export default function PaymentMethod({
         {selectedMethod === "card" && (
           <div className="ml-4 p-5 rounded-xl border border-outline-variant/60 bg-surface-container-low/70 space-y-3">
             <div className="flex items-start gap-3">
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-700">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary-fixed/70 text-secondary">
                 <CreditCard size={18} />
               </div>
               <div className="space-y-1">

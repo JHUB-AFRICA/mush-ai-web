@@ -373,7 +373,7 @@ export default function MessagesView({ data }: { data: AdminView }) {
                                   onClick={() => openPreview(template, "whatsapp")}
                                   className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-on-surface hover:bg-surface-container-low"
                                 >
-                                  <MessageCircle size={13} className="text-emerald-700" />
+                                  <MessageCircle size={13} className="text-primary" />
                                   Preview WhatsApp
                                 </button>
                               ) : null}
@@ -430,7 +430,7 @@ export default function MessagesView({ data }: { data: AdminView }) {
                       <MessageCircle
                         size={13}
                         className={
-                          template.whatsapp.enabled ? "text-emerald-700" : "text-outline/35"
+                          template.whatsapp.enabled ? "text-primary" : "text-outline/35"
                         }
                       />
                     ) : null}
@@ -523,7 +523,7 @@ export default function MessagesView({ data }: { data: AdminView }) {
                       onClick={() => setPreviewChannel("whatsapp")}
                       className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
                         previewChannel === "whatsapp"
-                          ? "bg-emerald-700 text-white"
+                          ? "bg-primary text-on-primary"
                           : "text-on-surface-variant hover:text-on-surface"
                       }`}
                     >
@@ -589,8 +589,8 @@ export default function MessagesView({ data }: { data: AdminView }) {
                 />
               ) : (
                 <div className="flex h-full items-start justify-center overflow-y-auto p-6">
-                  <div className="w-full max-w-md overflow-hidden rounded-2xl border border-outline-variant/60 bg-[#efeae2] shadow-md">
-                    <div className="flex items-center gap-3 bg-[#075e54] px-4 py-3 text-white">
+                  <div className="w-full max-w-md overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-low shadow-md">
+                    <div className="flex items-center gap-3 bg-primary px-4 py-3 text-on-primary">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src="/smartmushroom_logo.png"
@@ -599,7 +599,7 @@ export default function MessagesView({ data }: { data: AdminView }) {
                       />
                       <div>
                         <p className="text-sm font-semibold">SmartMushroom Kenya</p>
-                        <p className="text-[11px] text-emerald-100">Official Business Account</p>
+                        <p className="text-[11px] text-primary-fixed-dim">Official Business Account</p>
                       </div>
                     </div>
 
@@ -608,7 +608,7 @@ export default function MessagesView({ data }: { data: AdminView }) {
                         {previewTemplate.id === "order_confirmation" &&
                         previewTemplate.whatsapp.hasDocumentHeader ? (
                           <div className="mb-3 flex items-center gap-2.5 rounded-lg bg-[#f0f2f5] p-2.5">
-                            <div className="grid size-9 shrink-0 place-items-center rounded-md bg-red-600 text-[10px] font-bold text-white">
+                            <div className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-[10px] font-bold text-on-secondary">
                               PDF
                             </div>
                             <div className="min-w-0">
@@ -626,7 +626,7 @@ export default function MessagesView({ data }: { data: AdminView }) {
 
                         <div className="mt-2 flex items-center justify-end gap-1 text-[10px] text-[#667781]">
                           <span>09:15 AM</span>
-                          <CheckCheck size={14} className="text-[#53bdeb]" />
+                          <CheckCheck size={14} className="text-primary" />
                         </div>
                       </div>
                     </div>

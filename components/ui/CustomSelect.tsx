@@ -133,7 +133,7 @@ export default function CustomSelect({
       } ${isPlaceholder ? "text-white/55" : "text-white"}`
     : `flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border bg-surface-container-lowest px-3 text-left text-body-sm outline-none transition-all disabled:cursor-not-allowed disabled:opacity-55 ${
         invalid
-          ? "border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-200"
+          ? "border-error focus:border-error focus:ring-1 focus:ring-error/25"
           : open
             ? "border-primary ring-1 ring-primary"
             : "border-outline-variant hover:border-primary/60 focus:border-primary focus:ring-1 focus:ring-primary"

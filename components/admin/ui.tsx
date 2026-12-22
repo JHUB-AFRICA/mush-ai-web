@@ -428,7 +428,7 @@ export function StatCard({
 type Tone = "forest" | "ember" | "neutral" | "warning" | "danger";
 
 const toneClasses: Record<Tone, string> = {
-  forest: "text-emerald-700",
+  forest: "text-primary",
   ember: "text-secondary",
   neutral: "text-on-surface-variant",
   warning: "text-secondary",

@@ -34,7 +34,7 @@ export default function Stars({
             size={size}
             className={
               n <= rating
-                ? "fill-amber-400 text-amber-500"
+                ? "fill-secondary-container text-secondary-container"
                 : "fill-surface-container text-surface-container-high"
             }
           />
