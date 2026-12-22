@@ -39,7 +39,7 @@ import { useLiveNow } from "./useLiveNow";
 const SEEN_NOTIFICATIONS_KEY = "smartmush_admin_toasted_notifs";
 const MAX_NOTIFICATION_BADGE = 9;
 const MAX_SIDEBAR_BADGE = 99;
-const MAX_VISIBLE_NOTIFICATIONS = 10;
+const MAX_VISIBLE_NOTIFICATIONS = 4;
 
 type NavItem = {
   label: string;
@@ -94,7 +94,10 @@ const NAV_SECTIONS: NavSection[] = [
   },
   {
     heading: "System",
-    items: [{ label: "Settings", href: "/admin/settings", icon: Settings }],
+    items: [
+      { label: "Notifications", href: "/admin/notifications", icon: Bell },
+      { label: "Settings", href: "/admin/settings", icon: Settings },
+    ],
   },
 ];
 
@@ -843,6 +846,20 @@ export default function AdminShell({
                           );
                         })
                       )}
+                    </div>
+
+                    <div className="border-t border-outline-variant/40 bg-surface-container-low/50 px-4 py-2.5 text-center">
+                      <Link
+                        href="/admin/notifications"
+                        onClick={() => setNotificationsOpen(false)}
+                        className="group inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary/10"
+                      >
+                        View all notifications
+                        <ChevronRight
+                          size={13}
+                          className="transition-transform group-hover:translate-x-0.5"
+                        />
+                      </Link>
                     </div>
                   </div>
                 ) : null}

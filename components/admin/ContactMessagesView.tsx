@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import {
   Archive,
   Calendar,
@@ -9,7 +9,6 @@ import {
   Inbox,
   Mail,
   MailOpen,
-  MoreVertical,
   Reply,
   Search,
   Trash2,
@@ -30,6 +29,7 @@ import {
   PageHeader,
   Pagination,
   Pill,
+  RowActionsMenu,
   Select,
   Tooltip,
 } from "./ui";
@@ -58,20 +58,7 @@ export default function ContactMessagesView({
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<AdminMessage | null>(null);
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
   const [updating, startUpdating] = useTransition();
-
-  useEffect(() => {
-    if (!openMenuId) return;
-    function handleOutside(event: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setOpenMenuId(null);
-      }
-    }
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, [openMenuId]);
 
   const messages = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -103,7 +90,6 @@ export default function ContactMessagesView({
     id: string,
     payload: { status?: MessageStatus; delete?: boolean; silent?: boolean },
   ) {
-    setOpenMenuId(null);
     startUpdating(async () => {
       const response = await fetch(`/api/admin/messages/${id}`, {
         method: payload.delete ? "DELETE" : "PATCH",
@@ -131,7 +117,6 @@ export default function ContactMessagesView({
   }
 
   function openMessage(message: AdminMessage) {
-    setOpenMenuId(null);
     setSelectedId(message.id);
     if (message.status === "unread") {
       updateMessage(message.id, { status: "read", silent: true });
@@ -241,10 +226,7 @@ export default function ContactMessagesView({
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/40 bg-surface-container-lowest">
-              {pagedMessages.map((message) => {
-                const menuOpen = openMenuId === message.id;
-
-                return (
+              {pagedMessages.map((message) => (
                   <tr
                     key={message.id}
                     onClick={() => openMessage(message)}
@@ -292,84 +274,47 @@ export default function ContactMessagesView({
                           </button>
                         </Tooltip>
 
-                        <div
-                          className="relative"
-                          ref={menuOpen ? menuRef : undefined}
-                        >
-                          <Tooltip content="More actions">
-                            <button
-                              type="button"
-                              aria-label="More actions"
-                              onClick={() => setOpenMenuId(menuOpen ? null : message.id)}
-                              className="grid size-8 cursor-pointer place-items-center rounded-full border border-outline-variant/70 bg-surface-container-lowest text-on-surface-variant transition-colors hover:border-primary/40 hover:bg-surface-container-low hover:text-on-surface"
-                            >
-                              <MoreVertical size={14} />
-                            </button>
-                          </Tooltip>
-
-                          {menuOpen ? (
-                            <div className="absolute right-0 top-10 z-30 w-44 overflow-hidden rounded-xl border border-outline-variant/70 bg-surface-container-lowest p-1.5 text-left shadow-[0_12px_32px_rgba(5,45,22,0.14)]">
-                              <button
-                                type="button"
-                                onClick={() => openMessage(message)}
-                                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-on-surface hover:bg-surface-container-low"
-                              >
-                                <Eye size={13} className="text-primary" />
-                                View message
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  updateMessage(message.id, {
-                                    status: message.status === "unread" ? "read" : "unread",
-                                  })
-                                }
-                                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-on-surface hover:bg-surface-container-low"
-                              >
-                                {message.status === "unread" ? (
-                                  <>
-                                    <MailOpen size={13} />
-                                    Mark as read
-                                  </>
-                                ) : (
-                                  <>
-                                    <Mail size={13} />
-                                    Mark as new
-                                  </>
-                                )}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  updateMessage(message.id, {
-                                    status: message.status === "archived" ? "read" : "archived",
-                                  })
-                                }
-                                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-on-surface hover:bg-surface-container-low"
-                              >
-                                <Archive size={13} />
-                                {message.status === "archived" ? "Unarchive" : "Archive"}
-                              </button>
-                              <div className="my-1 border-t border-outline-variant/40" />
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setOpenMenuId(null);
-                                  setDeleteCandidate(message);
-                                }}
-                                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-secondary hover:bg-secondary/10"
-                              >
-                                <Trash2 size={13} />
-                                Delete
-                              </button>
-                            </div>
-                          ) : null}
-                        </div>
+                        <RowActionsMenu
+                          label={`Actions for ${message.name}`}
+                          items={[
+                            {
+                              label: "View message",
+                              icon: Eye,
+                              onClick: () => openMessage(message),
+                            },
+                            {
+                              label:
+                                message.status === "unread"
+                                  ? "Mark as read"
+                                  : "Mark as new",
+                              icon: message.status === "unread" ? MailOpen : Mail,
+                              onClick: () =>
+                                updateMessage(message.id, {
+                                  status: message.status === "unread" ? "read" : "unread",
+                                }),
+                            },
+                            {
+                              label:
+                                message.status === "archived" ? "Unarchive" : "Archive",
+                              icon: Archive,
+                              onClick: () =>
+                                updateMessage(message.id, {
+                                  status:
+                                    message.status === "archived" ? "read" : "archived",
+                                }),
+                            },
+                            {
+                              label: "Delete",
+                              icon: Trash2,
+                              tone: "danger",
+                              onClick: () => setDeleteCandidate(message),
+                            },
+                          ]}
+                        />
                       </div>
                     </td>
                   </tr>
-                );
-              })}
+              ))}
             </tbody>
           </table>
         ) : (

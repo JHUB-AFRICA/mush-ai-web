@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CheckCheck,
   Eye,
@@ -9,7 +9,6 @@ import {
   Maximize2,
   MessageCircle,
   Minimize2,
-  MoreVertical,
   Search,
   Send,
   X,
@@ -36,6 +35,7 @@ import {
   Label,
   Modal,
   PageHeader,
+  RowActionsMenu,
   Select,
   Tooltip,
 } from "./ui";
@@ -74,29 +74,11 @@ export default function MessagesView({ data }: { data: AdminView }) {
   const [previewChannel, setPreviewChannel] = useState<"email" | "whatsapp">("email");
   const [previewFullscreen, setPreviewFullscreen] = useState(false);
 
-  // Row dropdown menu state
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-  const menuContainerRef = useRef<HTMLDivElement | null>(null);
-
   // Test Send Modal state
   const [testTargetId, setTestTargetId] = useState<OutgoingTemplateId | null>(null);
   const [testEmail, setTestEmail] = useState(data.admin.email || "");
   const [testPhone, setTestPhone] = useState("");
   const [sendingTest, setSendingTest] = useState(false);
-
-  useEffect(() => {
-    if (!openMenuId) return;
-    function handleOutside(event: MouseEvent) {
-      if (
-        menuContainerRef.current &&
-        !menuContainerRef.current.contains(event.target as Node)
-      ) {
-        setOpenMenuId(null);
-      }
-    }
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, [openMenuId]);
 
   useEffect(() => {
     if (!previewId) return;
@@ -130,7 +112,6 @@ export default function MessagesView({ data }: { data: AdminView }) {
     template: OutgoingMessageTemplate,
     channel: "email" | "whatsapp" = "email",
   ) {
-    setOpenMenuId(null);
     setPreviewId(template.id);
     setPreviewChannel(
       channel === "whatsapp" && template.whatsapp.supported ? "whatsapp" : "email",
@@ -291,10 +272,7 @@ export default function MessagesView({ data }: { data: AdminView }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/40 bg-surface-container-lowest">
-              {templates.map((template) => {
-                const menuOpen = openMenuId === template.id;
-
-                return (
+              {templates.map((template) => (
                   <tr
                     key={template.id}
                     onClick={() => openPreview(template)}
@@ -340,62 +318,34 @@ export default function MessagesView({ data }: { data: AdminView }) {
                           </button>
                         </Tooltip>
 
-                        <div
-                          className="relative"
-                          ref={menuOpen ? menuContainerRef : undefined}
-                        >
-                          <Tooltip content="More actions">
-                            <button
-                              type="button"
-                              aria-label={`Actions for ${template.name}`}
-                              onClick={() =>
-                                setOpenMenuId(menuOpen ? null : template.id)
-                              }
-                              className="grid size-8 cursor-pointer place-items-center rounded-full border border-outline-variant/70 bg-surface-container-lowest text-on-surface-variant transition-colors hover:border-primary/40 hover:bg-surface-container-low hover:text-on-surface"
-                            >
-                              <MoreVertical size={14} />
-                            </button>
-                          </Tooltip>
-
-                          {menuOpen ? (
-                            <div className="absolute right-0 top-10 z-30 w-44 overflow-hidden rounded-xl border border-outline-variant/70 bg-surface-container-lowest p-1.5 text-left shadow-[0_12px_32px_rgba(5,45,22,0.14)]">
-                              <button
-                                type="button"
-                                onClick={() => openPreview(template, "email")}
-                                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-on-surface hover:bg-surface-container-low"
-                              >
-                                <Eye size={13} className="text-primary" />
-                                Preview Email
-                              </button>
-                              {template.whatsapp.supported ? (
-                                <button
-                                  type="button"
-                                  onClick={() => openPreview(template, "whatsapp")}
-                                  className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-on-surface hover:bg-surface-container-low"
-                                >
-                                  <MessageCircle size={13} className="text-primary" />
-                                  Preview WhatsApp
-                                </button>
-                              ) : null}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setOpenMenuId(null);
-                                  setTestTargetId(template.id);
-                                }}
-                                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-on-surface hover:bg-surface-container-low"
-                              >
-                                <Send size={13} className="text-on-surface-variant" />
-                                Send test
-                              </button>
-                            </div>
-                          ) : null}
-                        </div>
+                        <RowActionsMenu
+                          label={`Actions for ${template.name}`}
+                          items={[
+                            {
+                              label: "Preview Email",
+                              icon: Eye,
+                              onClick: () => openPreview(template, "email"),
+                            },
+                            ...(template.whatsapp.supported
+                              ? [
+                                  {
+                                    label: "Preview WhatsApp",
+                                    icon: MessageCircle,
+                                    onClick: () => openPreview(template, "whatsapp"),
+                                  },
+                                ]
+                              : []),
+                            {
+                              label: "Send test",
+                              icon: Send,
+                              onClick: () => setTestTargetId(template.id),
+                            },
+                          ]}
+                        />
                       </div>
                     </td>
                   </tr>
-                );
-              })}
+              ))}
             </tbody>
           </table>
         </DataTableContainer>
