@@ -636,7 +636,7 @@ export function Modal({
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-inverse-surface/50 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-[130] flex items-end justify-center bg-inverse-surface/50 p-0 backdrop-blur-sm sm:items-center sm:p-4">
       <div
         className={`w-full ${width} max-h-[92vh] overflow-y-auto rounded-t-3xl border border-outline-variant/60 bg-surface-container-lowest shadow-2xl sm:rounded-3xl`}
       >

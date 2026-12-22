@@ -1,6 +1,7 @@
 import { formatKsh } from "./format";
 import { isSmtpConfigured, sendMail, type MailAttachment, type MailDispatchResult } from "./mailer";
 import {
+  buildOrderReceiptSummaryHtml,
   buildSampleVariables,
   buildTemplateEmailHtml,
   getDefaultTemplate,
@@ -540,10 +541,23 @@ export async function sendTestTemplateMessage(params: {
   const result: { email?: MailDispatchResult; whatsapp?: WhatsAppDispatchResult } = {};
 
   if (params.email?.trim()) {
+    const extraHtml =
+      params.templateId === "order_confirmation"
+        ? buildOrderReceiptSummaryHtml({
+            items: [
+              { name: "Button Grain Spawn", quantity: 4, lineTotalFormatted: "KSh 8,000" },
+              { name: "Pasteurized Substrate", quantity: 2, lineTotalFormatted: "KSh 4,400" },
+            ],
+            totalFormatted: "KSh 12,400",
+            paymentLabel: "M-Pesa",
+          })
+        : undefined;
+
     result.email = await sendTemplatedEmail({
       templateId: params.templateId,
       to: params.email.trim(),
       variables: sampleVars,
+      extraHtml,
       forceEvenIfDisabled: true,
     });
   }

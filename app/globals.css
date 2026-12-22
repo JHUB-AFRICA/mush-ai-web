@@ -198,7 +198,6 @@
 }
 .admin-sticky-table tbody td:first-child {
   background-color: var(--color-surface-container-lowest);
-  box-shadow: 2px 0 6px -2px rgba(5, 45, 22, 0.08);
 }
 .admin-sticky-table tbody tr:hover td:first-child {
   background-color: var(--color-surface-container-low);

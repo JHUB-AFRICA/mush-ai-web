@@ -94,7 +94,10 @@ const NAV_SECTIONS: NavSection[] = [
   },
   {
     heading: "System",
-    items: [{ label: "Settings", href: "/admin/settings", icon: Settings }],
+    items: [
+      { label: "Notifications", href: "/admin/notifications", icon: Bell },
+      { label: "Settings", href: "/admin/settings", icon: Settings },
+    ],
   },
 ];
 
@@ -540,18 +543,19 @@ export default function AdminShell({
         {/* Main Content Area: Separate Header, Body & Minimal Footer */}
         <div className="flex min-h-[calc(100vh-4rem)] flex-1 min-w-0 flex-col gap-6">
           {/* Separate Floating Header matching the exact 72px height of the sidebar header */}
-          <header className="sticky top-8 z-20 flex h-[72px] items-center justify-between rounded-2xl bg-surface-container-lowest/95 px-5 sm:px-7 backdrop-blur-md shadow-[0_4px_24px_rgba(5,45,22,0.06)]">
-            <div className="flex items-center gap-3.5">
+          <header className="sticky top-8 z-20 flex h-[72px] items-center justify-between rounded-2xl bg-surface-container-lowest/95 px-4 sm:px-6 backdrop-blur-md shadow-[0_4px_24px_rgba(5,45,22,0.06)]">
+            <div className="flex items-center">
               {/* Desktop toggle sidebar button on Header */}
               <Tooltip
                 content={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
                 side="bottom"
+                className="hidden lg:inline-flex items-center"
               >
                 <button
                   type="button"
                   onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
                   aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-                  className="hidden size-9 cursor-pointer place-items-center rounded-xl bg-surface-container-low text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors lg:grid"
+                  className="grid size-9 cursor-pointer place-items-center rounded-xl bg-surface-container-low text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors"
                 >
                   {sidebarCollapsed ? (
                     <PanelLeftOpen size={18} />
@@ -570,7 +574,6 @@ export default function AdminShell({
               >
                 <Menu size={18} />
               </button>
-
             </div>
 
             <div
