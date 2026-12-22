@@ -299,7 +299,7 @@ export default function AbandonedCartsView({
                     type="button"
                     disabled={Boolean(sendingChannel)}
                     onClick={() => sendRecovery(selectedCart, ["whatsapp"])}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition-all hover:bg-emerald-800 disabled:opacity-50 shadow-xs"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-primary-container px-4 py-2 text-xs font-semibold text-on-primary transition-all hover:bg-primary disabled:opacity-50 shadow-xs"
                   >
                     <MessageCircle size={14} />
                     {sendingChannel === "whatsapp" ? "Sending…" : "Send Recovery WhatsApp"}

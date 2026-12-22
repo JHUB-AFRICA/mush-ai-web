@@ -145,7 +145,7 @@ export default function CartPageClient() {
         </div>
         <button
           onClick={clearCart}
-          className="text-sm text-red-600 hover:text-red-700 font-medium transition-colors"
+          className="text-sm text-secondary hover:text-on-secondary-fixed-variant font-medium transition-colors"
         >
           Clear Cart
         </button>
@@ -203,7 +203,7 @@ export default function CartPageClient() {
                         <button
                           onClick={() => remove(line.id)}
                           aria-label={`Remove ${product.name} from cart`}
-                          className="text-on-surface-variant hover:text-red-600 transition-colors p-1"
+                          className="text-on-surface-variant hover:text-secondary transition-colors p-1"
                         >
                           <Trash2 size={16} />
                         </button>

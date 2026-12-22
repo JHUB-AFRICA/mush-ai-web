@@ -59,7 +59,7 @@ export default function ProductHero({
             <span className="flex items-center gap-1 rounded-full bg-white/95 px-3 py-1.5 text-xs font-bold text-on-surface shadow-md backdrop-blur-sm">
               <Star
                 size={12}
-                className="fill-amber-400 text-amber-500"
+                className="fill-secondary-container text-secondary-container"
                 aria-hidden="true"
               />
               {avgRating.toFixed(1)}

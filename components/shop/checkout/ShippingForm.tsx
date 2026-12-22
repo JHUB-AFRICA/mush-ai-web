@@ -157,7 +157,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
 
   const fieldBorder = (field: CheckoutField) =>
     touched[field] && errors[field]
-      ? "border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-200"
+      ? "border-error focus:border-error focus:ring-1 focus:ring-error/25"
       : "border-surface-container-high focus:border-primary focus:ring-1 focus:ring-primary";
 
   return (
@@ -167,7 +167,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
         <Info size={16} className="mt-0.5 shrink-0 text-primary" />
         <p className="leading-relaxed">
           Fields marked with{" "}
-          <span className="font-bold text-red-600" aria-hidden="true">
+          <span className="font-bold text-error" aria-hidden="true">
             *
           </span>{" "}
           <span className="sr-only">an asterisk</span> are required to process
@@ -178,7 +178,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
       {formBannerError && (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
+          className="flex items-center gap-2 rounded-xl border border-error/30 bg-error-container/60 px-4 py-3 text-xs font-medium text-on-error-container"
         >
           <AlertCircle size={15} className="shrink-0" />
           <span>{formBannerError}</span>
@@ -193,7 +193,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
             Customer Information
           </h2>
           <span className="text-[11px] font-medium text-on-surface-variant">
-            <span className="text-red-600 font-bold">*</span> Required fields
+            <span className="text-error font-bold">*</span> Required fields
           </span>
         </div>
 
@@ -203,7 +203,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
               htmlFor="checkout-firstName"
               className="block text-xs font-medium text-on-surface mb-1"
             >
-              First Name <span className="text-red-600">*</span>
+              First Name <span className="text-error">*</span>
             </label>
             <input
               id="checkout-firstName"
@@ -218,7 +218,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
               className={`w-full rounded-xl border bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none transition-colors ${fieldBorder("firstName")}`}
             />
             {touched.firstName && errors.firstName ? (
-              <p className="mt-1 text-xs text-red-600 flex items-center gap-1 font-medium">
+              <p className="mt-1 text-xs text-error flex items-center gap-1 font-medium">
                 <AlertCircle size={13} />
                 {errors.firstName}
               </p>
@@ -234,7 +234,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
               htmlFor="checkout-lastName"
               className="block text-xs font-medium text-on-surface mb-1"
             >
-              Last Name <span className="text-red-600">*</span>
+              Last Name <span className="text-error">*</span>
             </label>
             <input
               id="checkout-lastName"
@@ -249,7 +249,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
               className={`w-full rounded-xl border bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none transition-colors ${fieldBorder("lastName")}`}
             />
             {touched.lastName && errors.lastName ? (
-              <p className="mt-1 text-xs text-red-600 flex items-center gap-1 font-medium">
+              <p className="mt-1 text-xs text-error flex items-center gap-1 font-medium">
                 <AlertCircle size={13} />
                 {errors.lastName}
               </p>
@@ -266,7 +266,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
               htmlFor="checkout-phone"
               className="block text-xs font-medium text-on-surface mb-1"
             >
-              Phone Number (M-Pesa) <span className="text-red-600">*</span>
+              Phone Number (M-Pesa) <span className="text-error">*</span>
             </label>
             <input
               id="checkout-phone"
@@ -281,7 +281,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
               className={`w-full rounded-xl border bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none transition-colors ${fieldBorder("phone")}`}
             />
             {touched.phone && errors.phone ? (
-              <p className="mt-1 text-xs text-red-600 flex items-center gap-1 font-medium">
+              <p className="mt-1 text-xs text-error flex items-center gap-1 font-medium">
                 <AlertCircle size={13} />
                 {errors.phone}
               </p>
@@ -298,7 +298,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
               htmlFor="checkout-email"
               className="block text-xs font-medium text-on-surface mb-1"
             >
-              Email Address <span className="text-red-600">*</span>
+              Email Address <span className="text-error">*</span>
             </label>
             <input
               id="checkout-email"
@@ -313,7 +313,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
               className={`w-full rounded-xl border bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none transition-colors ${fieldBorder("email")}`}
             />
             {touched.email && errors.email ? (
-              <p className="mt-1 text-xs text-red-600 flex items-center gap-1 font-medium">
+              <p className="mt-1 text-xs text-error flex items-center gap-1 font-medium">
                 <AlertCircle size={13} />
                 {errors.email}
               </p>
@@ -329,7 +329,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
       {/* 2. Collection Method */}
       <div className="rounded-2xl border border-surface-container-high/80 bg-surface-container-lowest p-5 shadow-sm">
         <h2 className="font-headline-sm text-base font-bold text-on-surface mb-1">
-          Collection Method <span className="text-red-600">*</span>
+          Collection Method <span className="text-error">*</span>
         </h2>
         <p className="mb-4 text-[11px] text-on-surface-variant">
           Choose free pickup at JHUB Africa (JKUAT) or doorstep delivery.
@@ -408,7 +408,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
               </div>
             </div>
 
-            <p className="text-[11px] font-medium text-emerald-800 pt-1">
+            <p className="text-[11px] font-medium text-primary pt-1">
               ✓ No address needed for pickup. Just present your Order ID or phone number when collecting.
             </p>
           </div>
@@ -422,7 +422,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
                 Delivery Destination
               </p>
               <span className="text-[11px] text-on-surface-variant">
-                All delivery fields marked <span className="text-red-600 font-bold">*</span> are required
+                All delivery fields marked <span className="text-error font-bold">*</span> are required
               </span>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -431,7 +431,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
                   htmlFor="checkout-county"
                   className="block text-xs font-medium text-on-surface mb-1"
                 >
-                  County <span className="text-red-600">*</span>
+                  County <span className="text-error">*</span>
                 </label>
                 <CustomSelect
                   id="checkout-county"
@@ -457,7 +457,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
                   className="h-[38px] text-sm"
                 />
                 {touched.county && errors.county ? (
-                  <p className="mt-1 text-xs text-red-600 flex items-center gap-1 font-medium">
+                  <p className="mt-1 text-xs text-error flex items-center gap-1 font-medium">
                     <AlertCircle size={13} />
                     {errors.county}
                   </p>
@@ -473,7 +473,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
                   htmlFor="checkout-town"
                   className="block text-xs font-medium text-on-surface mb-1"
                 >
-                  Town / Area <span className="text-red-600">*</span>
+                  Town / Area <span className="text-error">*</span>
                 </label>
                 <input
                   id="checkout-town"
@@ -488,7 +488,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
                   className={`w-full rounded-xl border bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none transition-colors ${fieldBorder("town")}`}
                 />
                 {touched.town && errors.town ? (
-                  <p className="mt-1 text-xs text-red-600 flex items-center gap-1 font-medium">
+                  <p className="mt-1 text-xs text-error flex items-center gap-1 font-medium">
                     <AlertCircle size={13} />
                     {errors.town}
                   </p>
@@ -504,7 +504,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
                   htmlFor="checkout-address"
                   className="block text-xs font-medium text-on-surface mb-1"
                 >
-                  Street / Building / House Address <span className="text-red-600">*</span>
+                  Street / Building / House Address <span className="text-error">*</span>
                 </label>
                 <input
                   id="checkout-address"
@@ -519,7 +519,7 @@ export default function ShippingForm({ onSubmit }: ShippingFormProps) {
                   className={`w-full rounded-xl border bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none transition-colors ${fieldBorder("address")}`}
                 />
                 {touched.address && errors.address ? (
-                  <p className="mt-1 text-xs text-red-600 flex items-center gap-1 font-medium">
+                  <p className="mt-1 text-xs text-error flex items-center gap-1 font-medium">
                     <AlertCircle size={13} />
                     {errors.address}
                   </p>

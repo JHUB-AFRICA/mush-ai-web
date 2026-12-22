@@ -708,9 +708,9 @@ export default function SettingsView({
                         checked={template.whatsapp.enabled}
                         disabled={waBusy}
                         onChange={() => toggleTemplateChannel(template, "whatsapp")}
-                        className="size-3.5 accent-emerald-700"
+                        className="size-3.5 accent-primary"
                       />
-                      <MessageCircle size={13} className="text-emerald-700" />
+                      <MessageCircle size={13} className="text-primary" />
                       WhatsApp
                     </label>
                   ) : null}

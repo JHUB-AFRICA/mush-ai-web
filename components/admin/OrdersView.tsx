@@ -447,7 +447,7 @@ export default function OrdersView({
                         <p
                           className={`mt-0.5 text-[11px] font-medium ${
                             order.fulfilmentStatus === "picked_up"
-                              ? "text-emerald-700"
+                              ? "text-primary"
                               : "text-outline"
                           }`}
                         >
@@ -586,7 +586,7 @@ export default function OrdersView({
                   </p>
                 ) : null}
                 {selected.paidAt ? (
-                  <p className="text-xs font-medium text-emerald-700">
+                  <p className="text-xs font-medium text-primary">
                     Paid {relativeDate(selected.paidAt, liveNow ?? undefined)} ·{" "}
                     {formatDateTime(selected.paidAt)}
                   </p>
@@ -621,7 +621,7 @@ export default function OrdersView({
             {selected.status === "paid" ? (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary-fixed/35 px-4 py-3 text-xs">
                 <div className="flex items-center gap-2.5">
-                  <CheckCircle2 size={16} className="shrink-0 text-emerald-700" />
+                  <CheckCircle2 size={16} className="shrink-0 text-primary" />
                   <div>
                     <p className="font-semibold text-on-surface">
                       Payment confirmed &amp; locked

@@ -189,11 +189,11 @@ export default function ProductReviews({
             {ratingCounts.map((rc) => (
               <div key={rc.stars} className="flex items-center gap-2.5 text-xs">
                 <span className="w-9 font-bold text-on-surface flex items-center gap-0.5">
-                  {rc.stars} <Star size={10} className="fill-amber-400 text-amber-500" />
+                  {rc.stars} <Star size={10} className="fill-secondary-container text-secondary-container" />
                 </span>
                 <div className="flex-1 h-2.5 rounded-full bg-surface-container overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-amber-400 transition-all duration-500"
+                    className="h-full rounded-full bg-secondary-container transition-all duration-500"
                     style={{
                       width: allReviews.length > 0 ? `${(rc.count / allReviews.length) * 100}%` : "0%",
                     }}

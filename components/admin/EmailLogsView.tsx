@@ -164,7 +164,7 @@ export default function EmailLogsView({
                   <td className="whitespace-nowrap px-5 py-3.5">
                     <span className="inline-flex items-center gap-1.5 text-xs font-medium text-on-surface-variant">
                       {log.channel === "whatsapp" ? (
-                        <MessageCircle size={13} className="text-emerald-700" />
+                        <MessageCircle size={13} className="text-primary" />
                       ) : (
                         <Mail size={13} className="text-primary" />
                       )}

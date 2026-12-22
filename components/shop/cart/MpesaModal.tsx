@@ -90,7 +90,7 @@ export default function MpesaModal({
           </button>
         ) : null}
 
-        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#00a94e]/10 text-xl font-black text-[#00a94e]">
+        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-xl font-black text-primary">
           {stage === "confirmed" ? (
             <CheckCircle2 size={26} />
           ) : stage === "awaiting_pin" || stage === "sending" ? (
@@ -121,7 +121,7 @@ export default function MpesaModal({
         </p>
 
         {/* Summary Box */}
-        <div className="my-4 space-y-2 rounded-2xl border border-[#00a94e]/30 bg-[#00a94e]/5 p-4 text-xs">
+        <div className="my-4 space-y-2 rounded-2xl border border-primary/25 bg-primary/5 p-4 text-xs">
           <div className="flex justify-between">
             <span className="text-on-surface-variant">Merchant:</span>
             <span className="font-bold text-on-surface">SmartMushroom Kenya</span>
@@ -138,7 +138,7 @@ export default function MpesaModal({
           </div>
           <div className="flex justify-between">
             <span className="text-on-surface-variant">Amount to Pay:</span>
-            <span className="text-sm font-extrabold text-[#00a94e]">
+            <span className="text-sm font-extrabold text-primary">
               {formatKsh(total)}
             </span>
           </div>
@@ -162,7 +162,7 @@ export default function MpesaModal({
                 if (phoneError) setPhoneError(null);
               }}
               placeholder="e.g. 0712345678"
-              className="h-10 w-full rounded-xl border border-outline-variant bg-white px-3.5 text-sm text-on-surface outline-none transition-colors focus:border-[#00a94e] focus:ring-2 focus:ring-[#00a94e]/20"
+              className="h-10 w-full rounded-xl border border-outline-variant bg-white px-3.5 text-sm text-on-surface outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
             {phoneError ? (
               <p role="alert" className="mt-1.5 text-xs font-medium text-error">
@@ -174,8 +174,8 @@ export default function MpesaModal({
 
         {/* Waiting Status Banner */}
         {stage === "sending" || stage === "awaiting_pin" ? (
-          <div className="mb-5 flex items-center gap-3 rounded-xl border border-[#00a94e]/25 bg-surface-container-low px-4 py-3 text-xs text-on-surface">
-            <Loader2 size={18} className="shrink-0 animate-spin text-[#00a94e]" />
+          <div className="mb-5 flex items-center gap-3 rounded-xl border border-primary/25 bg-surface-container-low px-4 py-3 text-xs text-on-surface">
+            <Loader2 size={18} className="shrink-0 animate-spin text-primary" />
             <span>
               {statusMessage ||
                 (stage === "sending"
@@ -210,7 +210,7 @@ export default function MpesaModal({
             type="button"
             disabled={!mpesaPhone.trim()}
             onClick={triggerSendStk}
-            className="w-full cursor-pointer rounded-xl bg-[#00a94e] py-3 text-xs font-bold text-white shadow-md transition-colors hover:bg-[#009143] disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full cursor-pointer rounded-xl bg-primary py-3 text-xs font-bold text-on-primary shadow-md transition-colors hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-60"
           >
             {stage === "failed" ? "Retry M-Pesa STK Push" : "Send M-Pesa STK Push"}
           </button>
@@ -223,7 +223,7 @@ export default function MpesaModal({
                 <button
                   type="button"
                   onClick={() => void onCheckNow()}
-                  className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#00a94e] py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#009143]"
+                  className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary py-2.5 text-xs font-bold text-on-primary transition-colors hover:bg-primary-container"
                 >
                   <RefreshCw size={14} />
                   I&apos;ve Entered My PIN

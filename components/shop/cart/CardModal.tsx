@@ -33,7 +33,7 @@ export default function CardModal({
           <X size={18} aria-hidden="true" />
         </button>
 
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600 mb-4">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-secondary-fixed/70 text-secondary mb-4">
           <Clock size={24} />
         </div>
         <h3 className="font-headline-sm text-lg font-bold text-on-surface">
