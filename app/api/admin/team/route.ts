@@ -1,10 +1,11 @@
 import { randomBytes } from "node:crypto";
-import { asString, fail, handleError, isEmail, ok, readJson } from "@/lib/api";
+import { fail, handleError, ok, readJson } from "@/lib/api";
 import { requireOwnerAdmin } from "@/lib/admin/api";
 import { hashPassword } from "@/lib/admin/password";
 import { mutateStore } from "@/lib/admin/store";
 import { resolvePublicAppUrl } from "@/lib/order-notifications";
 import { sendAdminInviteTemplatedEmail } from "@/lib/outgoing-messages";
+import { adminInviteSchema } from "@/lib/schemas";
 import type { InvitedAdmin } from "@/lib/admin/types";
 
 function generateTempPassword(): string {
@@ -21,18 +22,24 @@ export async function POST(request: Request): Promise<Response> {
     if (auth.error) return auth.error;
 
     const body = await readJson(request);
-    const email = asString(body.email)?.toLowerCase();
-    const name = asString(body.name) ?? undefined;
-    const customPassword = asString(body.temporaryPassword);
+    const parsed = adminInviteSchema.safeParse({
+      email: typeof body.email === "string" ? body.email : "",
+      name: typeof body.name === "string" && body.name.trim() ? body.name : undefined,
+      temporaryPassword:
+        typeof body.temporaryPassword === "string" && body.temporaryPassword.trim()
+          ? body.temporaryPassword
+          : undefined,
+    });
 
-    if (!email || !isEmail(email)) {
-      return fail("Please enter a valid email address for the new admin.");
-    }
-    if (customPassword && customPassword.length < 8) {
-      return fail("Temporary password must be at least 8 characters.");
+    if (!parsed.success) {
+      return fail(
+        parsed.error.issues[0]?.message ?? "Please check the invitation details.",
+      );
     }
 
-    const temporaryPassword = customPassword || generateTempPassword();
+    const email = parsed.data.email.toLowerCase();
+    const name = parsed.data.name;
+    const temporaryPassword = parsed.data.temporaryPassword || generateTempPassword();
 
     const created = await mutateStore((store) => {
       if (store.admin.email.toLowerCase() === email) {

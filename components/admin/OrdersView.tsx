@@ -13,12 +13,15 @@ import {
 } from "lucide-react";
 import { formatKsh, formatNumber } from "@/lib/format";
 import { formatDateTime, relativeDate } from "@/lib/admin/format";
+import type { ServerPagination } from "@/lib/admin/pagination";
+import { adminMpesaCodeSchema } from "@/lib/schemas";
 import type {
   AdminView,
   OrderFulfilmentStatus,
   OrderStatus,
 } from "@/lib/admin/types";
 import { useAdminToast } from "./AdminToast";
+import { useServerPagination } from "./useServerPagination";
 import DateRangeFilter, {
   isoToEatDateKey,
   type DateRangeValue,
@@ -54,9 +57,16 @@ function hasMeaningfulUpdate(createdAt: string, updatedAt?: string): boolean {
   return Number.isFinite(createdMs) && Number.isFinite(updatedMs) && updatedMs - createdMs >= 120_000;
 }
 
-export default function OrdersView({ data }: { data: AdminView }) {
+export default function OrdersView({
+  data,
+  serverPagination,
+}: {
+  data: AdminView;
+  serverPagination?: ServerPagination;
+}) {
   const router = useRouter();
   const toast = useAdminToast();
+  const { goToPage } = useServerPagination();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"all" | OrderStatus>("all");
   const [fulfilmentTab, setFulfilmentTab] = useState<"all" | "pending_delivery" | "pending_pickup" | "completed">("all");
@@ -165,12 +175,16 @@ export default function OrdersView({ data }: { data: AdminView }) {
       });
   }, [data.orders, query, status, fulfilmentTab, dateRange, sortAsc, liveNow]);
 
-  const totalPages = Math.max(1, Math.ceil(orders.length / ORDERS_PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const pagedOrders = orders.slice(
-    (safePage - 1) * ORDERS_PAGE_SIZE,
-    safePage * ORDERS_PAGE_SIZE,
-  );
+  const totalPages = serverPagination
+    ? serverPagination.totalPages
+    : Math.max(1, Math.ceil(orders.length / ORDERS_PAGE_SIZE));
+  const safePage = serverPagination ? serverPagination.page : Math.min(page, totalPages);
+  const pagedOrders = serverPagination
+    ? orders
+    : orders.slice(
+        (safePage - 1) * ORDERS_PAGE_SIZE,
+        safePage * ORDERS_PAGE_SIZE,
+      );
 
   const selected = data.orders.find((order) => order.id === selectedId) ?? null;
 
@@ -209,11 +223,15 @@ export default function OrdersView({ data }: { data: AdminView }) {
   }
 
   function verifyPaymentWithCode(id: string) {
-    const code = txCodeInput.trim();
-    if (!code) {
-      setTxError("Enter the M-Pesa transaction code to verify payment.");
+    const parsed = adminMpesaCodeSchema.safeParse({ transactionCode: txCodeInput });
+    if (!parsed.success) {
+      setTxError(
+        parsed.error.issues[0]?.message ??
+          "Enter the M-Pesa transaction code to verify payment.",
+      );
       return;
     }
+    const code = parsed.data.transactionCode;
     setTxError(null);
     const orderRef =
       data.orders.find((order) => order.id === id)?.reference ?? "Order";
@@ -532,9 +550,9 @@ export default function OrdersView({ data }: { data: AdminView }) {
         )}
         <Pagination
           page={safePage}
-          pageSize={ORDERS_PAGE_SIZE}
-          totalItems={orders.length}
-          onPageChange={setPage}
+          pageSize={serverPagination?.pageSize ?? ORDERS_PAGE_SIZE}
+          totalItems={serverPagination?.totalItems ?? orders.length}
+          onPageChange={(next) => (serverPagination ? goToPage(next) : setPage(next))}
           itemLabel="orders"
         />
       </div>

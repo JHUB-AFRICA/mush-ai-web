@@ -5,6 +5,7 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
+import { adminLoginSchema } from "@/lib/schemas";
 import { useAdminToast } from "./AdminToast";
 import { Button, Input, Label } from "./ui";
 
@@ -25,13 +26,18 @@ export default function AdminLoginForm({
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const parsed = adminLoginSchema.safeParse({ email, password });
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message ?? "Please check your login details.");
+      return;
+    }
     setLoading(true);
 
     try {
       const response = await fetch("/api/admin/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify(parsed.data),
       });
       const data = (await response.json().catch(() => null)) as {
         error?: string;

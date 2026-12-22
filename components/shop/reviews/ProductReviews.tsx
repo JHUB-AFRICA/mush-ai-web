@@ -24,6 +24,7 @@ interface ProductReviewsProps {
   setNewBody: (v: string) => void;
   formSubmitted: boolean;
   setFormSubmitted: (v: boolean) => void;
+  reviewError?: string | null;
   handleReviewSubmit: (e: React.FormEvent) => void;
   avgRating: number;
   ratingCounts: Array<{ stars: number; count: number }>;
@@ -47,6 +48,7 @@ export default function ProductReviews({
   setNewBody,
   formSubmitted,
   setFormSubmitted,
+  reviewError,
   handleReviewSubmit,
   avgRating,
   ratingCounts,
@@ -100,7 +102,12 @@ export default function ProductReviews({
                 Thank you! Your verified review has been published.
               </div>
             ) : (
-              <form onSubmit={handleReviewSubmit} className="space-y-4">
+              <form onSubmit={handleReviewSubmit} noValidate className="space-y-4">
+                {reviewError ? (
+                  <p role="alert" className="rounded-xl border border-error/30 bg-error-container/40 px-3.5 py-2.5 text-xs font-semibold text-error">
+                    {reviewError}
+                  </p>
+                ) : null}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-bold text-on-surface mb-1">Your Name *</label>

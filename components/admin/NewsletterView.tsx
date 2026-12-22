@@ -22,12 +22,15 @@ import {
 } from "lucide-react";
 import { formatNumber } from "@/lib/format";
 import { formatDateTime, relativeDate } from "@/lib/admin/format";
+import type { ServerPagination } from "@/lib/admin/pagination";
+import { adminNewsletterCampaignSchema } from "@/lib/schemas";
 import type {
   AdminNewsletterCampaign,
   AdminView,
   SubscriberStatus,
 } from "@/lib/admin/types";
 import { useAdminToast } from "./AdminToast";
+import { useServerPagination } from "./useServerPagination";
 import {
   Button,
   Card,
@@ -38,6 +41,7 @@ import {
   Label,
   Modal,
   PageHeader,
+  Pagination,
   Pill,
   SectionTitle,
   Select,
@@ -69,9 +73,16 @@ function isDraftCampaign(item: AdminNewsletterCampaign): boolean {
   return item.status === "draft" || item.deliveryMode === "draft";
 }
 
-export default function NewsletterView({ data }: { data: AdminView }) {
+export default function NewsletterView({
+  data,
+  serverPagination,
+}: {
+  data: AdminView;
+  serverPagination?: ServerPagination;
+}) {
   const router = useRouter();
   const toast = useAdminToast();
+  const { goToPage } = useServerPagination();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"all" | SubscriberStatus>("all");
   const [sortAsc, setSortAsc] = useState(false);
@@ -571,37 +582,30 @@ export default function NewsletterView({ data }: { data: AdminView }) {
   async function sendNewsletter(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!subject.trim()) {
-      toast.error("Please enter a subject line for your newsletter.");
-      return;
-    }
-
-    if (mode === "compose" && !body.trim()) {
-      toast.error("Please write your newsletter content before sending.");
-      return;
-    }
-
-    if (mode === "upload" && !uploadedFile && !uploadedTextPreview) {
+    const parsed = adminNewsletterCampaignSchema.safeParse({
+      mode,
+      subject,
+      previewText: previewText || undefined,
+      body: body || undefined,
+      htmlContent:
+        mode === "upload"
+          ? uploadedTextPreview || (uploadedFile ? uploadedFile.name : "")
+          : undefined,
+      ctaLabel: ctaLabel || undefined,
+      ctaUrl: ctaUrl || undefined,
+      audience,
+      testEmail: testEmail || undefined,
+      selectedIds: validSelectedIds,
+    });
+    if (!parsed.success) {
       toast.error(
-        "Please upload a newsletter file (.html, .md, .txt, or .pdf).",
+        parsed.error.issues[0]?.message ?? "Please check your newsletter details.",
       );
       return;
     }
 
     if (audience === "active" && active === 0) {
       toast.error("There are no active subscribers to send to.");
-      return;
-    }
-
-    if (audience === "selected" && validSelectedIds.length === 0) {
-      toast.error(
-        "Please select at least one subscriber to send this newsletter to.",
-      );
-      return;
-    }
-
-    if (audience === "test" && !testEmail.trim()) {
-      toast.error("Please enter a test email address.");
       return;
     }
 
@@ -1200,6 +1204,15 @@ export default function NewsletterView({ data }: { data: AdminView }) {
             ))}
           </div>
         )}
+        {serverPagination ? (
+          <Pagination
+            page={serverPagination.page}
+            pageSize={serverPagination.pageSize}
+            totalItems={serverPagination.totalItems}
+            onPageChange={goToPage}
+            itemLabel="subscribers"
+          />
+        ) : null}
       </div>
 
       {/* View Draft / Sent Newsletter Modal */}

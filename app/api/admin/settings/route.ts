@@ -1,6 +1,7 @@
-import { asNumber, asString, fail, handleError, isEmail, ok, readJson } from "@/lib/api";
+import { fail, handleError, ok, readJson } from "@/lib/api";
 import { requireAdmin } from "@/lib/admin/api";
 import { mutateStore } from "@/lib/admin/store";
+import { adminSettingsSchema } from "@/lib/schemas";
 
 export async function PATCH(request: Request): Promise<Response> {
   try {
@@ -8,34 +9,31 @@ export async function PATCH(request: Request): Promise<Response> {
     if (unauthorized) return unauthorized;
 
     const body = await readJson(request);
-    const storeName = asString(body.storeName);
-    const supportEmail = asString(body.supportEmail)?.toLowerCase();
-    const currency = asString(body.currency)?.toUpperCase();
-    const timezone = asString(body.timezone);
-    const lowStockThreshold = asNumber(body.lowStockThreshold);
+    const parsed = adminSettingsSchema.safeParse({
+      storeName: typeof body.storeName === "string" ? body.storeName : "",
+      supportEmail: typeof body.supportEmail === "string" ? body.supportEmail : "",
+      currency: typeof body.currency === "string" ? body.currency : "",
+      timezone: typeof body.timezone === "string" ? body.timezone : "",
+      lowStockThreshold: body.lowStockThreshold,
+      orderNotifications: body.orderNotifications === true,
+      lowStockNotifications: body.lowStockNotifications === true,
+      newsletterDigest: body.newsletterDigest === true,
+    });
 
-    if (!storeName) return fail("Store name is required");
-    if (!supportEmail || !isEmail(supportEmail)) return fail("A valid support email is required");
-    if (!currency || currency.length > 4) return fail("Currency is invalid");
-    if (!timezone) return fail("Timezone is required");
-    if (
-      lowStockThreshold === null ||
-      !Number.isInteger(lowStockThreshold) ||
-      lowStockThreshold < 0
-    ) {
-      return fail("Low-stock threshold must be a whole number of 0 or more");
+    if (!parsed.success) {
+      return fail(parsed.error.issues[0]?.message ?? "Invalid store settings");
     }
 
     const settings = await mutateStore((store) => {
       store.settings = {
-        storeName,
-        supportEmail,
-        currency,
-        timezone,
-        lowStockThreshold,
-        orderNotifications: body.orderNotifications === true,
-        lowStockNotifications: body.lowStockNotifications === true,
-        newsletterDigest: body.newsletterDigest === true,
+        storeName: parsed.data.storeName,
+        supportEmail: parsed.data.supportEmail.toLowerCase(),
+        currency: parsed.data.currency.toUpperCase(),
+        timezone: parsed.data.timezone,
+        lowStockThreshold: parsed.data.lowStockThreshold,
+        orderNotifications: parsed.data.orderNotifications,
+        lowStockNotifications: parsed.data.lowStockNotifications,
+        newsletterDigest: parsed.data.newsletterDigest,
       };
       return store.settings;
     });

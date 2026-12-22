@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Calendar, Check, History, Mail, MessageCircle, Search } from "lucide-react";
 import { formatDateTime, relativeDate } from "@/lib/admin/format";
+import type { ServerPagination } from "@/lib/admin/pagination";
 import type { AdminView } from "@/lib/admin/types";
 import {
   DataTableContainer,
@@ -10,13 +11,22 @@ import {
   FilterCard,
   Input,
   PageHeader,
+  Pagination,
   Pill,
   Select,
 } from "./ui";
 import { useLiveNow } from "./useLiveNow";
+import { useServerPagination } from "./useServerPagination";
 
-export default function EmailLogsView({ data }: { data: AdminView }) {
+export default function EmailLogsView({
+  data,
+  serverPagination,
+}: {
+  data: AdminView;
+  serverPagination?: ServerPagination;
+}) {
   const liveNow = useLiveNow(30_000);
+  const { goToPage } = useServerPagination();
   const [query, setQuery] = useState("");
   const [dateFilter, setDateFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "sent" | "skipped" | "failed">("all");
@@ -193,6 +203,15 @@ export default function EmailLogsView({ data }: { data: AdminView }) {
               ))}
             </tbody>
           </table>
+          {serverPagination ? (
+            <Pagination
+              page={serverPagination.page}
+              pageSize={serverPagination.pageSize}
+              totalItems={serverPagination.totalItems}
+              onPageChange={goToPage}
+              itemLabel="messages"
+            />
+          ) : null}
         </DataTableContainer>
       ) : (
         /* Grid View matching reference Image 3 */
@@ -260,6 +279,17 @@ export default function EmailLogsView({ data }: { data: AdminView }) {
           ))}
         </div>
       )}
+      {viewMode === "grid" && serverPagination ? (
+        <div className="mt-4 overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest">
+          <Pagination
+            page={serverPagination.page}
+            pageSize={serverPagination.pageSize}
+            totalItems={serverPagination.totalItems}
+            onPageChange={goToPage}
+            itemLabel="messages"
+          />
+        </div>
+      ) : null}
     </>
   );
 }

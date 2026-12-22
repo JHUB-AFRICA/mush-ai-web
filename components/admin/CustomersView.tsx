@@ -4,7 +4,9 @@ import { useMemo, useState } from "react";
 import { Eye, Search, Users } from "lucide-react";
 import { formatKsh, formatNumber } from "@/lib/format";
 import { formatDate, initials } from "@/lib/admin/format";
+import type { ServerPagination } from "@/lib/admin/pagination";
 import type { AdminView } from "@/lib/admin/types";
+import { useServerPagination } from "./useServerPagination";
 import {
   Button,
   EmptyState,
@@ -19,7 +21,14 @@ import {
 
 const CUSTOMERS_PAGE_SIZE = 10;
 
-export default function CustomersView({ data }: { data: AdminView }) {
+export default function CustomersView({
+  data,
+  serverPagination,
+}: {
+  data: AdminView;
+  serverPagination?: ServerPagination;
+}) {
+  const { goToPage } = useServerPagination();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"spent" | "orders" | "name">("spent");
   const [sortAsc, setSortAsc] = useState(false);
@@ -46,12 +55,16 @@ export default function CustomersView({ data }: { data: AdminView }) {
       });
   }, [data.customers, query, sort, sortAsc]);
 
-  const totalPages = Math.max(1, Math.ceil(customers.length / CUSTOMERS_PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const pagedCustomers = customers.slice(
-    (safePage - 1) * CUSTOMERS_PAGE_SIZE,
-    safePage * CUSTOMERS_PAGE_SIZE,
-  );
+  const totalPages = serverPagination
+    ? serverPagination.totalPages
+    : Math.max(1, Math.ceil(customers.length / CUSTOMERS_PAGE_SIZE));
+  const safePage = serverPagination ? serverPagination.page : Math.min(page, totalPages);
+  const pagedCustomers = serverPagination
+    ? customers
+    : customers.slice(
+        (safePage - 1) * CUSTOMERS_PAGE_SIZE,
+        safePage * CUSTOMERS_PAGE_SIZE,
+      );
 
   const selected = data.customers.find((customer) => customer.id === selectedId) ?? null;
   const totalSpent = data.customers.reduce((sum, customer) => sum + customer.totalSpent, 0);
@@ -245,9 +258,9 @@ export default function CustomersView({ data }: { data: AdminView }) {
         )}
         <Pagination
           page={safePage}
-          pageSize={CUSTOMERS_PAGE_SIZE}
-          totalItems={customers.length}
-          onPageChange={setPage}
+          pageSize={serverPagination?.pageSize ?? CUSTOMERS_PAGE_SIZE}
+          totalItems={serverPagination?.totalItems ?? customers.length}
+          onPageChange={(next) => (serverPagination ? goToPage(next) : setPage(next))}
           itemLabel="customers"
         />
       </div>

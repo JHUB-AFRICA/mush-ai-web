@@ -1,6 +1,7 @@
-import { asString, fail, handleError, isEmail, ok, readJson } from "@/lib/api";
+import { fail, handleError, ok, readJson } from "@/lib/api";
 import { requireAdmin } from "@/lib/admin/api";
 import { updateAdminCredentials } from "@/lib/admin/auth";
+import { adminAccountSchema } from "@/lib/schemas";
 
 export async function PATCH(request: Request): Promise<Response> {
   try {
@@ -8,20 +9,25 @@ export async function PATCH(request: Request): Promise<Response> {
     if (unauthorized) return unauthorized;
 
     const body = await readJson(request);
-    const currentPassword = asString(body.currentPassword);
-    const email = asString(body.email)?.toLowerCase();
-    const newPassword = asString(body.newPassword);
+    const parsed = adminAccountSchema.safeParse({
+      email: typeof body.email === "string" ? body.email : "",
+      currentPassword:
+        typeof body.currentPassword === "string" ? body.currentPassword : "",
+      newPassword:
+        typeof body.newPassword === "string" && body.newPassword.length > 0
+          ? body.newPassword
+          : undefined,
+    });
 
-    if (!currentPassword) return fail("Current password is required");
-    if (!email || !isEmail(email)) return fail("A valid admin email is required");
-    if (newPassword && newPassword.length < 8) {
-      return fail("New password must be at least 8 characters");
+    if (!parsed.success) {
+      return fail(parsed.error.issues[0]?.message ?? "Invalid account details");
     }
 
+    const email = parsed.data.email.toLowerCase();
     const updated = await updateAdminCredentials({
       email,
-      currentPassword,
-      newPassword: newPassword ?? undefined,
+      currentPassword: parsed.data.currentPassword,
+      newPassword: parsed.data.newPassword,
     });
 
     if (!updated) return fail("Current password is incorrect", 401);

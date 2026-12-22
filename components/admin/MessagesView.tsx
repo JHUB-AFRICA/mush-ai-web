@@ -25,6 +25,7 @@ import {
   buildTemplateEmailHtml,
   renderTemplateString,
 } from "@/lib/message-templates";
+import { adminTestTemplateSchema } from "@/lib/schemas";
 import { useAdminToast } from "./AdminToast";
 import {
   Button,
@@ -139,8 +140,12 @@ export default function MessagesView({ data }: { data: AdminView }) {
 
   async function handleSendTest() {
     if (!testTemplate) return;
-    if (!testEmail.trim() && !testPhone.trim()) {
-      toast.error("Enter an email address or WhatsApp number.");
+    const parsed = adminTestTemplateSchema.safeParse({
+      email: testEmail || undefined,
+      phone: testTemplate.whatsapp.supported && testPhone ? testPhone : undefined,
+    });
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message ?? "Enter a valid email or phone number.");
       return;
     }
     setSendingTest(true);
@@ -148,13 +153,7 @@ export default function MessagesView({ data }: { data: AdminView }) {
       const response = await fetch(`/api/admin/templates/${testTemplate.id}/test`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: testEmail.trim() || undefined,
-          phone:
-            testTemplate.whatsapp.supported && testPhone.trim()
-              ? testPhone.trim()
-              : undefined,
-        }),
+        body: JSON.stringify(parsed.data),
       });
       const body = (await response.json().catch(() => null)) as {
         error?: string;

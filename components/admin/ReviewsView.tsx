@@ -12,6 +12,7 @@ import {
   Trash2,
   XCircle,
 } from "lucide-react";
+import { adminReviewSchema } from "@/lib/schemas";
 import { useAdminToast } from "./AdminToast";
 import {
   Button,
@@ -174,8 +175,15 @@ export default function ReviewsView() {
 
   function handleAddReview(event: React.FormEvent) {
     event.preventDefault();
-    if (!newName.trim() || !newProduct.trim() || !newComment.trim()) {
-      toast.error("Please fill in customer name, product, and comment.");
+    const parsed = adminReviewSchema.safeParse({
+      customerName: newName,
+      customerEmail: newEmail || undefined,
+      productName: newProduct,
+      rating: newRating,
+      comment: newComment,
+    });
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message ?? "Please check the review fields.");
       return;
     }
     const today = new Date();
@@ -188,11 +196,11 @@ export default function ReviewsView() {
 
     const created: Review = {
       id: `rev-${Date.now()}`,
-      customerName: newName.trim(),
-      customerEmail: newEmail.trim() || "customer@smartmushroom.co.ke",
-      productName: newProduct.trim(),
-      rating: Number(newRating) || 5,
-      comment: newComment.trim(),
+      customerName: parsed.data.customerName,
+      customerEmail: parsed.data.customerEmail || "customer@smartmushroom.co.ke",
+      productName: parsed.data.productName,
+      rating: parsed.data.rating,
+      comment: parsed.data.comment,
       status: "approved",
       submittedAt: isoDate,
       submittedLabel: formatted,
