@@ -55,7 +55,7 @@ const NAV_ITEMS: NavItem[] = [
     icon: ShoppingCartMinus,
   },
   { label: "Customers", href: "/admin/customers", icon: Users },
-  { label: "Contact Messages", href: "/admin/messages", icon: MessageSquare },
+  { label: "Message Templates", href: "/admin/messages", icon: MessageSquare },
   { label: "Customer Reviews", href: "/admin/reviews", icon: Star },
   { label: "Newsletter", href: "/admin/newsletter", icon: Mail },
   { label: "Settings", href: "/admin/settings", icon: Settings },
@@ -108,7 +108,7 @@ export default function AdminShell({
   const router = useRouter();
   const toast = useAdminToast();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarColloapsed] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationFilter, setNotificationFilter] =
@@ -353,7 +353,9 @@ export default function AdminShell({
   }, [notifications, readIds, toast]);
 
   const items = NAV_ITEMS.map((item) =>
-    item.href === "/admin/messages" ? { ...item, badge: unreadMessages } : item,
+    item.href === "/admin/messages" && unreadMessages > 0
+      ? { ...item, badge: unreadMessages }
+      : item,
   );
 
   async function signOut() {

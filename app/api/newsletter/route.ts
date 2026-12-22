@@ -1,6 +1,7 @@
 import { queryOne } from "@/lib/db";
 import { fail, handleError, ok, readJson } from "@/lib/api";
 import { newsletterSchema } from "@/lib/schemas";
+import { sendNewsletterWelcomeEmail } from "@/lib/outgoing-messages";
 
 /**
  * POST /api/newsletter — subscribe an email to the newsletter.
@@ -29,6 +30,11 @@ export async function POST(request: Request): Promise<Response> {
        RETURNING id, created_at`,
       [email],
     );
+
+    const requestOrigin = new URL(request.url).origin;
+    void sendNewsletterWelcomeEmail({ email, requestOrigin }).catch((err) => {
+      console.warn("[newsletter] Welcome email failed:", (err as Error)?.message);
+    });
 
     return ok({ subscribed: true, id: row?.id ?? null }, 201);
   } catch (error) {

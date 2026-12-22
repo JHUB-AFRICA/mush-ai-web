@@ -7,6 +7,7 @@ import type {
   OrderStatus,
 } from "@/lib/admin/types";
 import { dispatchOrderConfirmation } from "@/lib/order-notifications";
+import { sendOrderStatusUpdateNotifications } from "@/lib/outgoing-messages";
 
 const PAYMENT_STATUSES: OrderStatus[] = ["pending", "paid", "failed", "cancelled"];
 const FULFILMENT_STATUSES: OrderFulfilmentStatus[] = ["not_picked_up", "picked_up"];
@@ -71,6 +72,9 @@ export async function PATCH(
     let errorMessage: string | null = null;
     let errorStatus = 400;
     let newlyPaid = false;
+    let newlyCancelled = false;
+    let newlyFailed = false;
+    let newlyPickedUp = false;
 
     const order = await mutateStore((store) => {
       const target = store.orders.find((entry) => entry.id === id);
@@ -132,14 +136,20 @@ export async function PATCH(
         } else {
           target.status = nextPaymentStatus;
           target.updatedAt = now;
+          if (nextPaymentStatus === "cancelled") newlyCancelled = true;
+          if (nextPaymentStatus === "failed") newlyFailed = true;
         }
       }
 
       // 2. Apply pickup / collection status updates
       if (nextFulfilmentStatus) {
+        const wasPickedUp = target.fulfilmentStatus === "picked_up";
         target.fulfilmentStatus = nextFulfilmentStatus;
         target.pickedUpAt = nextFulfilmentStatus === "picked_up" ? now : null;
         target.updatedAt = now;
+        if (!wasPickedUp && nextFulfilmentStatus === "picked_up") {
+          newlyPickedUp = true;
+        }
       }
 
       return { ...target };
@@ -148,8 +158,9 @@ export async function PATCH(
     if (!order) return fail("Order not found", 404);
     if (errorMessage) return fail(errorMessage, errorStatus);
 
+    const requestOrigin = new URL(request.url).origin;
+
     if (newlyPaid && !order.confirmationSentAt) {
-      const requestOrigin = new URL(request.url).origin;
       try {
         await dispatchOrderConfirmation(order, requestOrigin);
       } catch (notifyErr) {
@@ -158,6 +169,32 @@ export async function PATCH(
           (notifyErr as Error)?.message,
         );
       }
+    }
+
+    if (newlyPickedUp) {
+      void sendOrderStatusUpdateNotifications({
+        order,
+        type: "picked_up",
+        requestOrigin,
+      }).catch((err) => {
+        console.warn("[admin/orders] Picked-up notification failed:", (err as Error)?.message);
+      });
+    } else if (newlyCancelled) {
+      void sendOrderStatusUpdateNotifications({
+        order,
+        type: "cancelled",
+        requestOrigin,
+      }).catch((err) => {
+        console.warn("[admin/orders] Cancellation notification failed:", (err as Error)?.message);
+      });
+    } else if (newlyFailed) {
+      void sendOrderStatusUpdateNotifications({
+        order,
+        type: "payment_failed",
+        requestOrigin,
+      }).catch((err) => {
+        console.warn("[admin/orders] Payment-failed notification failed:", (err as Error)?.message);
+      });
     }
 
     return ok({ order });

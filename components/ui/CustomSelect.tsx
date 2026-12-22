@@ -98,16 +98,26 @@ export default function CustomSelect({
         triggerRef.current?.focus();
       }
     }
-    const handleReposition = () => setOpen(false);
+    const handleScroll = (event: Event) => {
+      if (
+        menuRef.current &&
+        event.target instanceof Node &&
+        menuRef.current.contains(event.target)
+      ) {
+        return;
+      }
+      setOpen(false);
+    };
+    const handleResize = () => setOpen(false);
     document.addEventListener("mousedown", handleOutside);
     document.addEventListener("keydown", handleKey);
-    window.addEventListener("scroll", handleReposition, true);
-    window.addEventListener("resize", handleReposition);
+    window.addEventListener("scroll", handleScroll, true);
+    window.addEventListener("resize", handleResize);
     return () => {
       document.removeEventListener("mousedown", handleOutside);
       document.removeEventListener("keydown", handleKey);
-      window.removeEventListener("scroll", handleReposition, true);
-      window.removeEventListener("resize", handleReposition);
+      window.removeEventListener("scroll", handleScroll, true);
+      window.removeEventListener("resize", handleResize);
     };
   }, [open, onBlur]);
 
@@ -171,7 +181,7 @@ export default function CustomSelect({
                 left: coords.left,
                 minWidth: coords.width,
               }}
-              className={`fixed z-[120] max-h-64 overflow-y-auto rounded-xl p-1.5 ${menuStyles} ${
+              className={`fixed z-[120] max-h-72 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-xl p-1.5 ${menuStyles} ${
                 coords.openUp ? "-translate-y-full" : ""
               }`}
             >

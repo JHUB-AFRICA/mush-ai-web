@@ -157,6 +157,80 @@ export type InvitedAdmin = {
 
 export type InvitedAdminSummary = Omit<InvitedAdmin, "passwordHash">;
 
+export type OutgoingTemplateId =
+  | "order_confirmation"
+  | "order_picked_up"
+  | "order_cancelled"
+  | "payment_failed"
+  | "abandoned_cart"
+  | "review_request"
+  | "contact_auto_reply"
+  | "contact_admin_forward"
+  | "newsletter_welcome"
+  | "admin_invite"
+  | "admin_new_order_alert"
+  | "admin_low_stock_alert";
+
+export type OutgoingTemplateCategory =
+  | "orders"
+  | "lifecycle"
+  | "engagement"
+  | "internal";
+
+export type TemplateVariableSpec = {
+  key: string;
+  label: string;
+  sample: string;
+};
+
+export type OutgoingEmailTemplateConfig = {
+  enabled: boolean;
+  subject: string;
+  heading: string;
+  body: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  footerNote?: string;
+};
+
+export type OutgoingWhatsAppTemplateConfig = {
+  supported: boolean;
+  enabled: boolean;
+  category: "UTILITY" | "MARKETING";
+  metaTemplateName: string;
+  metaTemplateLanguage: string;
+  hasDocumentHeader: boolean;
+  parameterMapping: string[];
+  fallbackBody: string;
+};
+
+export type OutgoingMessageTemplate = {
+  id: OutgoingTemplateId;
+  name: string;
+  description: string;
+  category: OutgoingTemplateCategory;
+  triggerLabel: string;
+  audience: "customer" | "admin";
+  availableVariables: TemplateVariableSpec[];
+  email: OutgoingEmailTemplateConfig;
+  whatsapp: OutgoingWhatsAppTemplateConfig;
+  updatedAt: string;
+};
+
+export type OutgoingMessageLog = {
+  id: string;
+  templateId: OutgoingTemplateId;
+  templateName: string;
+  channel: "email" | "whatsapp";
+  recipient: string;
+  subject?: string;
+  preview: string;
+  status: "sent" | "skipped" | "failed";
+  mode?: "template" | "text" | "smtp";
+  error?: string;
+  sentAt: string;
+};
+
 export type AdminStore = {
   version: 1;
   admin: AdminCredentials;
@@ -167,13 +241,20 @@ export type AdminStore = {
   messages: AdminMessage[];
   subscribers: AdminSubscriber[];
   newsletters?: AdminNewsletterCampaign[];
+  messageTemplates?: OutgoingMessageTemplate[];
+  outgoingLogs?: OutgoingMessageLog[];
   settings: AdminSettings;
 };
 
-export type AdminView = Omit<AdminStore, "admin" | "invitedAdmins" | "newsletters"> & {
+export type AdminView = Omit<
+  AdminStore,
+  "admin" | "invitedAdmins" | "newsletters" | "messageTemplates" | "outgoingLogs"
+> & {
   admin: { email: string };
   invitedAdmins: InvitedAdminSummary[];
   newsletters: AdminNewsletterCampaign[];
+  messageTemplates: OutgoingMessageTemplate[];
+  outgoingLogs: OutgoingMessageLog[];
 };
 
 export type AdminNotification = {

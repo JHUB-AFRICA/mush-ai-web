@@ -6,6 +6,10 @@ import {
   type Product,
 } from "@/lib/products";
 import { hashPassword } from "./password";
+import {
+  DEFAULT_OUTGOING_TEMPLATES,
+  mergeTemplatesWithDefaults,
+} from "../message-templates";
 import type {
   AdminOrder,
   AdminOrderItem,
@@ -385,6 +389,8 @@ function buildSeed(): AdminStore {
       lowStockNotifications: true,
       newsletterDigest: false,
     },
+    messageTemplates: structuredClone(DEFAULT_OUTGOING_TEMPLATES),
+    outgoingLogs: [],
   };
 }
 
@@ -440,6 +446,10 @@ export async function readStore(): Promise<AdminStore> {
       : [];
     parsed.newsletters = Array.isArray(parsed.newsletters)
       ? parsed.newsletters
+      : [];
+    parsed.messageTemplates = mergeTemplatesWithDefaults(parsed.messageTemplates);
+    parsed.outgoingLogs = Array.isArray(parsed.outgoingLogs)
+      ? parsed.outgoingLogs
       : [];
     return parsed;
   } catch {
@@ -520,12 +530,21 @@ export function mutateStore<T>(mutator: (store: AdminStore) => T | Promise<T>): 
 
 export async function getAdminView(): Promise<AdminView> {
   const store = await readStore();
-  const { admin, invitedAdmins = [], newsletters = [], ...rest } = store;
+  const {
+    admin,
+    invitedAdmins = [],
+    newsletters = [],
+    messageTemplates,
+    outgoingLogs = [],
+    ...rest
+  } = store;
   return {
     ...rest,
     admin: { email: admin.email },
     invitedAdmins: invitedAdmins.map(({ passwordHash: _hash, ...safe }) => safe),
     newsletters,
+    messageTemplates: mergeTemplatesWithDefaults(messageTemplates),
+    outgoingLogs,
   };
 }
 

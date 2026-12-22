@@ -1,10 +1,14 @@
+import { formatKsh } from "./format";
+import { generateReceiptPdf } from "./receipt-pdf";
+import { buildReceiptHtml, formatEastAfricaDateTime, type EmailDispatchResult } from "./receipt";
 import {
-  sendWhatsAppReceipt,
-  type WhatsAppDispatchResult,
-} from "./whatsapp";
-import { sendOrderReceiptEmail, type EmailDispatchResult } from "./receipt";
-import { mutateStore } from "./admin/store";
+  sendAdminNewOrderAlert,
+  sendTemplatedEmail,
+  sendTemplatedWhatsApp,
+} from "./outgoing-messages";
+import { mutateStore, readStore } from "./admin/store";
 import type { AdminOrder } from "./admin/types";
+import type { WhatsAppDispatchResult } from "./whatsapp";
 
 export interface OrderConfirmationResult {
   whatsapp: WhatsAppDispatchResult;
@@ -43,7 +47,8 @@ function resolveWhatsAppPublicBaseUrl(requestOrigin?: string): string | null {
 
 /**
  * Idempotently sends the order confirmation message and PDF receipt via
- * Meta WhatsApp Cloud API and email once payment succeeds.
+ * Meta WhatsApp Cloud API and email once payment succeeds, using the
+ * admin-editable `order_confirmation` template, and alerts the admin team.
  */
 export async function dispatchOrderConfirmation(
   order: AdminOrder,
@@ -70,14 +75,82 @@ export async function dispatchOrderConfirmation(
     };
   }
 
+  const store = await readStore().catch(() => null);
+  const storeName = store?.settings.storeName?.trim() || "SmartMushroom";
+  const firstName = order.customerName.split(" ")[0] || "Customer";
+  const txCode = order.mpesaReceiptNumber || order.paymentReference || "Confirmed";
+  const paidTime = formatEastAfricaDateTime(
+    order.paidAt || order.updatedAt || order.createdAt,
+  );
+  const itemsList = order.items
+    .map((item) => `• ${item.name} × ${item.quantity} (${formatKsh(item.lineTotal)})`)
+    .join("\n");
+  const itemsInline = order.items
+    .map((item) => `${item.name} x${item.quantity}`)
+    .join(", ");
+  const fulfilmentDetails =
+    order.pickupOption === "jkuat"
+      ? "Pickup: JHUB Africa, JKUAT Main Campus, Juja"
+      : `Delivery: ${[order.town, order.county].filter(Boolean).join(", ")}`;
+
+  const sharedVars = {
+    customerName: order.customerName,
+    firstName,
+    orderReference: order.reference,
+    mpesaCode: txCode,
+    totalPaid: formatKsh(order.total),
+    paidTime,
+    fulfilmentDetails,
+    itemsList,
+    itemsInline,
+    receiptUrl,
+    downloadUrl,
+    storeName,
+  };
+
+  // Generate the official SmartMushroom PDF receipt once and reuse for both Email & WhatsApp
+  let pdfBytes: Uint8Array | undefined;
+  const safeRef = order.reference.replace(/[^a-zA-Z0-9-_]/g, "");
+  const pdfFilename = `SmartMushroom-Receipt-${safeRef || order.id}.pdf`;
+  try {
+    pdfBytes = await generateReceiptPdf(order);
+  } catch (pdfErr) {
+    console.warn(
+      `[notifications] Could not generate PDF receipt for ${order.reference}:`,
+      (pdfErr as Error)?.message,
+    );
+  }
+
+  const receiptHtml = buildReceiptHtml(order, { receiptUrl, downloadUrl });
+
   const [whatsapp, email] = await Promise.all([
-    sendWhatsAppReceipt({
+    sendTemplatedWhatsApp({
+      templateId: "order_confirmation",
       to: order.phone,
-      order,
-      receiptUrl: whatsappReceiptUrl,
+      variables: {
+        ...sharedVars,
+        receiptUrl: whatsappReceiptUrl,
+      },
+      pdfBytes,
+      pdfFilename,
       pdfUrl: whatsappPdfUrl,
+      pdfCaption: `Official SmartMushroom Payment Receipt (${order.reference})`,
     }),
-    sendOrderReceiptEmail(order, { receiptUrl, downloadUrl }),
+    sendTemplatedEmail({
+      templateId: "order_confirmation",
+      to: order.email,
+      variables: sharedVars,
+      htmlOverride: receiptHtml,
+      attachments: pdfBytes
+        ? [
+            {
+              filename: pdfFilename,
+              content: Buffer.from(pdfBytes),
+              contentType: "application/pdf",
+            },
+          ]
+        : undefined,
+    }),
   ]);
 
   if (!whatsapp.sent && !whatsapp.skipped) {
@@ -98,11 +171,16 @@ export async function dispatchOrderConfirmation(
     );
   }
 
+  // Send internal admin new-order alert in the background (non-blocking)
+  void sendAdminNewOrderAlert({ order, requestOrigin }).catch((err) => {
+    console.warn("[notifications] Admin new-order alert failed:", (err as Error)?.message);
+  });
+
   // Stamp confirmationSentAt once at least one channel succeeded (or both are intentionally skipped)
   if (whatsapp.sent || email.sent || (whatsapp.skipped && email.skipped)) {
     try {
-      await mutateStore((store) => {
-        const target = store.orders.find((o) => o.id === order.id);
+      await mutateStore((s) => {
+        const target = s.orders.find((o) => o.id === order.id);
         if (target && !target.confirmationSentAt) {
           target.confirmationSentAt = new Date().toISOString();
         }

@@ -1,6 +1,7 @@
 import { queryOne } from "@/lib/db";
 import { fail, handleError, ok, readJson } from "@/lib/api";
 import { contactFormSchema } from "@/lib/schemas";
+import { sendContactFormAutomations } from "@/lib/outgoing-messages";
 
 /**
  * POST /api/contact — store a message from the contact form.
@@ -51,6 +52,16 @@ export async function POST(request: Request): Promise<Response> {
     } catch {
       // Continue even if local store synchronization encounters issues
     }
+
+    // Automatically send customer acknowledgement email and forward inquiry to supportEmail
+    void sendContactFormAutomations({
+      name,
+      email,
+      subject,
+      message,
+    }).catch((err) => {
+      console.warn("[contact] Automated email dispatch failed:", (err as Error)?.message);
+    });
 
     return ok({ received: true, id: row?.id ?? null }, 201);
   } catch (error) {

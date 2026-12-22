@@ -5,9 +5,10 @@ import {
   ChevronRight,
   Clock3,
   Mail,
-  Phone,
+  MessageCircle,
   RefreshCw,
   Search,
+  Send,
   ShoppingCartMinus,
 } from "lucide-react";
 import { formatKsh, formatNumber } from "@/lib/format";
@@ -21,7 +22,51 @@ export default function AbandonedCartsView({ data }: { data: AdminView }) {
   const toast = useAdminToast();
   const [query, setQuery] = useState("");
   const [selectedCart, setSelectedCart] = useState<AdminOrder | null>(null);
+  const [sendingChannel, setSendingChannel] = useState<string | null>(null);
   const liveNow = useLiveNow(30_000);
+
+  async function sendRecovery(
+    cart: AdminOrder,
+    channels: Array<"email" | "whatsapp">,
+  ) {
+    const key = channels.join("+");
+    setSendingChannel(key);
+    try {
+      const response = await fetch(`/api/admin/abandoned-carts/${cart.id}/recover`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channels }),
+      });
+      const body = (await response.json().catch(() => null)) as {
+        error?: string;
+        result?: {
+          email?: { sent?: boolean; skipped?: boolean; error?: string };
+          whatsapp?: { sent?: boolean; skipped?: boolean; error?: string; status?: string };
+        };
+      } | null;
+
+      if (!response.ok) {
+        toast.error(body?.error ?? "Could not send recovery message.");
+        return;
+      }
+
+      const emailRes = body?.result?.email;
+      const waRes = body?.result?.whatsapp;
+
+      if (emailRes) {
+        if (emailRes.sent) toast.success(`Recovery email sent to ${cart.email}.`);
+        else if (emailRes.skipped) toast.info("Email skipped (SMTP not configured).");
+        else toast.error(`Email error: ${emailRes.error ?? "Failed"}`);
+      }
+      if (waRes) {
+        if (waRes.sent) toast.success(`Recovery WhatsApp sent to ${cart.phone}.`);
+        else if (waRes.skipped) toast.info(waRes.status || "WhatsApp skipped (API not configured).");
+        else toast.error(`WhatsApp error: ${waRes.error ?? "Failed"}`);
+      }
+    } finally {
+      setSendingChannel(null);
+    }
+  }
 
   // Filter for pending orders that have not converted to paid
   const abandonedCarts = useMemo(() => {
@@ -174,28 +219,44 @@ export default function AbandonedCartsView({ data }: { data: AdminView }) {
                 </Pill>
               </div>
 
-              <div className="mt-4 flex flex-wrap gap-3">
+              <div className="mt-4 flex flex-wrap gap-2.5">
                 {selectedCart.email && (
-                  <a
-                    href={`mailto:${selectedCart.email}?subject=Your SmartMushroom Order (${selectedCart.reference})&body=Hello ${selectedCart.customerName}, we noticed you left items in your cart...`}
-                    onClick={() => toast.info(`Opened email draft for ${selectedCart.customerName}`)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-on-primary transition-all hover:bg-primary/90 hover:scale-105 shadow-xs"
+                  <button
+                    type="button"
+                    disabled={Boolean(sendingChannel)}
+                    onClick={() => sendRecovery(selectedCart, ["email"])}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-on-primary transition-all hover:bg-primary/90 disabled:opacity-50 shadow-xs"
                   >
-                    <Mail size={14} /> Email Follow-up
-                  </a>
+                    <Mail size={14} />
+                    {sendingChannel === "email" ? "Sending…" : "Send Recovery Email"}
+                  </button>
                 )}
                 {selectedCart.phone && (
-                  <a
-                    href={`https://wa.me/${selectedCart.phone.replace(/[^0-9]/g, "")}?text=Hello%20${encodeURIComponent(selectedCart.customerName)},%20we%20noticed%20you%20were%20ordering%20from%20SmartMushroom%20(Ref:%20${selectedCart.reference}).%20Do%20you%20need%20any%20assistance%20completing%20your%20purchase?`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => toast.info(`Opened WhatsApp message for ${selectedCart.customerName}`)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition-all hover:bg-emerald-800 hover:scale-105 shadow-xs"
+                  <button
+                    type="button"
+                    disabled={Boolean(sendingChannel)}
+                    onClick={() => sendRecovery(selectedCart, ["whatsapp"])}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition-all hover:bg-emerald-800 disabled:opacity-50 shadow-xs"
                   >
-                    <Phone size={14} /> WhatsApp Chat
-                  </a>
+                    <MessageCircle size={14} />
+                    {sendingChannel === "whatsapp" ? "Sending…" : "Send Recovery WhatsApp"}
+                  </button>
+                )}
+                {selectedCart.email && selectedCart.phone && (
+                  <button
+                    type="button"
+                    disabled={Boolean(sendingChannel)}
+                    onClick={() => sendRecovery(selectedCart, ["email", "whatsapp"])}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container-lowest px-4 py-2 text-xs font-semibold text-on-surface transition-all hover:bg-surface-container-low disabled:opacity-50 shadow-xs"
+                  >
+                    <Send size={13} />
+                    {sendingChannel === "email+whatsapp" ? "Sending…" : "Send Both"}
+                  </button>
                 )}
               </div>
+              <p className="mt-2.5 text-[11px] text-outline">
+                Uses your editable <strong>Abandoned Cart Recovery</strong> template from Message Templates.
+              </p>
             </div>
 
             <div>
