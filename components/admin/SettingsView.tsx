@@ -112,10 +112,28 @@ export default function SettingsView({
         ),
       );
       const isNowOn = channel === "email" ? nextEmail.enabled : nextWhatsApp.enabled;
-      toast.success(
+      toast.undoable(
         `${template.name} (${channel === "email" ? "Email" : "WhatsApp"}) ${
           isNowOn ? "enabled" : "paused"
         }.`,
+        {
+          tone: "success",
+          onUndo: async () => {
+            await fetch(`/api/admin/templates/${template.id}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                email: template.email,
+                whatsapp: template.whatsapp,
+              }),
+            });
+            setTemplates((prev) =>
+              prev.map((item) => (item.id === template.id ? template : item)),
+            );
+            toast.info(`Reverted ${template.name} setting.`);
+            router.refresh();
+          },
+        },
       );
       router.refresh();
     } finally {

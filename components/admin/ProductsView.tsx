@@ -148,8 +148,8 @@ export default function ProductsView({
       .filter((product) =>
         needle
           ? `${product.name} ${product.sku} ${product.category} ${product.description ?? ""}`
-              .toLowerCase()
-              .includes(needle)
+            .toLowerCase()
+            .includes(needle)
           : true,
       )
       .sort((a, b) => {
@@ -165,9 +165,9 @@ export default function ProductsView({
   const pagedProducts = serverPagination
     ? products
     : products.slice(
-        (safePage - 1) * PRODUCTS_PAGE_SIZE,
-        safePage * PRODUCTS_PAGE_SIZE,
-      );
+      (safePage - 1) * PRODUCTS_PAGE_SIZE,
+      safePage * PRODUCTS_PAGE_SIZE,
+    );
 
   const selected =
     data.products.find((product) => product.id === selectedId) ?? null;
@@ -183,6 +183,7 @@ export default function ProductsView({
   }
 
   function confirmMarkOutOfStock(product: AdminProduct) {
+    const previousStock = product.stock;
     startUpdating(async () => {
       const response = await fetch(`/api/admin/products/${product.id}`, {
         method: "PATCH",
@@ -197,14 +198,26 @@ export default function ProductsView({
         return;
       }
       setOutOfStockCandidate(null);
-      toast.success(`"${product.name}" marked as Out of Stock.`);
+      toast.undoable(`"${product.name}" marked as Out of Stock.`, {
+        tone: "warning",
+        onUndo: async () => {
+          await fetch(`/api/admin/products/${product.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ stock: previousStock }),
+          });
+          toast.info(`Restored "${product.name}" stock to ${formatNumber(previousStock)} units.`);
+          router.refresh();
+        },
+      });
       router.refresh();
     });
   }
 
   function quickRestock(product: AdminProduct) {
+    const previousStock = product.stock;
     startUpdating(async () => {
-      const nextStock = product.stock + 10;
+      const nextStock = previousStock + 10;
       const response = await fetch(`/api/admin/products/${product.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -214,12 +227,24 @@ export default function ProductsView({
         toast.error("Could not restock product.");
         return;
       }
-      toast.success(`Restocked "${product.name}" to ${formatNumber(nextStock)} units.`);
+      toast.undoable(`Restocked "${product.name}" to ${formatNumber(nextStock)} units.`, {
+        tone: "success",
+        onUndo: async () => {
+          await fetch(`/api/admin/products/${product.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ stock: previousStock }),
+          });
+          toast.info(`Reverted "${product.name}" stock to ${formatNumber(previousStock)} units.`);
+          router.refresh();
+        },
+      });
       router.refresh();
     });
   }
 
   function confirmDelete(product: AdminProduct) {
+    const snapshot = { ...product };
     startUpdating(async () => {
       const response = await fetch(`/api/admin/products/${product.id}`, {
         method: "DELETE",
@@ -234,7 +259,33 @@ export default function ProductsView({
       setDeleteCandidate(null);
       if (selectedId === product.id) setSelectedId(null);
       if (viewingId === product.id) setViewingId(null);
-      toast.success(`"${product.name}" was removed from the store.`);
+      toast.undoable(`"${product.name}" was removed from the store.`, {
+        tone: "warning",
+        description: "Click Undo to restore this product.",
+        onUndo: async () => {
+          await fetch("/api/admin/products", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: snapshot.name,
+              category: snapshot.category,
+              unit: snapshot.unit,
+              price: snapshot.price,
+              stock: snapshot.stock,
+              status: snapshot.status,
+              cta: snapshot.cta,
+              description: snapshot.description,
+              longDescription: snapshot.longDescription,
+              features: snapshot.features,
+              specs: snapshot.specs,
+              image: snapshot.image,
+              imageAlt: snapshot.imageAlt,
+            }),
+          });
+          toast.success(`Restored "${snapshot.name}" to the store.`);
+          router.refresh();
+        },
+      });
       router.refresh();
     });
   }
@@ -310,10 +361,10 @@ export default function ProductsView({
               onChange={(e) =>
                 setStatusFilter(
                   e.target.value as
-                    | "all"
-                    | ProductStatus
-                    | "out_of_stock"
-                    | "low_stock",
+                  | "all"
+                  | ProductStatus
+                  | "out_of_stock"
+                  | "low_stock",
                 )
               }
             >
@@ -459,23 +510,23 @@ export default function ProductsView({
                             },
                             ...(!isOutOfStock
                               ? [
-                                  {
-                                    label: "Mark out of stock",
-                                    icon: Ban,
-                                    tone: "warning" as const,
-                                    disabled: updating,
-                                    onClick: () =>
-                                      setOutOfStockCandidate(product),
-                                  },
-                                ]
+                                {
+                                  label: "Mark out of stock",
+                                  icon: Ban,
+                                  tone: "warning" as const,
+                                  disabled: updating,
+                                  onClick: () =>
+                                    setOutOfStockCandidate(product),
+                                },
+                              ]
                               : [
-                                  {
-                                    label: "Restock (+10 units)",
-                                    icon: Plus,
-                                    disabled: updating,
-                                    onClick: () => quickRestock(product),
-                                  },
-                                ]),
+                                {
+                                  label: "Restock (+10 units)",
+                                  icon: Plus,
+                                  disabled: updating,
+                                  onClick: () => quickRestock(product),
+                                },
+                              ]),
                             {
                               label: "Delete product",
                               icon: Trash2,
@@ -915,9 +966,9 @@ function ProductFormModal({
       if (!response.ok) {
         toast.error(
           body?.error ??
-            (mode === "edit"
-              ? "Could not update product."
-              : "Could not create product."),
+          (mode === "edit"
+            ? "Could not update product."
+            : "Could not create product."),
         );
         return;
       }
@@ -931,8 +982,8 @@ function ProductFormModal({
 
   const previewUrl =
     image.trim().startsWith("/") ||
-    image.trim().startsWith("https://") ||
-    image.trim().startsWith("http://")
+      image.trim().startsWith("https://") ||
+      image.trim().startsWith("http://")
       ? image.trim()
       : null;
 
@@ -1146,11 +1197,10 @@ function ProductFormModal({
                     key={tab.id}
                     type="button"
                     onClick={() => setImageMode(tab.id)}
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                      active
-                        ? "bg-primary text-on-primary shadow-2xs"
-                        : "text-on-surface-variant hover:text-on-surface"
-                    }`}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${active
+                      ? "bg-primary text-on-primary shadow-2xs"
+                      : "text-on-surface-variant hover:text-on-surface"
+                      }`}
                   >
                     <TabIcon size={13} />
                     {tab.label}
@@ -1171,11 +1221,10 @@ function ProductFormModal({
                   onDragLeave={() => setDragging(false)}
                   onDrop={handleDrop}
                   onClick={() => fileInputRef.current?.click()}
-                  className={`flex min-h-[144px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-5 text-center transition-all ${
-                    dragging
-                      ? "border-primary bg-primary-fixed/40"
-                      : "border-outline-variant bg-surface-container-low/60 hover:border-primary/60 hover:bg-surface-container-low"
-                  }`}
+                  className={`flex min-h-[144px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-5 text-center transition-all ${dragging
+                    ? "border-primary bg-primary-fixed/40"
+                    : "border-outline-variant bg-surface-container-low/60 hover:border-primary/60 hover:bg-surface-container-low"
+                    }`}
                 >
                   <input
                     ref={fileInputRef}
@@ -1240,11 +1289,10 @@ function ProductFormModal({
                           setImage(item.value);
                           if (!imageAlt.trim()) setImageAlt(item.label);
                         }}
-                        className={`group relative overflow-hidden rounded-xl border-2 text-left transition-all cursor-pointer ${
-                          selectedImg
-                            ? "border-primary ring-2 ring-primary/20"
-                            : "border-transparent hover:border-outline-variant"
-                        }`}
+                        className={`group relative overflow-hidden rounded-xl border-2 text-left transition-all cursor-pointer ${selectedImg
+                          ? "border-primary ring-2 ring-primary/20"
+                          : "border-transparent hover:border-outline-variant"
+                          }`}
                       >
                         <div className="relative aspect-square w-full bg-surface-container">
                           <Image

@@ -198,8 +198,10 @@ export default function OrdersView({
     id: string,
     nextFulfilment: OrderFulfilmentStatus,
   ) {
-    const orderRef =
-      data.orders.find((order) => order.id === id)?.reference ?? "Order";
+    const existing = data.orders.find((order) => order.id === id);
+    const orderRef = existing?.reference ?? "Order";
+    const previousFulfilment: OrderFulfilmentStatus =
+      existing?.fulfilmentStatus ?? "not_picked_up";
     startUpdating(async () => {
       const response = await fetch(`/api/admin/orders/${id}`, {
         method: "PATCH",
@@ -213,10 +215,22 @@ export default function OrdersView({
         toast.error(body?.error ?? "Could not update pickup status.");
         return;
       }
-      toast.success(
+      toast.undoable(
         `${orderRef} marked as ${
           nextFulfilment === "picked_up" ? "Picked up" : "Not picked up"
         }.`,
+        {
+          tone: "success",
+          onUndo: async () => {
+            await fetch(`/api/admin/orders/${id}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ fulfilmentStatus: previousFulfilment }),
+            });
+            toast.info(`Reverted ${orderRef} pickup status.`);
+            router.refresh();
+          },
+        },
       );
       router.refresh();
     });
@@ -259,8 +273,9 @@ export default function OrdersView({
   }
 
   function updateStatus(id: string, nextStatus: OrderStatus) {
-    const orderRef =
-      data.orders.find((order) => order.id === id)?.reference ?? "Order";
+    const existing = data.orders.find((order) => order.id === id);
+    const orderRef = existing?.reference ?? "Order";
+    const previousStatus = existing?.status;
     startUpdating(async () => {
       const response = await fetch(`/api/admin/orders/${id}`, {
         method: "PATCH",
@@ -272,7 +287,22 @@ export default function OrdersView({
         toast.error(body?.error ?? "Could not update the order.");
         return;
       }
-      toast.success(`${orderRef} updated to ${nextStatus}.`);
+      if (previousStatus && previousStatus !== nextStatus && nextStatus !== "paid") {
+        toast.undoable(`${orderRef} updated to ${nextStatus}.`, {
+          tone: nextStatus === "cancelled" ? "warning" : "success",
+          onUndo: async () => {
+            await fetch(`/api/admin/orders/${id}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ status: previousStatus }),
+            });
+            toast.info(`Reverted ${orderRef} back to ${previousStatus}.`);
+            router.refresh();
+          },
+        });
+      } else {
+        toast.success(`${orderRef} updated to ${nextStatus}.`);
+      }
       router.refresh();
     });
   }
