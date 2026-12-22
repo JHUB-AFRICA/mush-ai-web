@@ -21,6 +21,7 @@ import { useLiveNow } from "./useLiveNow";
 export default function AbandonedCartsView({ data }: { data: AdminView }) {
   const toast = useAdminToast();
   const [query, setQuery] = useState("");
+  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [selectedCart, setSelectedCart] = useState<AdminOrder | null>(null);
   const [sendingChannel, setSendingChannel] = useState<string | null>(null);
   const liveNow = useLiveNow(30_000);
@@ -122,6 +123,8 @@ export default function AbandonedCartsView({ data }: { data: AdminView }) {
       <FilterCard
         title="Filter Abandoned Carts"
         subtitle="Search by buyer name, email, or telephone number"
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
       >
         <div className="relative">
           <Search size={16} className="pointer-events-none absolute left-3 top-3 text-outline" />
@@ -142,7 +145,7 @@ export default function AbandonedCartsView({ data }: { data: AdminView }) {
             description="All active checkout sessions have been converted or cleared."
             icon={ShoppingCartMinus}
           />
-        ) : (
+        ) : viewMode === "list" ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="bg-surface-container-low text-label-sm font-semibold uppercase tracking-wider text-outline">
@@ -195,6 +198,48 @@ export default function AbandonedCartsView({ data }: { data: AdminView }) {
                 ))}
               </tbody>
             </table>
+          </div>
+        ) : (
+          <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+            {abandonedCarts.map((cart) => (
+              <div
+                key={cart.id}
+                onClick={() => setSelectedCart(cart)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedCart(cart);
+                  }
+                }}
+                className="group cursor-pointer rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-4 transition-all hover:border-primary/40 hover:shadow-sm"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs font-semibold text-primary">
+                    {cart.reference}
+                  </span>
+                  <Pill tone="warning">Pending</Pill>
+                </div>
+                <p className="mt-2 font-semibold text-sm text-on-surface group-hover:text-primary">
+                  {cart.customerName}
+                </p>
+                <p className="truncate text-xs text-outline">
+                  {cart.email || cart.phone}
+                </p>
+                <p className="mt-2 line-clamp-2 text-xs text-on-surface-variant">
+                  {cart.items.map((i) => `${i.name} (x${i.quantity})`).join(", ")}
+                </p>
+                <div className="mt-4 flex items-center justify-between border-t border-outline-variant/40 pt-3">
+                  <span className="text-xs text-outline">
+                    {relativeDate(cart.createdAt, liveNow ?? undefined)}
+                  </span>
+                  <span className="font-semibold text-sm tabular-nums text-primary">
+                    {formatKsh(cart.total)}
+                  </span>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </Card>

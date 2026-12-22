@@ -7,6 +7,8 @@ import {
   Copy,
   KeyRound,
   Lock,
+  Mail,
+  MessageCircle,
   Save,
   ShieldCheck,
   Store,
@@ -20,6 +22,7 @@ import type {
   AdminSettings,
   AdminView,
   InvitedAdminSummary,
+  OutgoingMessageTemplate,
 } from "@/lib/admin/types";
 import { useAdminToast } from "./AdminToast";
 import { useLiveNow } from "./useLiveNow";
@@ -48,6 +51,10 @@ export default function SettingsView({
   const isOwner = currentAdmin.role === "owner";
 
   const [settings, setSettings] = useState<AdminSettings>(data.settings);
+  const [templates, setTemplates] = useState<OutgoingMessageTemplate[]>(
+    data.messageTemplates,
+  );
+  const [togglingKey, setTogglingKey] = useState<string | null>(null);
   const [adminEmail, setAdminEmail] = useState(currentAdmin.email);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -66,6 +73,50 @@ export default function SettingsView({
   const [removeCandidate, setRemoveCandidate] =
     useState<InvitedAdminSummary | null>(null);
   const liveNow = useLiveNow(30_000);
+
+  async function toggleTemplateChannel(
+    template: OutgoingMessageTemplate,
+    channel: "email" | "whatsapp",
+  ) {
+    const key = `${template.id}:${channel}`;
+    setTogglingKey(key);
+    const nextEmail =
+      channel === "email"
+        ? { ...template.email, enabled: !template.email.enabled }
+        : template.email;
+    const nextWhatsApp =
+      channel === "whatsapp"
+        ? { ...template.whatsapp, enabled: !template.whatsapp.enabled }
+        : template.whatsapp;
+
+    try {
+      const response = await fetch(`/api/admin/templates/${template.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: nextEmail, whatsapp: nextWhatsApp }),
+      });
+      if (!response.ok) {
+        toast.error("Could not update auto-send preference.");
+        return;
+      }
+      setTemplates((prev) =>
+        prev.map((item) =>
+          item.id === template.id
+            ? { ...item, email: nextEmail, whatsapp: nextWhatsApp }
+            : item,
+        ),
+      );
+      const isNowOn = channel === "email" ? nextEmail.enabled : nextWhatsApp.enabled;
+      toast.success(
+        `${template.name} (${channel === "email" ? "Email" : "WhatsApp"}) ${
+          isNowOn ? "enabled" : "paused"
+        }.`,
+      );
+      router.refresh();
+    } finally {
+      setTogglingKey(null);
+    }
+  }
 
   function saveSettings() {
     startSaving(async () => {
@@ -584,6 +635,69 @@ export default function SettingsView({
             </p>
           </div>
         )}
+      </Card>
+
+      {/* Automatic Outgoing Messages Preferences */}
+      <Card className="mt-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/60 px-6 py-4">
+          <SectionTitle
+            title="Automatic Messages"
+            subtitle="Choose which automatic emails and WhatsApp messages are sent by the system."
+          />
+          <Pill tone="forest">
+            <Mail size={12} className="mr-1" />
+            {templates.filter((t) => t.email.enabled).length} / {templates.length} active
+          </Pill>
+        </div>
+
+        <div className="divide-y divide-outline-variant/50 px-6">
+          {templates.map((template) => {
+            const emailBusy = togglingKey === `${template.id}:email`;
+            const waBusy = togglingKey === `${template.id}:whatsapp`;
+
+            return (
+              <div
+                key={template.id}
+                className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-on-surface">
+                    {template.name}
+                  </p>
+                  <p className="text-xs text-outline">{template.triggerLabel}</p>
+                </div>
+
+                <div className="flex shrink-0 flex-wrap items-center gap-3">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-outline-variant/60 bg-surface-container-low/60 px-3 py-1.5 text-xs font-medium text-on-surface">
+                    <input
+                      type="checkbox"
+                      checked={template.email.enabled}
+                      disabled={emailBusy}
+                      onChange={() => toggleTemplateChannel(template, "email")}
+                      className="size-3.5 accent-primary"
+                    />
+                    <Mail size={13} className="text-primary" />
+                    Email
+                  </label>
+
+                  {template.whatsapp.supported ? (
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-outline-variant/60 bg-surface-container-low/60 px-3 py-1.5 text-xs font-medium text-on-surface">
+                      <input
+                        type="checkbox"
+                        checked={template.whatsapp.enabled}
+                        disabled={waBusy}
+                        onChange={() => toggleTemplateChannel(template, "whatsapp")}
+                        className="size-3.5 accent-emerald-700"
+                      />
+                      <MessageCircle size={13} className="text-emerald-700" />
+                      WhatsApp
+                    </label>
+                  ) : null}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </Card>
 
       {/* Remove Invited Admin Confirmation Modal */}

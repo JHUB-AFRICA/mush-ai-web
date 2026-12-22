@@ -75,6 +75,7 @@ export default function NewsletterView({ data }: { data: AdminView }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"all" | SubscriberStatus>("all");
   const [sortAsc, setSortAsc] = useState(false);
+  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [deleteTargets, setDeleteTargets] = useState<string[]>([]);
   const [deleteCampaignCandidate, setDeleteCampaignCandidate] =
     useState<AdminNewsletterCampaign | null>(null);
@@ -939,6 +940,8 @@ export default function NewsletterView({ data }: { data: AdminView }) {
           subtitle="Refine subscriber list"
           sortAsc={sortAsc}
           onToggleSort={() => setSortAsc(!sortAsc)}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
         >
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
@@ -1056,7 +1059,7 @@ export default function NewsletterView({ data }: { data: AdminView }) {
             title="No subscribers found"
             description="Try a different email or status filter."
           />
-        ) : (
+        ) : viewMode === "list" ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-body-sm">
               <thead className="border-b border-outline-variant/60 bg-surface-container-low text-label-sm font-semibold uppercase tracking-wider text-outline">
@@ -1167,6 +1170,34 @@ export default function NewsletterView({ data }: { data: AdminView }) {
                 })}
               </tbody>
             </table>
+          </div>
+        ) : (
+          <div className="grid gap-3.5 p-5 sm:grid-cols-2 lg:grid-cols-3">
+            {subscribers.map((subscriber) => (
+              <div
+                key={subscriber.id}
+                className="flex flex-col justify-between rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-4"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="truncate font-semibold text-sm text-on-surface">
+                    {subscriber.email}
+                  </p>
+                  <Pill tone={subscriber.status === "active" ? "forest" : "neutral"}>
+                    {subscriber.status}
+                  </Pill>
+                </div>
+                <div className="mt-3 flex items-center justify-between border-t border-outline-variant/40 pt-3 text-xs text-outline">
+                  <span>{relativeDate(subscriber.createdAt, liveNow ?? undefined)}</span>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTargets([subscriber.id])}
+                    className="cursor-pointer font-semibold text-secondary hover:underline"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>

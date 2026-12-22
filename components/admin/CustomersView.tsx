@@ -23,6 +23,7 @@ export default function CustomersView({ data }: { data: AdminView }) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"spent" | "orders" | "name">("spent");
   const [sortAsc, setSortAsc] = useState(false);
+  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -97,6 +98,8 @@ export default function CustomersView({ data }: { data: AdminView }) {
           subtitle="Refine customer directory"
           sortAsc={sortAsc}
           onToggleSort={() => setSortAsc(!sortAsc)}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
         >
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
@@ -141,7 +144,7 @@ export default function CustomersView({ data }: { data: AdminView }) {
             title="No customers found"
             description="Try a different search query."
           />
-        ) : (
+        ) : viewMode === "list" ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[880px] text-left text-body-sm">
               <thead className="border-b border-outline-variant/60 bg-surface-container-low text-label-sm font-semibold uppercase tracking-wider text-outline">
@@ -195,6 +198,49 @@ export default function CustomersView({ data }: { data: AdminView }) {
                 ))}
               </tbody>
             </table>
+          </div>
+        ) : (
+          <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+            {pagedCustomers.map((customer) => (
+              <div
+                key={customer.id}
+                onClick={() => setSelectedId(customer.id)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedId(customer.id);
+                  }
+                }}
+                className="group cursor-pointer rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-4 transition-all hover:border-primary/40 hover:shadow-sm"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-container-high text-label-sm font-semibold text-on-surface">
+                    {initials(customer.name)}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-sm text-on-surface group-hover:text-primary">
+                      {customer.name}
+                    </p>
+                    <p className="truncate text-xs text-outline">{customer.email}</p>
+                  </div>
+                </div>
+                <div className="mt-3 space-y-1 text-xs text-on-surface-variant">
+                  <p>{customer.phone}</p>
+                  <p className="truncate text-outline">{customer.location}</p>
+                </div>
+                <div className="mt-4 flex items-center justify-between border-t border-outline-variant/40 pt-3">
+                  <Pill tone={customer.orders > 2 ? "forest" : "neutral"}>
+                    {formatNumber(customer.orders)}{" "}
+                    {customer.orders === 1 ? "order" : "orders"}
+                  </Pill>
+                  <span className="font-semibold text-sm tabular-nums text-primary">
+                    {formatKsh(customer.totalSpent)}
+                  </span>
+                </div>
+              </div>
+            ))}
           </div>
         )}
         <Pagination

@@ -1,8 +1,8 @@
 import { formatKsh } from "./format";
 import { isSmtpConfigured, sendMail, type MailAttachment, type MailDispatchResult } from "./mailer";
 import {
-  buildBrandedEmailHtml,
   buildSampleVariables,
+  buildTemplateEmailHtml,
   getDefaultTemplate,
   renderTemplateString,
   resolveWhatsAppParameters,
@@ -109,12 +109,10 @@ export async function sendTemplatedEmail(params: {
 
   const html =
     params.htmlOverride ||
-    buildBrandedEmailHtml({
-      heading,
-      body,
-      ctaLabel,
-      ctaUrl,
-      footerNote,
+    buildTemplateEmailHtml({
+      template,
+      variables: params.variables,
+      logoUrl: `${resolveAppBaseUrl()}/smartmushroom_logo.png`,
       extraHtml: params.extraHtml,
     });
 

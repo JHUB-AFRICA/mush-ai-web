@@ -8,6 +8,8 @@ import {
   Bell,
   Check,
   ChevronDown,
+  ChevronRight,
+  Eye,
   LayoutDashboard,
   Loader2,
   LogOut,
@@ -19,6 +21,7 @@ import {
   PanelLeftOpen,
   Plus,
   RefreshCw,
+  Send,
   Settings,
   ShoppingBag,
   ShoppingCartMinus,
@@ -55,7 +58,9 @@ const NAV_ITEMS: NavItem[] = [
     icon: ShoppingCartMinus,
   },
   { label: "Customers", href: "/admin/customers", icon: Users },
-  { label: "Message Templates", href: "/admin/messages", icon: MessageSquare },
+  { label: "Contact Messages", href: "/admin/contact-messages", icon: MessageSquare },
+  { label: "Outbox", href: "/admin/emails", icon: Send },
+  { label: "Email Previews", href: "/admin/messages", icon: Eye },
   { label: "Customer Reviews", href: "/admin/reviews", icon: Star },
   { label: "Newsletter", href: "/admin/newsletter", icon: Mail },
   { label: "Settings", href: "/admin/settings", icon: Settings },
@@ -108,7 +113,7 @@ export default function AdminShell({
   const router = useRouter();
   const toast = useAdminToast();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarColloapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationFilter, setNotificationFilter] =
@@ -854,7 +859,38 @@ export default function AdminShell({
           </header>
 
           {/* Main Content Body */}
-          <main className="w-full flex-1">{children}</main>
+          <main className="w-full flex-1">
+            {(() => {
+              const currentNav = NAV_ITEMS.find((item) =>
+                isActivePath(pathname, item.href),
+              );
+              const isDashboard = pathname === "/admin";
+              return (
+                <nav
+                  aria-label="Breadcrumb"
+                  className="mb-4 flex items-center gap-1.5 text-xs font-medium text-outline"
+                >
+                  <Link
+                    href="/admin"
+                    className={`transition-colors hover:text-primary ${
+                      isDashboard ? "font-semibold text-on-surface" : ""
+                    }`}
+                  >
+                    Admin
+                  </Link>
+                  {!isDashboard && currentNav ? (
+                    <>
+                      <ChevronRight size={13} className="text-outline/70" />
+                      <span className="font-semibold text-on-surface">
+                        {currentNav.label}
+                      </span>
+                    </>
+                  ) : null}
+                </nav>
+              );
+            })()}
+            {children}
+          </main>
 
           {/* Minimalist Admin Platform Footer */}
           <footer className="mt-6 border-t border-outline-variant/40 py-5 text-center text-xs font-medium text-outline">

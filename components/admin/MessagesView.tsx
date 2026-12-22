@@ -1,25 +1,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Check,
   CheckCheck,
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  FileText,
-  History,
+  Eye,
   Mail,
+  Maximize2,
   MessageCircle,
-  Plus,
-  RotateCcw,
-  Save,
+  Minimize2,
+  MoreVertical,
+  Search,
   Send,
-  Settings2,
-  Trash2,
+  X,
 } from "lucide-react";
-import { formatDateTime, relativeDate } from "@/lib/admin/format";
 import type {
   AdminView,
   OutgoingMessageTemplate,
@@ -27,27 +21,28 @@ import type {
   OutgoingTemplateId,
 } from "@/lib/admin/types";
 import {
-  buildMetaManagerCopy,
   buildSampleVariables,
+  buildTemplateEmailHtml,
   renderTemplateString,
 } from "@/lib/message-templates";
 import { useAdminToast } from "./AdminToast";
 import {
   Button,
+  DataTableContainer,
   EmptyState,
+  FilterCard,
   Input,
   Label,
   Modal,
   PageHeader,
-  Pill,
   Select,
+  Tooltip,
 } from "./ui";
-import { useLiveNow } from "./useLiveNow";
 
-const CATEGORY_LABELS: Record<OutgoingTemplateCategory, string> = {
+const GROUP_LABELS: Record<OutgoingTemplateCategory, string> = {
   orders: "Orders",
   lifecycle: "Follow-ups",
-  engagement: "Website & Newsletter",
+  engagement: "Engagement",
   internal: "Team Alerts",
 };
 
@@ -68,156 +63,97 @@ function renderWhatsAppBold(text: string) {
 export default function MessagesView({ data }: { data: AdminView }) {
   const router = useRouter();
   const toast = useAdminToast();
-  const liveNow = useLiveNow(30_000);
 
-  const [mainTab, setMainTab] = useState<"templates" | "history">("templates");
-  const [selectedId, setSelectedId] = useState<OutgoingTemplateId>(
-    data.messageTemplates[0]?.id ?? "order_confirmation",
-  );
-  const [channelTab, setChannelTab] = useState<"email" | "whatsapp">("email");
-  const [showInsertPicker, setShowInsertPicker] = useState(false);
-  const [showMoreEmail, setShowMoreEmail] = useState(false);
-  const [showAdvancedWa, setShowAdvancedWa] = useState(false);
+  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
+  const [query, setQuery] = useState("");
+  const [groupFilter, setGroupFilter] = useState<"all" | OutgoingTemplateCategory>("all");
 
-  const [drafts, setDrafts] = useState<Record<string, OutgoingMessageTemplate>>({});
-  const [saving, startSaving] = useTransition();
+  // Preview Modal state
+  const [previewId, setPreviewId] = useState<OutgoingTemplateId | null>(null);
+  const [previewChannel, setPreviewChannel] = useState<"email" | "whatsapp">("email");
+  const [previewFullscreen, setPreviewFullscreen] = useState(false);
 
-  const [testModalOpen, setTestModalOpen] = useState(false);
+  // Row dropdown menu state
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // Test Send Modal state
+  const [testTargetId, setTestTargetId] = useState<OutgoingTemplateId | null>(null);
   const [testEmail, setTestEmail] = useState(data.admin.email || "");
   const [testPhone, setTestPhone] = useState("");
   const [sendingTest, setSendingTest] = useState(false);
 
-  const [logChannelFilter, setLogChannelFilter] = useState<"all" | "email" | "whatsapp">("all");
-
-  const savedTemplate =
-    data.messageTemplates.find((t) => t.id === selectedId) ??
-    data.messageTemplates[0];
-
-  const activeTemplate: OutgoingMessageTemplate | undefined = savedTemplate
-    ? drafts[savedTemplate.id] ?? savedTemplate
-    : undefined;
-
-  const isDirty = Boolean(savedTemplate && drafts[savedTemplate.id]);
-
-  const filteredLogs = useMemo(() => {
-    return (data.outgoingLogs ?? []).filter((log) => {
-      if (logChannelFilter !== "all" && log.channel !== logChannelFilter) return false;
-      return true;
-    });
-  }, [data.outgoingLogs, logChannelFilter]);
-
-  function updateDraft(updater: (current: OutgoingMessageTemplate) => OutgoingMessageTemplate) {
-    if (!activeTemplate) return;
-    setDrafts((prev) => ({
-      ...prev,
-      [activeTemplate.id]: updater(structuredClone(prev[activeTemplate.id] ?? activeTemplate)),
-    }));
-  }
-
-  function selectTemplate(template: OutgoingMessageTemplate) {
-    setSelectedId(template.id);
-    setShowInsertPicker(false);
-    setShowMoreEmail(false);
-    setShowAdvancedWa(false);
-    if (channelTab === "whatsapp" && !template.whatsapp.supported) {
-      setChannelTab("email");
-    }
-  }
-
-  function insertPlaceholder(variableKey: string, label: string) {
-    const token = `{{${variableKey}}}`;
-    if (!activeTemplate) return;
-    if (channelTab === "email") {
-      updateDraft((draft) => {
-        draft.email.body = draft.email.body
-          ? `${draft.email.body}${draft.email.body.endsWith(" ") || draft.email.body.endsWith("\n") ? "" : " "}${token}`
-          : token;
-        return draft;
-      });
-    } else if (activeTemplate.whatsapp.supported) {
-      updateDraft((draft) => {
-        draft.whatsapp.fallbackBody = draft.whatsapp.fallbackBody
-          ? `${draft.whatsapp.fallbackBody}${draft.whatsapp.fallbackBody.endsWith(" ") || draft.whatsapp.fallbackBody.endsWith("\n") ? "" : " "}${token}`
-          : token;
-        return draft;
-      });
-    }
-    toast.info(`Added "${label}" to message`);
-  }
-
-  function handleSave() {
-    if (!activeTemplate) return;
-    startSaving(async () => {
-      const response = await fetch(`/api/admin/templates/${activeTemplate.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: activeTemplate.email,
-          whatsapp: activeTemplate.whatsapp,
-        }),
-      });
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { error?: string } | null;
-        toast.error(body?.error ?? "Could not save changes.");
-        return;
+  useEffect(() => {
+    if (!openMenuId) return;
+    function handleOutside(event: MouseEvent) {
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(event.target as Node)
+      ) {
+        setOpenMenuId(null);
       }
-      setDrafts((prev) => {
-        const next = { ...prev };
-        delete next[activeTemplate.id];
-        return next;
-      });
-      toast.success(`Saved "${activeTemplate.name}".`);
-      router.refresh();
-    });
-  }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [openMenuId]);
 
-  function handleReset() {
-    if (!activeTemplate) return;
-    startSaving(async () => {
-      const response = await fetch(`/api/admin/templates/${activeTemplate.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reset: true }),
-      });
-      if (!response.ok) {
-        toast.error("Could not reset message.");
-        return;
+  useEffect(() => {
+    if (!previewId) return;
+    function handleKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setPreviewId(null);
+        setPreviewFullscreen(false);
       }
-      setDrafts((prev) => {
-        const next = { ...prev };
-        delete next[activeTemplate.id];
-        return next;
-      });
-      toast.success(`Restored default message for "${activeTemplate.name}".`);
-      router.refresh();
+    }
+    document.addEventListener("keydown", handleKey);
+    return () => document.removeEventListener("keydown", handleKey);
+  }, [previewId]);
+
+  const templates = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return data.messageTemplates.filter((t) => {
+      if (groupFilter !== "all" && t.category !== groupFilter) return false;
+      if (!needle) return true;
+      return `${t.name} ${t.description} ${t.triggerLabel} ${GROUP_LABELS[t.category]}`
+        .toLowerCase()
+        .includes(needle);
     });
+  }, [data.messageTemplates, query, groupFilter]);
+
+  const previewTemplate =
+    data.messageTemplates.find((t) => t.id === previewId) ?? null;
+  const testTemplate =
+    data.messageTemplates.find((t) => t.id === testTargetId) ?? null;
+
+  function openPreview(
+    template: OutgoingMessageTemplate,
+    channel: "email" | "whatsapp" = "email",
+  ) {
+    setOpenMenuId(null);
+    setPreviewId(template.id);
+    setPreviewChannel(
+      channel === "whatsapp" && template.whatsapp.supported ? "whatsapp" : "email",
+    );
+    setPreviewFullscreen(false);
   }
 
   async function handleSendTest() {
-    if (!activeTemplate) return;
+    if (!testTemplate) return;
     if (!testEmail.trim() && !testPhone.trim()) {
-      toast.error("Enter an email address or WhatsApp number to send a test.");
+      toast.error("Enter an email address or WhatsApp number.");
       return;
     }
     setSendingTest(true);
     try {
-      if (isDirty) {
-        await fetch(`/api/admin/templates/${activeTemplate.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: activeTemplate.email,
-            whatsapp: activeTemplate.whatsapp,
-          }),
-        });
-      }
-
-      const response = await fetch(`/api/admin/templates/${activeTemplate.id}/test`, {
+      const response = await fetch(`/api/admin/templates/${testTemplate.id}/test`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: testEmail.trim() || undefined,
-          phone: activeTemplate.whatsapp.supported && testPhone.trim() ? testPhone.trim() : undefined,
+          phone:
+            testTemplate.whatsapp.supported && testPhone.trim()
+              ? testPhone.trim()
+              : undefined,
         }),
       });
       const body = (await response.json().catch(() => null)) as {
@@ -238,766 +174,529 @@ export default function MessagesView({ data }: { data: AdminView }) {
 
       if (emailRes) {
         if (emailRes.sent) toast.success(`Test email sent to ${testEmail.trim()}.`);
-        else if (emailRes.skipped) toast.info("Email sending is not set up yet.");
+        else if (emailRes.skipped) toast.info("Email sending is not configured yet.");
         else toast.error(emailRes.error ?? "Test email failed.");
       }
       if (waRes) {
         if (waRes.sent) toast.success(`Test WhatsApp sent to ${testPhone.trim()}.`);
-        else if (waRes.skipped) toast.info("WhatsApp sending is not set up yet.");
+        else if (waRes.skipped) toast.info("WhatsApp sending is not configured yet.");
         else toast.error(waRes.error ?? "Test WhatsApp failed.");
       }
 
-      setTestModalOpen(false);
+      setTestTargetId(null);
       router.refresh();
     } finally {
       setSendingTest(false);
     }
   }
 
-  function handleCopyMetaBody() {
-    if (!activeTemplate) return;
-    const metaText = buildMetaManagerCopy(activeTemplate.whatsapp);
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      void navigator.clipboard.writeText(metaText).then(() => {
-        toast.success("Copied WhatsApp text for Meta Business Manager.");
-      });
-    }
-  }
-
-  const sampleVars = useMemo(
-    () => (activeTemplate ? buildSampleVariables(activeTemplate) : {}),
-    [activeTemplate],
+  const previewSampleVars = useMemo(
+    () => (previewTemplate ? buildSampleVariables(previewTemplate) : {}),
+    [previewTemplate],
   );
 
-  const previewEmailSubject = activeTemplate
-    ? renderTemplateString(activeTemplate.email.subject, sampleVars)
-    : "";
-  const previewEmailHeading = activeTemplate
-    ? renderTemplateString(activeTemplate.email.heading, sampleVars)
-    : "";
-  const previewEmailBody = activeTemplate
-    ? renderTemplateString(activeTemplate.email.body, sampleVars)
-    : "";
-  const previewEmailCtaLabel = activeTemplate?.email.ctaLabel
-    ? renderTemplateString(activeTemplate.email.ctaLabel, sampleVars)
-    : "";
-  const previewEmailFooter = activeTemplate?.email.footerNote
-    ? renderTemplateString(activeTemplate.email.footerNote, sampleVars)
+  const previewEmailHtml = useMemo(() => {
+    if (!previewTemplate) return "";
+    const extraHtml =
+      previewTemplate.id === "order_confirmation"
+        ? `<div style="margin-top:20px;border-top:1px dashed #d7cfc9;padding-top:16px;">
+             <table style="width:100%;border-collapse:collapse;font-size:13px;">
+               <tr>
+                 <td style="padding:6px 0;color:#424842;">Button Grain Spawn &times; 4</td>
+                 <td style="padding:6px 0;text-align:right;font-weight:600;color:#052d16;">KSh 8,000</td>
+               </tr>
+               <tr>
+                 <td style="padding:6px 0;color:#424842;">Pasteurized Substrate &times; 2</td>
+                 <td style="padding:6px 0;text-align:right;font-weight:600;color:#052d16;">KSh 4,400</td>
+               </tr>
+               <tr>
+                 <td style="padding:10px 0 0;border-top:1px solid #e2d8d1;font-weight:700;color:#052d16;">Total Paid (M-Pesa)</td>
+                 <td style="padding:10px 0 0;border-top:1px solid #e2d8d1;text-align:right;font-weight:800;font-size:15px;color:#052d16;">KSh 12,400</td>
+               </tr>
+             </table>
+             <p style="margin:12px 0 0;font-size:11px;color:#6f756e;">Official SmartMushroom PDF receipt attached automatically.</p>
+           </div>`
+        : undefined;
+
+    return buildTemplateEmailHtml({
+      template: previewTemplate,
+      variables: previewSampleVars,
+      logoUrl: "/smartmushroom_logo.png",
+      extraHtml,
+    });
+  }, [previewTemplate, previewSampleVars]);
+
+  const previewEmailSubject = previewTemplate
+    ? renderTemplateString(previewTemplate.email.subject, previewSampleVars)
     : "";
 
-  const previewWhatsAppBody = activeTemplate
-    ? renderTemplateString(activeTemplate.whatsapp.fallbackBody, sampleVars)
+  const previewWhatsAppBody = previewTemplate
+    ? renderTemplateString(previewTemplate.whatsapp.fallbackBody, previewSampleVars)
     : "";
-
-  const isChannelEnabled = activeTemplate
-    ? channelTab === "email"
-      ? activeTemplate.email.enabled
-      : activeTemplate.whatsapp.enabled
-    : false;
 
   return (
     <>
       <PageHeader
-        title="Automatic Messages"
-        description="Edit the emails and WhatsApp messages sent automatically to your customers and team."
-        actions={
-          <div className="inline-flex rounded-xl border border-outline-variant/70 bg-surface-container-lowest p-1">
-            <button
-              type="button"
-              onClick={() => setMainTab("templates")}
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-semibold transition-colors ${
-                mainTab === "templates"
-                  ? "bg-primary text-on-primary"
-                  : "text-on-surface-variant hover:text-on-surface"
-              }`}
-            >
-              <Mail size={14} />
-              Messages
-            </button>
-            <button
-              type="button"
-              onClick={() => setMainTab("history")}
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-semibold transition-colors ${
-                mainTab === "history"
-                  ? "bg-primary text-on-primary"
-                  : "text-on-surface-variant hover:text-on-surface"
-              }`}
-            >
-              <History size={14} />
-              Sent History
-            </button>
-          </div>
-        }
+        title="Email Previews"
+        description="Preview your automated email and WhatsApp templates."
       />
 
-      {mainTab === "templates" ? (
-        activeTemplate ? (
-          <div className="rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-5 sm:p-6">
-            {/* Top Row: Message Dropdown + Save / Test */}
-            <div className="flex flex-col gap-4 border-b border-outline-variant/50 pb-5 sm:flex-row sm:items-end sm:justify-between">
-              <div className="w-full max-w-md">
-                <Label htmlFor="select-message-template">Choose a message to edit</Label>
-                <Select
-                  id="select-message-template"
-                  value={activeTemplate.id}
-                  onChange={(e) => {
-                    const next = data.messageTemplates.find((t) => t.id === e.target.value);
-                    if (next) selectTemplate(next);
-                  }}
-                >
-                  {data.messageTemplates.map((template) => (
-                    <option key={template.id} value={template.id}>
-                      {CATEGORY_LABELS[template.category]} — {template.name}
-                    </option>
-                  ))}
-                </Select>
-                <p className="mt-1.5 text-xs text-on-surface-variant">
-                  {activeTemplate.description}
+      <FilterCard
+        title="Filters"
+        subtitle="Refine results"
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="relative">
+            <Search size={15} className="pointer-events-none absolute left-3 top-3 text-outline" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search templates..."
+              className="pl-9"
+            />
+          </div>
+          <Select
+            value={groupFilter}
+            onChange={(e) =>
+              setGroupFilter(e.target.value as "all" | OutgoingTemplateCategory)
+            }
+          >
+            <option value="all">All groups</option>
+            <option value="orders">Orders</option>
+            <option value="lifecycle">Follow-ups</option>
+            <option value="engagement">Engagement</option>
+            <option value="internal">Team Alerts</option>
+          </Select>
+        </div>
+      </FilterCard>
+
+      {templates.length === 0 ? (
+        <DataTableContainer>
+          <EmptyState
+            icon={Mail}
+            title="No templates found"
+            description="Try clearing your search or selecting another group."
+          />
+        </DataTableContainer>
+      ) : viewMode === "list" ? (
+        <DataTableContainer className="border border-outline-variant/60">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-outline-variant/50 bg-surface-container-low/70 text-[11px] font-semibold uppercase tracking-wider text-outline">
+              <tr>
+                <th className="px-6 py-3.5">Name</th>
+                <th className="px-6 py-3.5">Group</th>
+                <th className="px-6 py-3.5">Description</th>
+                <th className="px-6 py-3.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-outline-variant/40 bg-surface-container-lowest">
+              {templates.map((template) => {
+                const menuOpen = openMenuId === template.id;
+
+                return (
+                  <tr
+                    key={template.id}
+                    onClick={() => openPreview(template)}
+                    className="group cursor-pointer transition-colors hover:bg-surface-container-low/60"
+                  >
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-2.5">
+                        <span className="font-medium text-on-surface transition-colors group-hover:text-primary">
+                          {template.name}
+                        </span>
+                        {!template.email.enabled &&
+                        (!template.whatsapp.supported || !template.whatsapp.enabled) ? (
+                          <span className="rounded-full bg-surface-container-high px-2 py-0.5 text-[10px] font-semibold text-outline">
+                            Paused
+                          </span>
+                        ) : null}
+                      </div>
+                    </td>
+
+                    <td className="whitespace-nowrap px-6 py-4">
+                      <span className="inline-flex items-center rounded-full border border-outline-variant/80 bg-surface-container-low/60 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
+                        {GROUP_LABELS[template.category]}
+                      </span>
+                    </td>
+
+                    <td className="px-6 py-4 text-on-surface-variant">
+                      <span className="line-clamp-1">{template.triggerLabel}</span>
+                    </td>
+
+                    <td
+                      className="whitespace-nowrap px-6 py-4 text-right"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="relative inline-flex items-center gap-1.5">
+                        <Tooltip content="Preview message">
+                          <button
+                            type="button"
+                            aria-label={`Preview ${template.name}`}
+                            onClick={() => openPreview(template)}
+                            className="grid size-8 cursor-pointer place-items-center rounded-full border border-outline-variant/70 bg-surface-container-lowest text-on-surface-variant transition-colors hover:border-primary/40 hover:bg-primary-fixed/40 hover:text-primary"
+                          >
+                            <Eye size={14} />
+                          </button>
+                        </Tooltip>
+
+                        <div
+                          className="relative"
+                          ref={menuOpen ? menuContainerRef : undefined}
+                        >
+                          <Tooltip content="More actions">
+                            <button
+                              type="button"
+                              aria-label={`Actions for ${template.name}`}
+                              onClick={() =>
+                                setOpenMenuId(menuOpen ? null : template.id)
+                              }
+                              className="grid size-8 cursor-pointer place-items-center rounded-full border border-outline-variant/70 bg-surface-container-lowest text-on-surface-variant transition-colors hover:border-primary/40 hover:bg-surface-container-low hover:text-on-surface"
+                            >
+                              <MoreVertical size={14} />
+                            </button>
+                          </Tooltip>
+
+                          {menuOpen ? (
+                            <div className="absolute right-0 top-10 z-30 w-44 overflow-hidden rounded-xl border border-outline-variant/70 bg-surface-container-lowest p-1.5 text-left shadow-[0_12px_32px_rgba(5,45,22,0.14)]">
+                              <button
+                                type="button"
+                                onClick={() => openPreview(template, "email")}
+                                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-on-surface hover:bg-surface-container-low"
+                              >
+                                <Eye size={13} className="text-primary" />
+                                Preview Email
+                              </button>
+                              {template.whatsapp.supported ? (
+                                <button
+                                  type="button"
+                                  onClick={() => openPreview(template, "whatsapp")}
+                                  className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-on-surface hover:bg-surface-container-low"
+                                >
+                                  <MessageCircle size={13} className="text-emerald-700" />
+                                  Preview WhatsApp
+                                </button>
+                              ) : null}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  setTestTargetId(template.id);
+                                }}
+                                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-on-surface hover:bg-surface-container-low"
+                              >
+                                <Send size={13} className="text-on-surface-variant" />
+                                Send test
+                              </button>
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </DataTableContainer>
+      ) : (
+        /* Grid View */
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {templates.map((template) => (
+            <div
+              key={template.id}
+              onClick={() => openPreview(template)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  openPreview(template);
+                }
+              }}
+              className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-5 transition-all hover:border-primary/40 hover:shadow-[0_6px_22px_rgba(5,45,22,0.07)]"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center rounded-full border border-outline-variant/80 bg-surface-container-low/60 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
+                    {GROUP_LABELS[template.category]}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <Mail
+                      size={13}
+                      className={template.email.enabled ? "text-primary" : "text-outline/35"}
+                    />
+                    {template.whatsapp.supported ? (
+                      <MessageCircle
+                        size={13}
+                        className={
+                          template.whatsapp.enabled ? "text-emerald-700" : "text-outline/35"
+                        }
+                      />
+                    ) : null}
+                  </div>
+                </div>
+                <h3 className="mt-3 font-headline text-base font-bold text-on-surface group-hover:text-primary">
+                  {template.name}
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-on-surface-variant">
+                  {template.triggerLabel}
                 </p>
               </div>
 
-              <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <div
+                className="mt-4 flex items-center justify-between border-t border-outline-variant/40 pt-3"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  onClick={() => openPreview(template)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                >
+                  <Eye size={13} />
+                  Preview
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTestTargetId(template.id)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-on-surface-variant hover:text-on-surface"
+                >
+                  <Send size={13} />
+                  Send test
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* PREVIEW MODAL (expands to whole page when fullscreen is toggled) */}
+      {previewTemplate ? (
+        <div
+          className={`fixed inset-0 z-[110] flex items-center justify-center bg-black/45 backdrop-blur-[2px] ${
+            previewFullscreen ? "p-0" : "p-3 sm:p-6"
+          }`}
+          onClick={() => {
+            setPreviewId(null);
+            setPreviewFullscreen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={previewTemplate.name}
+            onClick={(e) => e.stopPropagation()}
+            className={`flex flex-col overflow-hidden bg-[#f6efea] shadow-[0_24px_64px_rgba(5,45,22,0.28)] transition-all ${
+              previewFullscreen
+                ? "h-screen w-screen rounded-none border-0"
+                : "h-[86vh] w-full max-w-3xl rounded-2xl border border-outline-variant/60"
+            }`}
+          >
+            {/* Modal Header */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/50 bg-[#f6efea] px-5 py-4 sm:px-6">
+              <div className="min-w-0">
+                <h2 className="truncate font-headline text-lg font-bold text-on-surface">
+                  {previewTemplate.name}
+                </h2>
+                <p className="truncate text-xs text-on-surface-variant">
+                  {previewTemplate.triggerLabel}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {previewTemplate.whatsapp.supported ? (
+                  <div className="inline-flex rounded-xl border border-outline-variant/70 bg-surface-container-lowest p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewChannel("email")}
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                        previewChannel === "email"
+                          ? "bg-primary text-on-primary"
+                          : "text-on-surface-variant hover:text-on-surface"
+                      }`}
+                    >
+                      <Mail size={12} />
+                      Email
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewChannel("whatsapp")}
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                        previewChannel === "whatsapp"
+                          ? "bg-emerald-700 text-white"
+                          : "text-on-surface-variant hover:text-on-surface"
+                      }`}
+                    >
+                      <MessageCircle size={12} />
+                      WhatsApp
+                    </button>
+                  </div>
+                ) : null}
+
                 <Button
                   type="button"
                   variant="secondary"
                   size="sm"
-                  disabled={saving}
-                  onClick={() => setTestModalOpen(true)}
+                  onClick={() => setTestTargetId(previewTemplate.id)}
                 >
-                  <Send size={14} />
-                  Send Test
+                  <Send size={13} />
+                  Send test
                 </Button>
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  disabled={saving || !isDirty}
-                  onClick={handleSave}
-                >
-                  <Save size={14} />
-                  {saving ? "Saving…" : isDirty ? "Save Changes" : "Saved"}
-                </Button>
-              </div>
-            </div>
 
-              {/* Channel Bar + Simple On/Off Toggle */}
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="inline-flex rounded-xl bg-surface-container-low p-1">
+                <Tooltip content={previewFullscreen ? "Exit full page" : "Expand full page"}>
                   <button
                     type="button"
-                    onClick={() => setChannelTab("email")}
-                    className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
-                      channelTab === "email"
-                        ? "bg-surface-container-lowest text-primary shadow-2xs"
-                        : "text-on-surface-variant hover:text-on-surface"
-                    }`}
+                    aria-label={previewFullscreen ? "Exit full page" : "Expand full page"}
+                    onClick={() => setPreviewFullscreen((v) => !v)}
+                    className="grid size-8 cursor-pointer place-items-center rounded-lg text-on-surface-variant transition-colors hover:bg-black/5 hover:text-on-surface"
                   >
-                    <Mail size={14} />
-                    Email
+                    {previewFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
                   </button>
-                  {activeTemplate.whatsapp.supported ? (
-                    <button
-                      type="button"
-                      onClick={() => setChannelTab("whatsapp")}
-                      className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
-                        channelTab === "whatsapp"
-                          ? "bg-surface-container-lowest text-emerald-800 shadow-2xs"
-                          : "text-on-surface-variant hover:text-on-surface"
-                      }`}
-                    >
-                      <MessageCircle size={14} />
-                      WhatsApp
-                    </button>
-                  ) : null}
-                </div>
+                </Tooltip>
 
-                <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm font-medium text-on-surface">
-                  <input
-                    type="checkbox"
-                    checked={isChannelEnabled}
-                    onChange={(e) => {
-                      const checked = e.target.checked;
-                      updateDraft((draft) => {
-                        if (channelTab === "email") draft.email.enabled = checked;
-                        else draft.whatsapp.enabled = checked;
-                        return draft;
-                      });
+                <Tooltip content="Close">
+                  <button
+                    type="button"
+                    aria-label="Close preview"
+                    onClick={() => {
+                      setPreviewId(null);
+                      setPreviewFullscreen(false);
                     }}
-                    className="size-4 accent-primary"
-                  />
-                  Send automatically
-                </label>
+                    className="grid size-8 cursor-pointer place-items-center rounded-lg text-on-surface-variant transition-colors hover:bg-black/5 hover:text-on-surface"
+                  >
+                    <X size={17} />
+                  </button>
+                </Tooltip>
               </div>
+            </div>
 
-              {/* Main 2-Column Workspace: Simple Form + Clean Preview */}
-              <div className="mt-5 grid gap-6 xl:grid-cols-2">
-                {/* Left: Simple Form */}
-                <div className="space-y-4">
-                  {channelTab === "email" ? (
-                    <>
+            {/* Subject Strip */}
+            {previewChannel === "email" ? (
+              <div className="border-b border-outline-variant/40 bg-surface-container-lowest/80 px-6 py-2.5 text-xs text-on-surface-variant">
+                <span className="font-medium text-outline">Subject:</span>{" "}
+                <strong className="text-on-surface">{previewEmailSubject}</strong>
+              </div>
+            ) : null}
+
+            {/* Rendered Viewport */}
+            <div className="flex-1 overflow-hidden bg-[#f6efea]">
+              {previewChannel === "email" ? (
+                <iframe
+                  title={`${previewTemplate.name} email preview`}
+                  srcDoc={previewEmailHtml}
+                  sandbox="allow-same-origin"
+                  className="h-full w-full border-0 bg-[#f6efea]"
+                />
+              ) : (
+                <div className="flex h-full items-start justify-center overflow-y-auto p-6">
+                  <div className="w-full max-w-md overflow-hidden rounded-2xl border border-outline-variant/60 bg-[#efeae2] shadow-md">
+                    <div className="flex items-center gap-3 bg-[#075e54] px-4 py-3 text-white">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src="/smartmushroom_logo.png"
+                        alt="SmartMushroom"
+                        className="size-8 rounded-full bg-white p-1 object-contain"
+                      />
                       <div>
-                        <Label htmlFor="tpl-email-subject">Subject</Label>
-                        <Input
-                          id="tpl-email-subject"
-                          value={activeTemplate.email.subject}
-                          onChange={(e) =>
-                            updateDraft((draft) => {
-                              draft.email.subject = e.target.value;
-                              return draft;
-                            })
-                          }
-                          className="mt-1.5"
-                        />
+                        <p className="text-sm font-semibold">SmartMushroom Kenya</p>
+                        <p className="text-[11px] text-emerald-100">Official Business Account</p>
                       </div>
+                    </div>
 
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <Label htmlFor="tpl-email-body">Message</Label>
-                          <button
-                            type="button"
-                            onClick={() => setShowInsertPicker((v) => !v)}
-                            className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                          >
-                            <Plus size={13} />
-                            Insert customer detail
-                          </button>
+                    <div className="p-4">
+                      <div className="rounded-xl rounded-tl-none bg-white p-4 text-[13.5px] leading-relaxed text-[#111b21] shadow-2xs">
+                        {previewTemplate.id === "order_confirmation" &&
+                        previewTemplate.whatsapp.hasDocumentHeader ? (
+                          <div className="mb-3 flex items-center gap-2.5 rounded-lg bg-[#f0f2f5] p-2.5">
+                            <div className="grid size-9 shrink-0 place-items-center rounded-md bg-red-600 text-[10px] font-bold text-white">
+                              PDF
+                            </div>
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-semibold text-[#111b21]">
+                                SmartMushroom-Receipt-SM-10421.pdf
+                              </p>
+                              <p className="text-[11px] text-[#667781]">1 page · PDF Document</p>
+                            </div>
+                          </div>
+                        ) : null}
+
+                        <div className="whitespace-pre-line">
+                          {renderWhatsAppBold(previewWhatsAppBody)}
                         </div>
 
-                        {showInsertPicker ? (
-                          <div className="mt-2 flex flex-wrap gap-1.5 rounded-xl bg-surface-container-low p-2.5">
-                            {activeTemplate.availableVariables.map((v) => (
-                              <button
-                                key={v.key}
-                                type="button"
-                                onClick={() => insertPlaceholder(v.key, v.label)}
-                                className="cursor-pointer rounded-full border border-outline-variant/70 bg-surface-container-lowest px-2.5 py-1 text-xs font-medium text-on-surface transition-colors hover:border-primary/40 hover:bg-primary-fixed/40 hover:text-primary"
-                              >
-                                + {v.label}
-                              </button>
-                            ))}
-                          </div>
-                        ) : null}
-
-                        <textarea
-                          id="tpl-email-body"
-                          rows={9}
-                          value={activeTemplate.email.body}
-                          onChange={(e) =>
-                            updateDraft((draft) => {
-                              draft.email.body = e.target.value;
-                              return draft;
-                            })
-                          }
-                          className="mt-1.5 w-full rounded-xl border border-outline-variant bg-surface-container-lowest p-3 text-sm leading-relaxed text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                        />
-                      </div>
-
-                      {/* Collapsible optional email fields */}
-                      <div className="rounded-xl border border-outline-variant/50 bg-surface-container-low/40">
-                        <button
-                          type="button"
-                          onClick={() => setShowMoreEmail((v) => !v)}
-                          className="flex w-full cursor-pointer items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-on-surface-variant hover:text-on-surface"
-                        >
-                          <span className="inline-flex items-center gap-1.5">
-                            <Settings2 size={13} />
-                            Heading, button &amp; footer
-                          </span>
-                          {showMoreEmail ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                        </button>
-
-                        {showMoreEmail ? (
-                          <div className="space-y-3 border-t border-outline-variant/40 p-3.5">
-                            <div>
-                              <Label htmlFor="tpl-email-heading">Email Title</Label>
-                              <Input
-                                id="tpl-email-heading"
-                                value={activeTemplate.email.heading}
-                                onChange={(e) =>
-                                  updateDraft((draft) => {
-                                    draft.email.heading = e.target.value;
-                                    return draft;
-                                  })
-                                }
-                                className="mt-1"
-                              />
-                            </div>
-                            <div className="grid gap-3 sm:grid-cols-2">
-                              <div>
-                                <Label htmlFor="tpl-email-cta-label">Button Text</Label>
-                                <Input
-                                  id="tpl-email-cta-label"
-                                  value={activeTemplate.email.ctaLabel ?? ""}
-                                  onChange={(e) =>
-                                    updateDraft((draft) => {
-                                      draft.email.ctaLabel = e.target.value;
-                                      return draft;
-                                    })
-                                  }
-                                  placeholder="Optional"
-                                  className="mt-1"
-                                />
-                              </div>
-                              <div>
-                                <Label htmlFor="tpl-email-cta-url">Button Link</Label>
-                                <Input
-                                  id="tpl-email-cta-url"
-                                  value={activeTemplate.email.ctaUrl ?? ""}
-                                  onChange={(e) =>
-                                    updateDraft((draft) => {
-                                      draft.email.ctaUrl = e.target.value;
-                                      return draft;
-                                    })
-                                  }
-                                  placeholder="Optional"
-                                  className="mt-1 text-xs"
-                                />
-                              </div>
-                            </div>
-                            <div>
-                              <Label htmlFor="tpl-email-footer">Footer Text</Label>
-                              <Input
-                                id="tpl-email-footer"
-                                value={activeTemplate.email.footerNote ?? ""}
-                                onChange={(e) =>
-                                  updateDraft((draft) => {
-                                    draft.email.footerNote = e.target.value;
-                                    return draft;
-                                  })
-                                }
-                                className="mt-1"
-                              />
-                            </div>
-                          </div>
-                        ) : null}
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <Label htmlFor="tpl-wa-body">WhatsApp Message</Label>
-                          <button
-                            type="button"
-                            onClick={() => setShowInsertPicker((v) => !v)}
-                            className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-emerald-800 hover:underline"
-                          >
-                            <Plus size={13} />
-                            Insert customer detail
-                          </button>
+                        <div className="mt-2 flex items-center justify-end gap-1 text-[10px] text-[#667781]">
+                          <span>09:15 AM</span>
+                          <CheckCheck size={14} className="text-[#53bdeb]" />
                         </div>
-
-                        {showInsertPicker ? (
-                          <div className="mt-2 flex flex-wrap gap-1.5 rounded-xl bg-surface-container-low p-2.5">
-                            {activeTemplate.availableVariables.map((v) => (
-                              <button
-                                key={v.key}
-                                type="button"
-                                onClick={() => insertPlaceholder(v.key, v.label)}
-                                className="cursor-pointer rounded-full border border-outline-variant/70 bg-surface-container-lowest px-2.5 py-1 text-xs font-medium text-on-surface transition-colors hover:border-emerald-600/40 hover:bg-emerald-50 hover:text-emerald-900"
-                              >
-                                + {v.label}
-                              </button>
-                            ))}
-                          </div>
-                        ) : null}
-
-                        <textarea
-                          id="tpl-wa-body"
-                          rows={9}
-                          value={activeTemplate.whatsapp.fallbackBody}
-                          onChange={(e) =>
-                            updateDraft((draft) => {
-                              draft.whatsapp.fallbackBody = e.target.value;
-                              return draft;
-                            })
-                          }
-                          className="mt-1.5 w-full rounded-xl border border-outline-variant bg-surface-container-lowest p-3 text-sm leading-relaxed text-on-surface focus:border-emerald-700 focus:outline-none focus:ring-1 focus:ring-emerald-700"
-                        />
-                        <p className="mt-1.5 text-xs text-outline">
-                          Tip: Put *asterisks* around words to make them bold on WhatsApp.
-                        </p>
                       </div>
-
-                      {/* Collapsible WhatsApp Business Approval Settings */}
-                      <div className="rounded-xl border border-outline-variant/50 bg-surface-container-low/40">
-                        <button
-                          type="button"
-                          onClick={() => setShowAdvancedWa((v) => !v)}
-                          className="flex w-full cursor-pointer items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-on-surface-variant hover:text-on-surface"
-                        >
-                          <span className="inline-flex items-center gap-1.5">
-                            <Settings2 size={13} />
-                            WhatsApp Business approval settings
-                          </span>
-                          {showAdvancedWa ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                        </button>
-
-                        {showAdvancedWa ? (
-                          <div className="space-y-3 border-t border-outline-variant/40 p-3.5">
-                            <p className="text-xs leading-relaxed text-on-surface-variant">
-                              If you approved a template in Meta WhatsApp Manager for sending outside the 24-hour reply window, enter its name below.
-                            </p>
-
-                            <div className="grid gap-3 sm:grid-cols-2">
-                              <div>
-                                <Label htmlFor="tpl-wa-name">Approved Template Name</Label>
-                                <Input
-                                  id="tpl-wa-name"
-                                  value={activeTemplate.whatsapp.metaTemplateName}
-                                  onChange={(e) =>
-                                    updateDraft((draft) => {
-                                      draft.whatsapp.metaTemplateName = e.target.value;
-                                      return draft;
-                                    })
-                                  }
-                                  placeholder="Optional"
-                                  className="mt-1 text-xs"
-                                />
-                              </div>
-                              <div>
-                                <Label htmlFor="tpl-wa-lang">Language</Label>
-                                <Input
-                                  id="tpl-wa-lang"
-                                  value={activeTemplate.whatsapp.metaTemplateLanguage}
-                                  onChange={(e) =>
-                                    updateDraft((draft) => {
-                                      draft.whatsapp.metaTemplateLanguage = e.target.value;
-                                      return draft;
-                                    })
-                                  }
-                                  placeholder="en_US"
-                                  className="mt-1 text-xs"
-                                />
-                              </div>
-                            </div>
-
-                            {activeTemplate.id === "order_confirmation" ? (
-                              <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-on-surface">
-                                <input
-                                  type="checkbox"
-                                  checked={activeTemplate.whatsapp.hasDocumentHeader}
-                                  onChange={(e) =>
-                                    updateDraft((draft) => {
-                                      draft.whatsapp.hasDocumentHeader = e.target.checked;
-                                      return draft;
-                                    })
-                                  }
-                                  className="size-4 accent-emerald-700"
-                                />
-                                Attach PDF receipt in template header
-                              </label>
-                            ) : null}
-
-                            <div className="space-y-2 pt-1">
-                              <div className="flex items-center justify-between">
-                                <span className="text-xs font-medium text-on-surface-variant">
-                                  Template fields
-                                </span>
-                                <div className="flex items-center gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={handleCopyMetaBody}
-                                    className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-emerald-800 hover:underline"
-                                  >
-                                    <Copy size={12} />
-                                    Copy for Meta
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      updateDraft((draft) => {
-                                        draft.whatsapp.parameterMapping.push("{{firstName}}");
-                                        return draft;
-                                      })
-                                    }
-                                    className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                                  >
-                                    <Plus size={12} />
-                                    Add
-                                  </button>
-                                </div>
-                              </div>
-
-                              {activeTemplate.whatsapp.parameterMapping.map((param, index) => (
-                                <div key={index} className="flex items-center gap-2">
-                                  <span className="w-8 shrink-0 text-center text-xs font-semibold text-outline">
-                                    #{index + 1}
-                                  </span>
-                                  <Input
-                                    value={param}
-                                    onChange={(e) =>
-                                      updateDraft((draft) => {
-                                        draft.whatsapp.parameterMapping[index] = e.target.value;
-                                        return draft;
-                                      })
-                                    }
-                                    className="h-8 text-xs"
-                                  />
-                                  <button
-                                    type="button"
-                                    aria-label="Remove field"
-                                    onClick={() =>
-                                      updateDraft((draft) => {
-                                        draft.whatsapp.parameterMapping.splice(index, 1);
-                                        return draft;
-                                      })
-                                    }
-                                    className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-outline hover:bg-secondary/10 hover:text-secondary"
-                                  >
-                                    <Trash2 size={13} />
-                                  </button>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        ) : null}
-                      </div>
-                    </>
-                  )}
-
-                  <div className="pt-1">
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={handleReset}
-                      className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-outline hover:text-on-surface disabled:opacity-50"
-                    >
-                      <RotateCcw size={12} />
-                      Restore original wording
-                    </button>
+                    </div>
                   </div>
                 </div>
-
-                {/* Right: Clean Preview */}
-                <div>
-                  <p className="mb-2 text-xs font-semibold text-outline">
-                    Preview
-                  </p>
-
-                  {channelTab === "email" ? (
-                    <div className="overflow-hidden rounded-2xl border border-outline-variant/60 bg-[#fff8f6] p-4">
-                      <p className="mb-3 truncate text-xs text-on-surface-variant">
-                        <span className="text-outline">Subject:</span>{" "}
-                        <strong className="text-on-surface">{previewEmailSubject}</strong>
-                      </p>
-
-                      <div className="overflow-hidden rounded-xl border border-[#e2dad4] bg-[#fffdfb]">
-                        <div className="h-1.5 bg-[#052d16]" />
-                        <div className="p-5">
-                          <h3 className="text-base font-bold text-[#052d16]">
-                            {previewEmailHeading}
-                          </h3>
-                          <div className="mt-3 space-y-2.5 whitespace-pre-line text-[13px] leading-relaxed text-[#2e332e]">
-                            {previewEmailBody}
-                          </div>
-                          {previewEmailCtaLabel ? (
-                            <div className="mt-4">
-                              <span className="inline-block rounded-lg bg-[#052d16] px-4 py-2 text-xs font-semibold text-white">
-                                {previewEmailCtaLabel}
-                              </span>
-                            </div>
-                          ) : null}
-                          {activeTemplate.id === "order_confirmation" ? (
-                            <div className="mt-4 flex items-center gap-2 rounded-lg bg-[#fff8f6] px-3 py-2 text-xs text-[#555b55]">
-                              <FileText size={14} className="text-[#052d16]" />
-                              <span>Official PDF receipt attached automatically</span>
-                            </div>
-                          ) : null}
-                          {previewEmailFooter ? (
-                            <div className="mt-5 border-t border-[#ece4de] pt-3 text-[11px] text-[#727971]">
-                              {previewEmailFooter}
-                            </div>
-                          ) : null}
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="overflow-hidden rounded-2xl border border-outline-variant/60 bg-[#efeae2]">
-                      <div className="bg-[#075e54] px-4 py-3 text-white">
-                        <p className="text-sm font-semibold">SmartMushroom</p>
-                      </div>
-
-                      <div className="p-4">
-                        <div className="max-w-[92%] rounded-xl rounded-tl-none bg-white p-3.5 text-[13px] leading-relaxed text-[#111b21] shadow-2xs">
-                          {activeTemplate.id === "order_confirmation" &&
-                          activeTemplate.whatsapp.hasDocumentHeader ? (
-                            <div className="mb-2.5 flex items-center gap-2.5 rounded-lg bg-[#f0f2f5] p-2.5">
-                              <div className="grid size-8 shrink-0 place-items-center rounded-md bg-red-600 text-[10px] font-bold text-white">
-                                PDF
-                              </div>
-                              <p className="truncate text-xs font-medium text-[#111b21]">
-                                SmartMushroom-Receipt.pdf
-                              </p>
-                            </div>
-                          ) : null}
-
-                          <div className="whitespace-pre-line">
-                            {renderWhatsAppBold(previewWhatsAppBody)}
-                          </div>
-
-                          <div className="mt-2 flex items-center justify-end gap-1 text-[10px] text-[#667781]">
-                            <span>09:15 AM</span>
-                            <CheckCheck size={13} className="text-[#53bdeb]" />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
+              )}
             </div>
           </div>
-        ) : null
-      ) : (
-        /* SIMPLE SENT HISTORY TAB */
-        <div className="overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/50 px-5 py-4">
-            <h2 className="font-headline text-base font-bold text-on-surface">
-              Recently Sent Messages
-            </h2>
-            <Select
-              value={logChannelFilter}
-              onChange={(e) =>
-                setLogChannelFilter(e.target.value as "all" | "email" | "whatsapp")
-              }
-              className="w-36"
-            >
-              <option value="all">All channels</option>
-              <option value="email">Email</option>
-              <option value="whatsapp">WhatsApp</option>
-            </Select>
-          </div>
-
-          {filteredLogs.length === 0 ? (
-            <EmptyState
-              icon={History}
-              title="No messages sent yet"
-              description="Automatic emails and WhatsApp messages sent by your store will appear here."
-            />
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-surface-container-low text-xs font-semibold text-outline">
-                  <tr>
-                    <th className="px-5 py-3">When</th>
-                    <th className="px-5 py-3">Message</th>
-                    <th className="px-5 py-3">Channel</th>
-                    <th className="px-5 py-3">Sent To</th>
-                    <th className="px-5 py-3">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-outline-variant/40">
-                  {filteredLogs.map((log) => (
-                    <tr key={log.id} className="hover:bg-surface-container-low/40">
-                      <td className="whitespace-nowrap px-5 py-3.5 text-xs text-on-surface-variant">
-                        <p className="font-medium text-on-surface">
-                          {relativeDate(log.sentAt, liveNow ?? undefined)}
-                        </p>
-                        <p className="text-outline">{formatDateTime(log.sentAt)}</p>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <p className="font-semibold text-on-surface">{log.templateName}</p>
-                        {log.error ? (
-                          <p className="max-w-sm truncate text-xs text-secondary">{log.error}</p>
-                        ) : (
-                          <p className="max-w-sm truncate text-xs text-outline">{log.preview}</p>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-3.5 text-xs font-medium text-on-surface-variant">
-                        {log.channel === "whatsapp" ? "WhatsApp" : "Email"}
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-3.5 text-xs text-on-surface">
-                        {log.recipient}
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-3.5">
-                        <Pill
-                          tone={
-                            log.status === "sent"
-                              ? "forest"
-                              : log.status === "skipped"
-                                ? "warning"
-                                : "ember"
-                          }
-                        >
-                          {log.status === "sent" ? (
-                            <>
-                              <Check size={11} className="mr-1" />
-                              Delivered
-                            </>
-                          ) : log.status === "skipped" ? (
-                            "Not sent"
-                          ) : (
-                            "Failed"
-                          )}
-                        </Pill>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
         </div>
-      )}
+      ) : null}
 
-      {/* Simple Send Test Modal */}
+      {/* SEND TEST MODAL */}
       <Modal
-        open={testModalOpen}
-        onClose={() => setTestModalOpen(false)}
+        open={Boolean(testTemplate)}
+        onClose={() => setTestTargetId(null)}
         title="Send a Test Message"
         width="max-w-md"
       >
-        <div className="space-y-4">
-          <p className="text-sm text-on-surface-variant">
-            See how <strong>{activeTemplate?.name}</strong> looks in your own inbox or WhatsApp before customers receive it.
-          </p>
+        {testTemplate ? (
+          <div className="space-y-4">
+            <p className="text-sm text-on-surface-variant">
+              Send a sample of <strong>{testTemplate.name}</strong> to your inbox or WhatsApp.
+            </p>
 
-          <div>
-            <Label htmlFor="test-email-input">Email address</Label>
-            <Input
-              id="test-email-input"
-              type="email"
-              value={testEmail}
-              onChange={(e) => setTestEmail(e.target.value)}
-              placeholder="you@example.com"
-              className="mt-1.5"
-            />
-          </div>
-
-          {activeTemplate?.whatsapp.supported ? (
             <div>
-              <Label htmlFor="test-phone-input">WhatsApp number (optional)</Label>
+              <Label htmlFor="test-email-input">Email address</Label>
               <Input
-                id="test-phone-input"
-                type="tel"
-                value={testPhone}
-                onChange={(e) => setTestPhone(e.target.value)}
-                placeholder="0712345678"
-                className="mt-1.5"
+                id="test-email-input"
+                type="email"
+                value={testEmail}
+                onChange={(e) => setTestEmail(e.target.value)}
+                placeholder="you@example.com"
               />
             </div>
-          ) : null}
 
-          <div className="flex justify-end gap-2 border-t border-outline-variant/50 pt-4">
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={sendingTest}
-              onClick={() => setTestModalOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              disabled={sendingTest}
-              onClick={handleSendTest}
-            >
-              <Send size={14} />
-              {sendingTest ? "Sending…" : "Send Test"}
-            </Button>
+            {testTemplate.whatsapp.supported ? (
+              <div>
+                <Label htmlFor="test-phone-input">WhatsApp number (optional)</Label>
+                <Input
+                  id="test-phone-input"
+                  type="tel"
+                  value={testPhone}
+                  onChange={(e) => setTestPhone(e.target.value)}
+                  placeholder="0712345678"
+                />
+              </div>
+            ) : null}
+
+            <div className="flex justify-end gap-2 border-t border-outline-variant/50 pt-4">
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={sendingTest}
+                onClick={() => setTestTargetId(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                disabled={sendingTest}
+                onClick={handleSendTest}
+              >
+                <Send size={14} />
+                {sendingTest ? "Sending…" : "Send Test"}
+              </Button>
+            </div>
           </div>
-        </div>
+        ) : null}
       </Modal>
     </>
   );
