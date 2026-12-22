@@ -382,15 +382,17 @@ export default function ProductsView({
         </div>
       </FilterCard>
 
-      {/* Table Section */}
-      <div className="overflow-hidden rounded-2xl bg-surface-container-lowest shadow-[0_4px_24px_rgba(5,45,22,0.06)]">
-        {products.length === 0 ? (
+      {/* Table or Floating Grid Section */}
+      {products.length === 0 ? (
+        <div className="overflow-hidden rounded-2xl bg-surface-container-lowest shadow-[0_4px_24px_rgba(5,45,22,0.06)]">
           <EmptyState
             icon={Package}
             title="No products found"
             description="Try adjusting your filters or create a new product above."
           />
-        ) : viewMode === "list" ? (
+        </div>
+      ) : viewMode === "list" ? (
+        <div className="overflow-hidden rounded-2xl bg-surface-container-lowest shadow-[0_4px_24px_rgba(5,45,22,0.06)]">
           <div className="admin-sticky-table">
             <table className="w-full text-left text-sm">
               <thead className="bg-surface-container-low text-label-sm font-semibold uppercase tracking-wider text-outline">
@@ -543,8 +545,17 @@ export default function ProductsView({
               </tbody>
             </table>
           </div>
-        ) : (
-          <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+          <Pagination
+            page={safePage}
+            pageSize={serverPagination?.pageSize ?? PRODUCTS_PAGE_SIZE}
+            totalItems={serverPagination?.totalItems ?? products.length}
+            onPageChange={(next) => (serverPagination ? goToPage(next) : setPage(next))}
+            itemLabel="products"
+          />
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {pagedProducts.map((product) => {
               const isLow =
                 product.stock > 0 &&
@@ -562,7 +573,7 @@ export default function ProductsView({
                       setViewingId(product.id);
                     }
                   }}
-                  className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest transition-all hover:border-primary/40 hover:shadow-sm"
+                  className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest transition-all hover:border-primary/40 hover:shadow-[0_6px_22px_rgba(5,45,22,0.07)]"
                 >
                   <div className="relative h-36 w-full bg-surface-container-low">
                     <Image
@@ -600,15 +611,17 @@ export default function ProductsView({
               );
             })}
           </div>
-        )}
-        <Pagination
-          page={safePage}
-          pageSize={serverPagination?.pageSize ?? PRODUCTS_PAGE_SIZE}
-          totalItems={serverPagination?.totalItems ?? products.length}
-          onPageChange={(next) => (serverPagination ? goToPage(next) : setPage(next))}
-          itemLabel="products"
-        />
-      </div>
+          <div className="mt-4 overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest">
+            <Pagination
+              page={safePage}
+              pageSize={serverPagination?.pageSize ?? PRODUCTS_PAGE_SIZE}
+              totalItems={serverPagination?.totalItems ?? products.length}
+              onPageChange={(next) => (serverPagination ? goToPage(next) : setPage(next))}
+              itemLabel="products"
+            />
+          </div>
+        </>
+      )}
 
       {/* Add Product Modal */}
       {addModalOpen ? (

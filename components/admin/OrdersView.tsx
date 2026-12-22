@@ -423,15 +423,17 @@ export default function OrdersView({
         </div>
       </FilterCard>
 
-      {/* Orders Table */}
-      <div className="overflow-hidden rounded-2xl bg-surface-container-lowest shadow-[0_4px_24px_rgba(5,45,22,0.06)]">
-        {orders.length === 0 ? (
+      {/* Orders Table or Floating Grid */}
+      {orders.length === 0 ? (
+        <div className="overflow-hidden rounded-2xl bg-surface-container-lowest shadow-[0_4px_24px_rgba(5,45,22,0.06)]">
           <EmptyState
             icon={ShoppingBag}
             title="No orders found"
             description="Try a different search term or status filter."
           />
-        ) : viewMode === "list" ? (
+        </div>
+      ) : viewMode === "list" ? (
+        <div className="overflow-hidden rounded-2xl bg-surface-container-lowest shadow-[0_4px_24px_rgba(5,45,22,0.06)]">
           <div className="admin-sticky-table">
             <table className="w-full min-w-[880px] text-left text-sm">
               <thead className="bg-surface-container-low text-label-sm font-semibold uppercase tracking-wider text-outline">
@@ -533,8 +535,17 @@ export default function OrdersView({
               </tbody>
             </table>
           </div>
-        ) : (
-          <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+          <Pagination
+            page={safePage}
+            pageSize={serverPagination?.pageSize ?? ORDERS_PAGE_SIZE}
+            totalItems={serverPagination?.totalItems ?? orders.length}
+            onPageChange={(next) => (serverPagination ? goToPage(next) : setPage(next))}
+            itemLabel="orders"
+          />
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {pagedOrders.map((order) => (
               <div
                 key={order.id}
@@ -547,7 +558,7 @@ export default function OrdersView({
                     setSelectedId(order.id);
                   }
                 }}
-                className="group cursor-pointer rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-4 transition-all hover:border-primary/40 hover:shadow-sm"
+                className="group cursor-pointer rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-5 transition-all hover:border-primary/40 hover:shadow-[0_6px_22px_rgba(5,45,22,0.07)]"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-xs font-semibold text-primary">
@@ -577,15 +588,17 @@ export default function OrdersView({
               </div>
             ))}
           </div>
-        )}
-        <Pagination
-          page={safePage}
-          pageSize={serverPagination?.pageSize ?? ORDERS_PAGE_SIZE}
-          totalItems={serverPagination?.totalItems ?? orders.length}
-          onPageChange={(next) => (serverPagination ? goToPage(next) : setPage(next))}
-          itemLabel="orders"
-        />
-      </div>
+          <div className="mt-4 overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest">
+            <Pagination
+              page={safePage}
+              pageSize={serverPagination?.pageSize ?? ORDERS_PAGE_SIZE}
+              totalItems={serverPagination?.totalItems ?? orders.length}
+              onPageChange={(next) => (serverPagination ? goToPage(next) : setPage(next))}
+              itemLabel="orders"
+            />
+          </div>
+        </>
+      )}
 
       {/* Order Details Modal */}
       <Modal

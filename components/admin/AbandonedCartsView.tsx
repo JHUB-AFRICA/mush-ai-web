@@ -146,15 +146,17 @@ export default function AbandonedCartsView({
         </div>
       </FilterCard>
 
-      {/* Abandoned Carts Table Card */}
-      <Card className="overflow-hidden">
-        {abandonedCarts.length === 0 ? (
+      {/* Abandoned Carts Table or Floating Grid */}
+      {abandonedCarts.length === 0 ? (
+        <Card className="overflow-hidden">
           <EmptyState
             title="No abandoned carts found"
             description="All active checkout sessions have been converted or cleared."
             icon={ShoppingCartMinus}
           />
-        ) : viewMode === "list" ? (
+        </Card>
+      ) : viewMode === "list" ? (
+        <Card className="overflow-hidden">
           <div className="admin-sticky-table">
             <table className="w-full text-left text-sm">
               <thead className="bg-surface-container-low text-label-sm font-semibold uppercase tracking-wider text-outline">
@@ -208,8 +210,19 @@ export default function AbandonedCartsView({
               </tbody>
             </table>
           </div>
-        ) : (
-          <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+          {serverPagination ? (
+            <Pagination
+              page={serverPagination.page}
+              pageSize={serverPagination.pageSize}
+              totalItems={serverPagination.totalItems}
+              onPageChange={goToPage}
+              itemLabel="abandoned carts"
+            />
+          ) : null}
+        </Card>
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {abandonedCarts.map((cart) => (
               <div
                 key={cart.id}
@@ -222,7 +235,7 @@ export default function AbandonedCartsView({
                     setSelectedCart(cart);
                   }
                 }}
-                className="group cursor-pointer rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-4 transition-all hover:border-primary/40 hover:shadow-sm"
+                className="group cursor-pointer rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-5 transition-all hover:border-primary/40 hover:shadow-[0_6px_22px_rgba(5,45,22,0.07)]"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-xs font-semibold text-primary">
@@ -250,17 +263,19 @@ export default function AbandonedCartsView({
               </div>
             ))}
           </div>
-        )}
-        {serverPagination ? (
-          <Pagination
-            page={serverPagination.page}
-            pageSize={serverPagination.pageSize}
-            totalItems={serverPagination.totalItems}
-            onPageChange={goToPage}
-            itemLabel="abandoned carts"
-          />
-        ) : null}
-      </Card>
+          {serverPagination ? (
+            <div className="mt-4 overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest">
+              <Pagination
+                page={serverPagination.page}
+                pageSize={serverPagination.pageSize}
+                totalItems={serverPagination.totalItems}
+                onPageChange={goToPage}
+                itemLabel="abandoned carts"
+              />
+            </div>
+          ) : null}
+        </>
+      )}
 
       {/* Details Modal */}
       {selectedCart && (
